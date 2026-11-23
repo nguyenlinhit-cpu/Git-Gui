@@ -1,0 +1,7 @@
+vendor/
+.git/
+.phpunit.cache/
+.idea/
+.vscode/
+.env
+config/local.php
