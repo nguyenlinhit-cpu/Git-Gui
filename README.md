@@ -22,11 +22,11 @@ Dev shell dùng nixpkgs `nixos-24.11` (php83, composer, git).
 
 ## Chạy
 ```
-php -S localhost:8000 -t public
+php -S localhost:8000 -t frontend/public backend/router.php
 ```
-Mở http://localhost:8000/check.php để kiểm tra git.
+Mở http://localhost:8000 để kiểm tra git.
 
-Cấu hình trong `config/app.php` (`git_path`, `git_timeout`).
+Cấu hình trong `backend/config/app.php` (`git_path`, `git_timeout`).
 
 ## Test
 ```
@@ -37,7 +37,7 @@ vendor/bin/phpunit
 Image dựa trên `php:8.3-cli`, đã có git, Composer và thư viện. Chỉ chạy trên Linux, không thay cho việc kiểm tra trên Windows.
 ```
 docker build -t git-gui .
-docker run --rm -p 8000:8000 git-gui              # mở http://localhost:8000/check.php
+docker run --rm -p 8000:8000 git-gui              # mở http://localhost:8000
 docker run --rm git-gui vendor/bin/phpunit        # chạy test
 docker run --rm -p 8000:8000 -v /đường/dẫn/repo:/repo git-gui   # mount repo của bạn
 ```
