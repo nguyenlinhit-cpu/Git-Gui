@@ -20,9 +20,6 @@
 - Trong container Docker (PHP 8.3, git 2.47.3): OK, 4 test, 7 assertion; `check.php` qua HTTP trả đúng thông tin.
 
 ## Quyết định ngoài yêu cầu
-- Thêm `phpunit.xml.dist` (cần để chạy PHPUnit 11).
-- Tên composer đặt `ten-ban/ten-du-an` vì `[ten-ban/ten-du-an]` không hợp lệ.
-- `git_path` được đặt mà sai thì ném lỗi luôn, không chuyển sang PATH.
 - Windows ghi stdout/stderr ra file tạm vì không đọc pipe không chặn được; Linux dùng pipe không chặn.
 - Test timeout dùng alias `!sleep 10`, timeout 1 giây (kiểu `int`).
 
