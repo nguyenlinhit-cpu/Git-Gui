@@ -1,10 +1,6 @@
 # Báo cáo phần logic backend (status, add, commit, log, diff, blame)
 
 ## 1. Thông tin chung
-
-- Nguồn: https://github.com/nguyenlinhit-cpu/Git-Gui/tree/main
-- Thư mục làm việc/output: `D:\logic_vy`
-- Phạm vi: **chỉ viết/phần logic backend**. Không sửa `frontend/`, không commit và không push lên GitHub.
 - Stack: PHP 8.2+ thuần (không framework), tái dùng lớp `App\Git\GitRunner` có sẵn (chạy git qua `proc_open`, truyền argv dạng mảng).
 
 ## 2. File đã thêm / chỉnh sửa
