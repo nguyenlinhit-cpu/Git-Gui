@@ -4,11 +4,23 @@ declare(strict_types=1);
 
 namespace App\Git\Dto;
 
-// Thông tin tóm tắt của một file trong output unified diff.
+/*
+ * TÓM TẮT THAY ĐỔI CỦA MỘT FILE (một phần trong kết quả `git diff`).
+ *
+ * "Diff" = so sánh trước/sau, cho biết dòng nào được thêm, dòng nào bị xoá.
+ * Mỗi DiffFile cho biết: file nào, thêm bao nhiêu dòng, xoá bao nhiêu dòng, và các "đoạn" thay đổi.
+ */
 final class DiffFile
 {
     /**
+     * @param string      $path      Tên file để hiển thị.
+     * @param string|null $oldPath   Tên file TRƯỚC khi đổi (null = file mới tạo).
+     * @param string|null $newPath   Tên file SAU khi đổi (null = file đã bị xoá).
+     * @param int         $additions Số dòng được thêm.
+     * @param int         $deletions Số dòng bị xoá.
      * @param list<array{header: string, oldStart: int, oldLines: int, newStart: int, newLines: int}> $hunks
+     *        Các "đoạn" thay đổi (hunk): mỗi đoạn là một cụm dòng liền nhau bị sửa,
+     *        kèm vị trí bắt đầu và số dòng ở bản cũ (old...) và bản mới (new...).
      */
     public function __construct(
         public readonly string $path,
@@ -20,6 +32,7 @@ final class DiffFile
     ) {
     }
 
+    // Đổi sang dạng danh sách "tên => giá trị" để gửi cho trang web.
     public function toArray(): array
     {
         return [

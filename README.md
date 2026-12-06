@@ -26,7 +26,29 @@ php -S localhost:8000 -t frontend/public backend/router.php
 ```
 Mở http://localhost:8000 để kiểm tra git.
 
-Cấu hình trong `backend/config/app.php` (`git_path`, `git_timeout`).
+Cấu hình trong `backend/config/app.php` (`git_path`, `git_timeout`, `allowed_roots`).
+
+Mặc định chọn được mọi thư mục trong thư mục dự án và thư mục home (`~`, trên Windows là `%USERPROFILE%`). Muốn dùng thư mục khác (ổ đĩa khác, hoặc `/` cho toàn máy), thêm vào biến môi trường `GIT_GUI_ALLOWED_ROOTS` (nhiều thư mục cách nhau bằng `:`, trên Windows dùng `;`):
+```
+GIT_GUI_ALLOWED_ROOTS=/ php -S localhost:8000 -t frontend/public backend/router.php
+```
+Để an toàn, API chỉ nhận request mở bằng `http://localhost` (hoặc `127.0.0.1`), và chặn request do trang web khác gửi tới.
+Trên trang web, bấm **Chọn thư mục…** để duyệt và chọn thư mục (chỉ trong các thư mục được phép; thư mục đã là repo có nhãn "(repo)"), hoặc nhập đường dẫn rồi bấm **Kiểm tra**. Nếu chưa phải repo sẽ có nút **Khởi tạo repo**; mặc định tick sẵn "Add tất cả file sau khi tạo" nên tạo xong sẽ chạy luôn `git add .` (bỏ tick nếu không muốn). Qua API: `POST /api/init` với `{"cwd": "...", "addAll": true}`.
+
+Khi thư mục đã là repo, mục **Commit** hiện danh sách file đã add, nút **Add tất cả (git add .)**, ô nhập nội dung và nút **Commit**. Nút Commit chỉ bấm được khi đã có tên/email git, có file đã add và đã nhập nội dung.
+
+Mục **Lịch sử commit** có nút **Xem lịch sử (git log)**: hiện mã, nội dung, tác giả, thời gian của từng commit (mới nhất trước), mỗi lần 20 commit, bấm **Xem thêm** để tải tiếp. Bấm vào một commit để xem diff của nó.
+
+Mục **Diff** xem thay đổi chưa add, đã add, hoặc giữa 2 commit (có thể lọc theo file); dòng thêm tô xanh, dòng xoá tô đỏ. Mỗi file trong diff có nút **Blame**.
+
+Mục **Blame** nhập đường dẫn file trong repo (có thể giới hạn khoảng dòng) để xem từng dòng do commit nào, ai viết, lúc nào; dòng chưa commit tô vàng.
+
+Trước khi commit phải có tên và email git. Nhập ở mục **Danh tính git** trên trang web (lưu bằng `git config --global`), hoặc gọi API:
+```
+curl -X POST localhost:8000/api/identity -H 'Content-Type: application/json' \
+  -d '{"name":"Tên của bạn","email":"email@cua-ban"}'
+```
+Nếu chưa có, `/api/commit` sẽ báo lỗi "Chưa cấu hình user.name và user.email".
 
 ## Test
 ```

@@ -4,14 +4,30 @@ declare(strict_types=1);
 
 namespace App\Git;
 
-// Tìm git theo thứ tự: (1) git_path trong config, (2) `git` trong PATH.
+/*
+ * "NGƯỜI ĐI TÌM GIT" TRÊN MÁY.
+ *
+ * Ứng dụng này không tự làm việc của git, mà nhờ chương trình git đã cài trên máy.
+ * Vì vậy trước hết phải biết git nằm ở đâu. Thứ tự tìm:
+ *   1. Nếu file cấu hình (config/app.php) có ghi 'git_path' -> dùng đúng chỗ đó.
+ *   2. Nếu không -> thử gõ lệnh `git` như trong terminal, để hệ điều hành tự tìm.
+ * Không tìm được thì báo lỗi kèm hướng dẫn cài đặt.
+ */
 final class GitLocator
 {
+    // Nhận vào bộ cấu hình (đọc từ config/app.php) và cất đi để dùng sau.
     public function __construct(private array $config)
     {
     }
 
     /**
+     * Tìm chương trình git dùng được.
+     *
+     * Cách làm:
+     *   - Có cấu hình 'git_path': thử chạy git ở đó. Chạy được thì dùng, không thì báo lỗi ngay
+     *     (không tự đổi sang chỗ khác, vì người dùng đã chỉ định rõ ràng).
+     *   - Không có: thử chạy `git`. Chạy được thì dùng, không thì báo lỗi kèm cách cài git.
+     *
      * @return string Đường dẫn (hoặc tên lệnh) git dùng được
      * @throws GitException nếu không tìm thấy git
      */
@@ -46,6 +62,11 @@ final class GitLocator
     }
 
     /**
+     * Hỏi xem git trên máy là phiên bản mấy.
+     *
+     * Cách làm: chạy `git --version` (git sẽ in ra "git version 2.43.0"),
+     * rồi lấy riêng phần số "2.43.0" để hiển thị.
+     *
      * @return string Phiên bản, ví dụ "2.43.0"
      * @throws GitException
      */
@@ -70,7 +91,9 @@ final class GitLocator
         return trim(str_replace('git version', '', $result->stdout));
     }
 
-    // Đường dẫn tương đối được tính từ thư mục gốc dự án.
+    // Đổi đường dẫn trong cấu hình thành đường dẫn đầy đủ.
+    // Đã đầy đủ (vd. "/usr/bin/git", "C:\Git\git.exe") thì giữ nguyên;
+    // còn dạng ngắn (vd. "tools/git") thì ghép thêm thư mục gốc dự án ở phía trước.
     private function resolvePath(string $path): string
     {
         if ($this->isAbsolute($path)) {
@@ -80,6 +103,8 @@ final class GitLocator
         return dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . $path;
     }
 
+    // Đường dẫn này có phải dạng đầy đủ không? Đầy đủ khi bắt đầu bằng:
+    //   "/" (Linux/macOS), "C:\" hoặc "C:/" (ổ đĩa Windows), "\\" (thư mục mạng Windows).
     private function isAbsolute(string $path): bool
     {
         return str_starts_with($path, DIRECTORY_SEPARATOR)
@@ -88,7 +113,8 @@ final class GitLocator
             || str_starts_with($path, '\\\\');
     }
 
-    // Thử chạy `<git> --version` để biết có dùng được không.
+    // Kiểm tra git ở chỗ này có dùng được không: thử chạy `git --version` (chờ tối đa 10 giây).
+    // Dùng được khi lệnh chạy thành công VÀ in ra chữ "git version". Mọi lỗi đều tính là "không dùng được".
     private function works(string $gitPath): bool
     {
         try {

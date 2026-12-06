@@ -14,5 +14,8 @@ RUN composer install --no-interaction --no-progress --no-scripts --no-autoloader
 COPY . .
 RUN composer dump-autoload --optimize
 
+# Cho phép API thao tác với repo mount vào /repo (xem README).
+ENV GIT_GUI_ALLOWED_ROOTS=/repo
+
 EXPOSE 8000
 CMD ["php", "-S", "0.0.0.0:8000", "-t", "frontend/public", "backend/router.php"]

@@ -1,0 +1,282 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http;
+
+use App\Fs\DirectoryBrowser;
+use App\Fs\PathGuard;
+use App\Git\Commands\AddCommand;
+use App\Git\Commands\BlameCommand;
+use App\Git\Commands\CommitCommand;
+use App\Git\Commands\DiffCommand;
+use App\Git\Commands\IdentityCommand;
+use App\Git\Commands\InitCommand;
+use App\Git\Commands\LogCommand;
+use App\Git\Commands\StatusCommand;
+use App\Git\Dto\BlameLine;
+use App\Git\Dto\LogEntry;
+use App\Git\GitException;
+use App\Git\GitLocator;
+use App\Git\GitRepository;
+use App\Git\GitRunner;
+
+/*
+ * "QUẦY PHỤC VỤ": mỗi hàm public ở đây xử lý một địa chỉ API mà trang web gọi tới.
+ *
+ * Mỗi hàm đều làm theo cùng một khuôn:
+ *   1. Kiểm tra cách gọi đúng chưa (GET hay POST).
+ *   2. Lấy tham số trang web gửi lên (thư mục, tên file, lời ghi chú, ...).
+ *   3. Nhờ đúng "chuyên viên" làm việc thật (các class trong Git/Commands hoặc Fs).
+ *   4. Trả kết quả về; router.php sẽ gửi đi dưới dạng JSON.
+ *
+ * File này KHÔNG tự làm việc với git hay thư mục — chỉ điều phối.
+ */
+final class ApiController
+{
+    /** Bảng tra: địa chỉ API => tên hàm xử lý bên dưới. router.php dùng bảng này. */
+    public const ROUTES = [
+        '/api/check' => 'check',
+        '/api/browse' => 'browse',
+        '/api/init' => 'init',
+        '/api/identity' => 'identity',
+        '/api/status' => 'status',
+        '/api/add' => 'add',
+        '/api/commit' => 'commit',
+        '/api/log' => 'log',
+        '/api/diff' => 'diff',
+        '/api/blame' => 'blame',
+    ];
+
+    /**
+     * Nhận đủ "đồ nghề" từ router.php:
+     * @param Request    $request    Yêu cầu hiện tại.
+     * @param PathGuard  $guard      Người gác cổng thư mục.
+     * @param GitLocator $locator    Người tìm git (để báo đường dẫn, phiên bản).
+     * @param GitRunner  $runner     Người chạy lệnh git.
+     * @param string     $defaultCwd Thư mục mặc định khi trang web không chọn thư mục nào.
+     */
+    public function __construct(
+        private readonly Request $request,
+        private readonly PathGuard $guard,
+        private readonly GitLocator $locator,
+        private readonly GitRunner $runner,
+        private readonly string $defaultCwd,
+    ) {
+    }
+
+    /**
+     * GET /api/check — "Kiểm tra tổng quát", trang web gọi khi mở và khi bấm "Kiểm tra".
+     * Trả về: git ở đâu, phiên bản mấy, các thư mục được phép, thư mục đang chọn, và nó có phải repo không.
+     * Nếu thư mục đang chọn không hợp lệ: vẫn gửi kèm thông tin git (vì git vẫn ổn), chỉ báo lỗi thư mục.
+     *
+     * @return array<string, mixed>
+     */
+    public function check(): array
+    {
+        $this->request->requireMethod('GET');
+        $info = [
+            'gitPath' => $this->locator->locate(),
+            'version' => $this->locator->version(),
+            'allowedRoots' => $this->guard->roots(),
+        ];
+
+        try {
+            $cwd = $this->directory();
+        } catch (GitException $ex) {
+            // Git vẫn dùng được, chỉ thư mục được chọn là không hợp lệ.
+            throw new HttpException($ex->getMessage(), 400, $info);
+        }
+
+        return ['cwd' => $cwd, 'isRepository' => $this->runner->isRepository($cwd)] + $info;
+    }
+
+    /**
+     * GET /api/browse?path=... — phục vụ hộp thoại "Chọn thư mục…".
+     * Không có path: danh sách thư mục gốc được phép; có path: các thư mục con của nó.
+     *
+     * @return array<string, mixed>
+     */
+    public function browse(): array
+    {
+        $this->request->requireMethod('GET');
+
+        return ['browse' => (new DirectoryBrowser($this->guard))->list($this->request->query('path'))];
+    }
+
+    /**
+     * POST /api/init — nút "Khởi tạo repo (git init)".
+     * Tạo repo trong thư mục đang chọn (tên nhánh đầu tiên mặc định "main").
+     * Nếu có bật "addAll": add luôn mọi file. Bước add lỗi thì repo vẫn được tạo, chỉ báo lỗi phần add.
+     *
+     * @return array<string, mixed>
+     */
+    public function init(): array
+    {
+        $this->request->requireMethod('POST');
+        $dir = $this->directory();
+        $branch = $this->request->bodyString('initialBranch') ?? 'main';
+        $command = new InitCommand($this->runner);
+
+        if (!$this->request->bodyBool('addAll')) {
+            return ['init' => ['path' => $command->run($dir, $branch)->path]];
+        }
+
+        $result = $command->runWithAddAll($dir, $branch);
+        $error = $result['addError'];
+
+        return [
+            'init' => ['path' => $result['repository']->path],
+            'add' => $error === null
+                ? ['staged' => $result['staged']]
+                : ['error' => $error->getMessage(), 'stderr' => $error->stderr !== '' ? $error->stderr : null],
+        ];
+    }
+
+    /**
+     * /api/identity — tên và email dùng khi commit.
+     * GET: xem tên/email (có cwd: giá trị thực tế khi commit trong thư mục đó; không có: chỉ cấu hình toàn máy).
+     * POST: lưu cho toàn máy, giống `git config --global user.name/user.email`.
+     *
+     * @return array<string, mixed>
+     */
+    public function identity(): array
+    {
+        $this->request->requireMethod('GET', 'POST');
+        $identity = new IdentityCommand($this->runner);
+
+        if ($this->request->method() === 'POST') {
+            return ['identity' => $identity->setGlobal(
+                $this->request->bodyString('name') ?? '',
+                $this->request->bodyString('email') ?? '',
+            )];
+        }
+
+        $cwd = $this->request->query('cwd');
+
+        return ['identity' => $identity->get($cwd === null ? null : $this->guard->resolve($cwd))];
+    }
+
+    /**
+     * GET /api/status — tình trạng repo: nhánh hiện tại, file đã add / chưa add / mới / xung đột.
+     *
+     * @return array<string, mixed>
+     */
+    public function status(): array
+    {
+        $this->request->requireMethod('GET');
+
+        return ['status' => (new StatusCommand($this->repository()))->run()->toArray()];
+    }
+
+    /**
+     * POST /api/add — đưa thay đổi vào khu chờ commit.
+     * Tham số: "paths" (danh sách file), hoặc "all": true (add tất cả), hoặc "update": true (chỉ file đã theo dõi).
+     *
+     * @return array<string, mixed>
+     */
+    public function add(): array
+    {
+        $this->request->requireMethod('POST');
+
+        return ['add' => (new AddCommand($this->repository()))->run(
+            $this->request->bodyStringList('paths'),
+            $this->request->bodyBool('all'),
+            $this->request->bodyBool('update'),
+        )];
+    }
+
+    /**
+     * POST /api/commit — lưu các thay đổi đã add thành một commit.
+     * Tham số: "message" (lời ghi chú, bắt buộc), và các tùy chọn bật/tắt "amend", "allowEmpty", "all".
+     *
+     * @return array<string, mixed>
+     */
+    public function commit(): array
+    {
+        $this->request->requireMethod('POST');
+
+        return ['commit' => (new CommitCommand($this->repository()))->run(
+            $this->request->bodyString('message') ?? '',
+            $this->request->bodyBool('amend'),
+            $this->request->bodyBool('allowEmpty'),
+            $this->request->bodyBool('all'),
+        )->toArray()];
+    }
+
+    /**
+     * GET /api/log — lịch sử commit, theo từng trang.
+     * Tham số: "limit" (số commit mỗi trang, mặc định 20), "skip" (bỏ qua bao nhiêu commit đầu),
+     * "revision" (từ nhánh/commit nào), "path" (chỉ commit đụng tới file này).
+     *
+     * @return array<string, mixed>
+     */
+    public function log(): array
+    {
+        $this->request->requireMethod('GET');
+        $entries = (new LogCommand($this->repository()))->run(
+            $this->request->queryInt('limit', 20),
+            $this->request->queryInt('skip', 0),
+            $this->request->query('revision'),
+            $this->request->query('path'),
+        );
+
+        return ['commits' => array_map(static fn (LogEntry $entry): array => $entry->toArray(), $entries)];
+    }
+
+    /**
+     * GET /api/diff — xem thay đổi.
+     * Tham số: "mode" = worktree (chưa add, mặc định) / staged (đã add) / commits (giữa 2 commit "from" và "to"),
+     * "path" (chỉ xem một file).
+     *
+     * @return array<string, mixed>
+     */
+    public function diff(): array
+    {
+        $this->request->requireMethod('GET');
+
+        return ['diff' => (new DiffCommand($this->repository()))->run(
+            $this->request->query('mode') ?? 'worktree',
+            $this->request->query('from'),
+            $this->request->query('to'),
+            $this->request->query('path'),
+        )->toArray()];
+    }
+
+    /**
+     * GET /api/blame — xem từng dòng của file do ai viết.
+     * Tham số: "file" (bắt buộc), "lineStart"/"lineEnd" (khoảng dòng), "revision" (ở thời điểm nào).
+     *
+     * @return array<string, mixed>
+     */
+    public function blame(): array
+    {
+        $this->request->requireMethod('GET');
+        $file = $this->request->query('file');
+        if ($file === null) {
+            throw new HttpException('Thiếu tham số file.');
+        }
+
+        $lines = (new BlameCommand($this->repository()))->run(
+            $file,
+            $this->request->queryIntOrNull('lineStart'),
+            $this->request->queryIntOrNull('lineEnd'),
+            $this->request->query('revision'),
+        );
+
+        return ['lines' => array_map(static fn (BlameLine $line): array => $line->toArray(), $lines)];
+    }
+
+    // Lấy thư mục người dùng đang chọn (không chọn thì dùng thư mục chạy máy chủ),
+    // và nhờ người gác cổng kiểm tra nó nằm trong vùng được phép.
+    private function directory(): string
+    {
+        return $this->guard->resolve($this->request->cwd() ?? $this->defaultCwd);
+    }
+
+    // Như trên, rồi tạo đối tượng repo (tự báo lỗi nếu thư mục chưa phải repo git).
+    private function repository(): GitRepository
+    {
+        return new GitRepository($this->runner, $this->directory());
+    }
+}

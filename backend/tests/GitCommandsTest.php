@@ -8,6 +8,8 @@ use App\Git\Commands\AddCommand;
 use App\Git\Commands\BlameCommand;
 use App\Git\Commands\CommitCommand;
 use App\Git\Commands\DiffCommand;
+use App\Git\Commands\IdentityCommand;
+use App\Git\Commands\InitCommand;
 use App\Git\Commands\LogCommand;
 use App\Git\Commands\StatusCommand;
 use App\Git\GitException;
@@ -24,13 +26,23 @@ final class GitCommandsTest extends TestCase
 
     private GitRunner $runner;
 
+    private string $globalConfig;
+
     protected function setUp(): void
     {
         $this->runner = new GitRunner((new GitLocator(['git_path' => null]))->locate());
+
+        // Cô lập cấu hình: không đọc/ghi ~/.gitconfig hay /etc/gitconfig thật của máy.
+        $this->globalConfig = $this->makeDir() . DIRECTORY_SEPARATOR . 'gitconfig';
+        touch($this->globalConfig);
+        putenv('GIT_CONFIG_GLOBAL=' . $this->globalConfig);
+        putenv('GIT_CONFIG_NOSYSTEM=1');
     }
 
     protected function tearDown(): void
     {
+        putenv('GIT_CONFIG_GLOBAL');
+        putenv('GIT_CONFIG_NOSYSTEM');
         foreach ($this->tempDirs as $dir) {
             $this->removeDir($dir);
         }
@@ -55,6 +67,178 @@ final class GitCommandsTest extends TestCase
         $status = (new StatusCommand($repo))->run()->toArray();
         self::assertContains('tracked.txt', $status['staged']);
         self::assertNotContains('tracked.txt', $status['unstaged']);
+    }
+
+    public function testInitCreatesRepoThatCanAddAndCommit(): void
+    {
+        $dir = $this->makeDir();
+        self::assertFalse($this->runner->isRepository($dir));
+
+        $repo = (new InitCommand($this->runner))->run($dir, 'main');
+        self::assertTrue($this->runner->isRepository($dir));
+        self::assertSame('refs/heads/main', trim($this->git($dir, 'symbolic-ref', 'HEAD')->stdout));
+
+        $this->configureUser($dir);
+        $this->write($repo, 'a.txt', "a\n");
+        (new AddCommand($repo))->run([], true);
+        $commit = (new CommitCommand($repo))->run('first');
+        self::assertMatchesRegularExpression('/^[0-9a-f]{40}$/', $commit->hash);
+        self::assertSame('main', (new StatusCommand($repo))->run()->branch);
+    }
+
+    public function testCommitRequiresIdentityUntilGlobalConfigIsSet(): void
+    {
+        $repo = (new InitCommand($this->runner))->run($this->makeDir());
+        $this->write($repo, 'a.txt', "a\n");
+        (new AddCommand($repo))->run([], true);
+
+        $identity = new IdentityCommand($this->runner);
+        self::assertFalse($identity->get($repo->path)['configured']);
+
+        try {
+            (new CommitCommand($repo))->run('first');
+            self::fail('Phải báo lỗi khi chưa có user.name/user.email.');
+        } catch (GitException $ex) {
+            self::assertStringContainsString('user.name và user.email', $ex->getMessage());
+        }
+        self::assertFalse($this->runner->run(['rev-parse', '--verify', '-q', 'HEAD'], $repo->path)->isSuccess());
+
+        $saved = $identity->setGlobal('  Nguyễn Văn A ', 'a@example.test');
+        self::assertSame(['name' => 'Nguyễn Văn A', 'email' => 'a@example.test', 'configured' => true], $saved);
+        self::assertStringContainsString('a@example.test', (string) file_get_contents($this->globalConfig));
+
+        $commit = (new CommitCommand($repo))->run('first');
+        self::assertSame('Nguyễn Văn A', (new LogCommand($repo))->run()[0]->author);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{40}$/', $commit->hash);
+    }
+
+    public function testCommitReportsOnlyMissingEmail(): void
+    {
+        $repo = (new InitCommand($this->runner))->run($this->makeDir());
+        $this->git($repo->path, 'config', 'user.name', 'Local Name');
+
+        $this->expectException(GitException::class);
+        $this->expectExceptionMessage('Chưa cấu hình user.email.');
+        (new CommitCommand($repo))->run('first', false, true);
+    }
+
+    public function testLogOnRepoWithoutCommitsIsEmpty(): void
+    {
+        $repo = (new InitCommand($this->runner))->run($this->makeDir());
+
+        self::assertSame([], (new LogCommand($repo))->run());
+    }
+
+    public function testCommitWithNothingStagedExplainsWhy(): void
+    {
+        $repo = $this->makeRepo();
+        $this->write($repo, 'a.txt', "a\n");
+
+        try {
+            (new CommitCommand($repo))->run('first');
+            self::fail('Phải báo lỗi khi chưa add file nào.');
+        } catch (GitException $ex) {
+            self::assertSame('Không có gì để commit. Hãy add file trước.', $ex->getMessage());
+            self::assertStringContainsString('nothing added to commit', $ex->stderr);
+        }
+    }
+
+    public function testSetGlobalIdentityRejectsInvalidInput(): void
+    {
+        $identity = new IdentityCommand($this->runner);
+        $bad = [['', 'a@example.test'], ["A\nB", 'a@example.test'], ['A <x>', 'a@example.test'],
+            ['A', ''], ['A', 'khong-co-a-cong'], ['A', 'a b@example.test']];
+
+        foreach ($bad as [$name, $email]) {
+            try {
+                $identity->setGlobal($name, $email);
+                self::fail("Phải từ chối: {$name} / {$email}");
+            } catch (GitException) {
+                self::assertFalse($identity->get()['configured']);
+            }
+        }
+    }
+
+    public function testInitWithAddAllStagesFilesAndRespectsGitignore(): void
+    {
+        $dir = $this->makeDir();
+        file_put_contents($dir . DIRECTORY_SEPARATOR . 'a.txt', "a\n");
+        file_put_contents($dir . DIRECTORY_SEPARATOR . '.gitignore', "*.log\n");
+        file_put_contents($dir . DIRECTORY_SEPARATOR . 'debug.log', "x\n");
+
+        $result = (new InitCommand($this->runner))->runWithAddAll($dir);
+
+        self::assertNull($result['addError']);
+        self::assertSame($dir, $result['repository']->path);
+        self::assertSame(['.gitignore', 'a.txt'], $result['staged']);
+    }
+
+    public function testInitRejectsExistingRepoAndSubdirectory(): void
+    {
+        $repo = $this->makeRepo();
+        $sub = $repo->path . DIRECTORY_SEPARATOR . 'sub';
+        mkdir($sub);
+
+        foreach ([$repo->path, $sub] as $dir) {
+            try {
+                (new InitCommand($this->runner))->run($dir);
+                self::fail('Phải báo lỗi khi init trong repo có sẵn: ' . $dir);
+            } catch (GitException $ex) {
+                self::assertStringContainsString('đã nằm trong một repo', $ex->getMessage());
+            }
+        }
+    }
+
+    public function testInitRejectsInvalidBranchName(): void
+    {
+        $dir = $this->makeDir();
+
+        foreach (['-x', 'bad name', 'a..b'] as $branch) {
+            try {
+                (new InitCommand($this->runner))->run($dir, $branch);
+                self::fail('Phải báo lỗi với tên nhánh: ' . $branch);
+            } catch (GitException) {
+                self::assertFalse($this->runner->isRepository($dir));
+            }
+        }
+    }
+
+    public function testStatusBranchOnRepoWithoutCommits(): void
+    {
+        $dir = $this->makeDir();
+        $repo = (new InitCommand($this->runner))->run($dir, 'dev');
+
+        $status = (new StatusCommand($repo))->run();
+        self::assertSame('dev', $status->branch);
+        self::assertNull($status->upstream);
+    }
+
+    public function testStatusParsesUpstreamAheadBehindAndDetached(): void
+    {
+        $origin = $this->makeRepo();
+        $this->git($origin->path, 'commit', '-q', '--allow-empty', '-m', 'base');
+        $branch = trim($this->git($origin->path, 'branch', '--show-current')->stdout);
+
+        $cloneDir = $this->makeDir();
+        $this->git($cloneDir, 'clone', '-q', $origin->path, '.');
+        $this->configureUser($cloneDir);
+        $clone = new GitRepository($this->runner, $cloneDir);
+
+        $this->git($cloneDir, 'commit', '-q', '--allow-empty', '-m', 'local');
+        $this->git($origin->path, 'commit', '-q', '--allow-empty', '-m', 'remote 1');
+        $this->git($origin->path, 'commit', '-q', '--allow-empty', '-m', 'remote 2');
+        $this->git($cloneDir, 'fetch', '-q');
+
+        $status = (new StatusCommand($clone))->run();
+        self::assertSame($branch, $status->branch);
+        self::assertSame('origin/' . $branch, $status->upstream);
+        self::assertSame(1, $status->ahead);
+        self::assertSame(2, $status->behind);
+
+        $this->git($cloneDir, 'checkout', '-q', '--detach');
+        $status = (new StatusCommand($clone))->run();
+        self::assertNull($status->branch);
+        self::assertNull($status->upstream);
     }
 
     public function testStatusParsesRenameAndBranch(): void
@@ -207,17 +391,28 @@ final class GitCommandsTest extends TestCase
 
     private function makeRepo(): GitRepository
     {
+        $dir = $this->makeDir();
+        $this->git($dir, 'init', '-q');
+        $this->configureUser($dir);
+
+        return new GitRepository($this->runner, $dir);
+    }
+
+    private function makeDir(): string
+    {
         $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'gitgui_cmd_' . bin2hex(random_bytes(6));
         mkdir($dir, 0777, true);
         $this->tempDirs[] = $dir;
 
-        $this->git($dir, 'init', '-q');
+        return $dir;
+    }
+
+    private function configureUser(string $dir): void
+    {
         $this->git($dir, 'config', 'user.name', 'Test User');
         $this->git($dir, 'config', 'user.email', 'probe@example.test');
         $this->git($dir, 'config', 'core.autocrlf', 'false');
         $this->git($dir, 'config', 'commit.gpgsign', 'false');
-
-        return new GitRepository($this->runner, $dir);
     }
 
     private function write(GitRepository $repo, string $name, string $content): void
