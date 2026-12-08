@@ -16,6 +16,9 @@ RUN composer dump-autoload --optimize
 
 # Cho phép API thao tác với repo mount vào /repo (xem README).
 ENV GIT_GUI_ALLOWED_ROOTS=/repo
+# Container chạy bằng uid của máy host (xem compose.yaml): cần HOME và /config ghi được với mọi user.
+ENV HOME=/config GIT_CONFIG_GLOBAL=/config/gitconfig
+RUN mkdir -p /config && chmod 777 /config
 
 EXPOSE 8000
 CMD ["php", "-S", "0.0.0.0:8000", "-t", "frontend/public", "backend/router.php"]

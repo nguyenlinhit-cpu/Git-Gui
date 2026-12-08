@@ -2,14 +2,14 @@ services:
   git-gui:
     build: .
     image: git-gui
+    # Chạy bằng user của máy host để file git tạo ra trong repo không thuộc root.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     ports:
       # Chỉ mở trên localhost: API chạy lệnh git, không để máy khác trong mạng gọi vào.
       - "127.0.0.1:8000:8000"
-    environment:
-      # Lưu tên/email git (git config --global) vào volume để không mất khi tạo lại container.
-      GIT_CONFIG_GLOBAL: /config/gitconfig
     volumes:
       - ${REPO_PATH:-./}:/repo
+      # Lưu tên/email git (git config --global) vào volume để không mất khi tạo lại container.
       - git-config:/config
 
 volumes:

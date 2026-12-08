@@ -56,15 +56,36 @@ vendor/bin/phpunit
 ```
 
 ## Docker
-Image dựa trên `php:8.3-cli`, đã có git, Composer và thư viện. Chỉ chạy trên Linux, không thay cho việc kiểm tra trên Windows.
+Image dựa trên `php:8.3-cli`, đã có git, Composer và thư viện (không cần cài PHP trên máy). Chỉ chạy trên Linux, không thay cho việc kiểm tra trên Windows.
+
+### Cách chuẩn: Docker Compose
+```
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+REPO_PATH=/đường/dẫn/repo docker compose up --build -d   # bỏ REPO_PATH thì mount thư mục hiện tại
+```
+Mở http://localhost:8000. Trên trang web, repo của bạn nằm ở **`/repo`** (nhập `/repo` rồi bấm **Kiểm tra**).
+
+- `HOST_UID`/`HOST_GID`: container chạy bằng user của bạn, nên file git tạo ra (`.git`, commit…) thuộc về bạn chứ không phải root. Không đặt thì mặc định `1000:1000`.
+- Tên/email git (mục **Danh tính git**) lưu trong volume `git-config`, không mất khi tạo lại container.
+- Muốn đổi repo: `docker compose down` rồi chạy lại lệnh trên với `REPO_PATH` khác.
+
+Lệnh hay dùng:
+```
+docker compose logs -f                          # xem log
+docker compose down                             # tắt
+docker compose down -v                          # tắt và xoá luôn tên/email git đã lưu
+docker compose run --rm git-gui vendor/bin/phpunit   # chạy test trong container
+```
+
+### Không dùng Compose
 ```
 docker build -t git-gui .
-docker run --rm -p 127.0.0.1:8000:8000 git-gui              # mở http://localhost:8000
-docker run --rm git-gui vendor/bin/phpunit                  # chạy test
-docker run --rm -p 127.0.0.1:8000:8000 -v /đường/dẫn/repo:/repo git-gui   # mount repo của bạn
+docker run --rm -p 127.0.0.1:8000:8000 --user $(id -u):$(id -g) \
+  -v /đường/dẫn/repo:/repo git-gui
 ```
-Hoặc dùng Docker Compose (tự build, mount repo vào `/repo`, giữ tên/email git qua các lần chạy):
-```
-REPO_PATH=/đường/dẫn/repo docker compose up --build   # bỏ REPO_PATH thì mount thư mục hiện tại
-```
-Luôn để `127.0.0.1:` trước cổng: API chạy lệnh git, không nên mở cho máy khác trong mạng. Nếu cổng 8000 đã bị chiếm, đổi thành `127.0.0.1:8765:8000`. Image đặt `safe.directory '*'` để repo mount từ máy host không bị git chặn; xóa dòng đó trong `Dockerfile` nếu không muốn.
+Cách này không lưu tên/email git giữa các lần chạy.
+
+### Lưu ý
+- Luôn để `127.0.0.1:` trước cổng: API chạy lệnh git, không nên mở cho máy khác trong mạng. Nếu cổng 8000 đã bị chiếm, đổi thành `127.0.0.1:8765:8000`.
+- Phải mở bằng `http://localhost` hoặc `http://127.0.0.1`, mở bằng IP khác sẽ bị chặn.
+- Image đặt `safe.directory '*'` để repo mount từ máy host không bị git chặn; xóa dòng đó trong `Dockerfile` nếu không muốn.
