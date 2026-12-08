@@ -1,0 +1,16 @@
+services:
+  git-gui:
+    build: .
+    image: git-gui
+    ports:
+      # Chỉ mở trên localhost: API chạy lệnh git, không để máy khác trong mạng gọi vào.
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Lưu tên/email git (git config --global) vào volume để không mất khi tạo lại container.
+      GIT_CONFIG_GLOBAL: /config/gitconfig
+    volumes:
+      - ${REPO_PATH:-./}:/repo
+      - git-config:/config
+
+volumes:
+  git-config:

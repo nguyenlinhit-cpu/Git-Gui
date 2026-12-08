@@ -59,8 +59,12 @@ vendor/bin/phpunit
 Image dựa trên `php:8.3-cli`, đã có git, Composer và thư viện. Chỉ chạy trên Linux, không thay cho việc kiểm tra trên Windows.
 ```
 docker build -t git-gui .
-docker run --rm -p 8000:8000 git-gui              # mở http://localhost:8000
-docker run --rm git-gui vendor/bin/phpunit        # chạy test
-docker run --rm -p 8000:8000 -v /đường/dẫn/repo:/repo git-gui   # mount repo của bạn
+docker run --rm -p 127.0.0.1:8000:8000 git-gui              # mở http://localhost:8000
+docker run --rm git-gui vendor/bin/phpunit                  # chạy test
+docker run --rm -p 127.0.0.1:8000:8000 -v /đường/dẫn/repo:/repo git-gui   # mount repo của bạn
 ```
-Nếu cổng 8000 đã bị chiếm, đổi thành `-p 8765:8000`. Image đặt `safe.directory '*'` để repo mount từ máy host không bị git chặn; xóa dòng đó trong `Dockerfile` nếu không muốn.
+Hoặc dùng Docker Compose (tự build, mount repo vào `/repo`, giữ tên/email git qua các lần chạy):
+```
+REPO_PATH=/đường/dẫn/repo docker compose up --build   # bỏ REPO_PATH thì mount thư mục hiện tại
+```
+Luôn để `127.0.0.1:` trước cổng: API chạy lệnh git, không nên mở cho máy khác trong mạng. Nếu cổng 8000 đã bị chiếm, đổi thành `127.0.0.1:8765:8000`. Image đặt `safe.directory '*'` để repo mount từ máy host không bị git chặn; xóa dòng đó trong `Dockerfile` nếu không muốn.
