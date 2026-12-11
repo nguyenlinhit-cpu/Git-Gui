@@ -91,8 +91,10 @@ final class DirectoryBrowser
         // Sắp xếp theo tên, không phân biệt hoa/thường, và "tự nhiên" (thu-muc-2 đứng trước thu-muc-10).
         usort($entries, static fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
 
-        // Ở thư mục gốc được phép thì "lên" là quay về danh sách gốc (parent = null).
-        $parent = $this->guard->isRoot($dir) ? null : dirname($dir);
+        // Thư mục cha nằm ngoài vùng cho phép thì "lên" là quay về danh sách gốc (parent = null).
+        // Vd. gốc dự án nằm trong home thì vẫn lên được home.
+        $up = dirname($dir);
+        $parent = $up !== $dir && $this->guard->contains($up) ? $up : null;
 
         return [
             'path' => $dir,

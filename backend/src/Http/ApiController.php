@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http;
 
 use App\Fs\DirectoryBrowser;
+use App\Fs\NativeFolderPicker;
 use App\Fs\PathGuard;
 use App\Git\Commands\AddCommand;
 use App\Git\Commands\BlameCommand;
@@ -38,6 +39,7 @@ final class ApiController
     public const ROUTES = [
         '/api/check' => 'check',
         '/api/browse' => 'browse',
+        '/api/pick-folder' => 'pickFolder',
         '/api/init' => 'init',
         '/api/identity' => 'identity',
         '/api/status' => 'status',
@@ -102,6 +104,26 @@ final class ApiController
         $this->request->requireMethod('GET');
 
         return ['browse' => (new DirectoryBrowser($this->guard))->list($this->request->query('path'))];
+    }
+
+    /**
+     * POST /api/pick-folder — mở hộp thoại "Open Folder" của hệ điều hành (giống VS Code/Office).
+     * Trả về folder = đường dẫn đã chọn (đã qua người gác cổng), hoặc null nếu bấm Huỷ.
+     * Máy không có hộp thoại (vd. Docker): lỗi 501 kèm unsupported = true để trang web dùng hộp thoại web.
+     *
+     * @return array<string, mixed>
+     */
+    public function pickFolder(): array
+    {
+        // POST: mở cửa sổ trên máy là hành động, không để link/ảnh lạ (GET) kích hoạt.
+        $this->request->requireMethod('POST');
+        try {
+            $picked = (new NativeFolderPicker())->pick($this->request->bodyString('start'));
+        } catch (GitException $ex) {
+            throw new HttpException($ex->getMessage(), 501, ['unsupported' => true]);
+        }
+
+        return ['folder' => $picked === null ? null : $this->guard->resolve($picked)];
     }
 
     /**

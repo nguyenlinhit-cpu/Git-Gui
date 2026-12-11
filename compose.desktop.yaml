@@ -1,0 +1,15 @@
+# Bật hộp thoại "Open Folder" của hệ điều hành khi chạy bằng Docker (Linux + Wayland).
+# Dùng kèm compose.yaml:  docker compose -f compose.yaml -f compose.desktop.yaml up --build -d
+# Lưu ý: container được thấy và sửa toàn bộ thư mục home (giống khi chạy app không qua Docker).
+services:
+  git-gui:
+    environment:
+      WAYLAND_DISPLAY: wayland-0
+      XDG_RUNTIME_DIR: /tmp/runtime
+      # Home gắn vào đúng đường dẫn như trên máy, để đường dẫn chọn được giống hệt máy thật.
+      GIT_GUI_ALLOWED_ROOTS: /repo:${HOME}
+      # Nút "Home" trong hộp thoại mở đúng home thật (tên/email git vẫn ở /config nhờ GIT_CONFIG_GLOBAL).
+      HOME: ${HOME}
+    volumes:
+      - ${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}:/tmp/runtime/wayland-0
+      - ${HOME}:${HOME}

@@ -17,6 +17,8 @@
             pkgs.php83
             pkgs.php83Packages.composer
             pkgs.git
+            # Hộp thoại "Open Folder" gốc trên Linux (nút "Chọn thư mục…").
+            pkgs.zenity
           ];
         };
       });

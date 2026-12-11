@@ -60,6 +60,15 @@ final class DirectoryBrowserTest extends TestCase
         self::assertSame($this->root, $child['parent']);
     }
 
+    public function testNestedRootCanGoUpToOuterRoot(): void
+    {
+        $inner = $this->root . DIRECTORY_SEPARATOR . 'A-proj';
+        $browser = new DirectoryBrowser(new PathGuard([$inner, $this->root]));
+
+        self::assertSame($this->root, $browser->list($inner)['parent']);
+        self::assertNull($browser->list($this->root)['parent']);
+    }
+
     public function testRejectsPathsOutsideAllowedRoots(): void
     {
         foreach ([$this->base . DIRECTORY_SEPARATOR . 'outside', $this->root . DIRECTORY_SEPARATOR . '..', '/khong/ton/tai'] as $path) {

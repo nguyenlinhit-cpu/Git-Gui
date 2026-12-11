@@ -102,23 +102,6 @@ final class PathGuard
         return false;
     }
 
-    // Đường dẫn này có phải CHÍNH LÀ một thư mục gốc được phép không? (dùng để biết khi nào không "lên" được nữa)
-    // Bỏ qua khác biệt dấu "/" ở cuối; trên Windows không phân biệt chữ hoa/thường.
-    public function isRoot(string $path): bool
-    {
-        if (in_array($path, $this->roots, true)) {
-            return true;
-        }
-        foreach ($this->roots as $root) {
-            if (self::normalize($path) === self::normalize($root)
-                || (PHP_OS_FAMILY === 'Windows' && strcasecmp(self::normalize($path), self::normalize($root)) === 0)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     // Chuẩn hoá đường dẫn để so sánh: đổi "/" thành dấu phân cách của hệ điều hành, bỏ dấu phân cách ở cuối.
     private static function normalize(string $path): string
     {
