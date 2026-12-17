@@ -6,6 +6,7 @@ namespace App\Http;
 
 use App\Fs\DirectoryBrowser;
 use App\Fs\PathGuard;
+use App\Fs\NativeFolderPicker;
 use App\Git\Commands\AddCommand;
 use App\Git\Commands\BlameCommand;
 use App\Git\Commands\CommitCommand;
@@ -38,6 +39,7 @@ final class ApiController
     public const ROUTES = [
         '/api/check' => 'check',
         '/api/browse' => 'browse',
+        '/api/pick-folder' => 'pickFolder',
         '/api/init' => 'init',
         '/api/identity' => 'identity',
         '/api/status' => 'status',
@@ -102,6 +104,35 @@ final class ApiController
         $this->request->requireMethod('GET');
 
         return ['browse' => (new DirectoryBrowser($this->guard))->list($this->request->query('path'))];
+    }
+
+    /**
+     * POST /api/pick-folder — mở hộp thoại chọn thư mục thật của hệ điều hành.
+     * Body tuỳ chọn: {"start": "<thư mục mở sẵn>"}.
+     *
+     * @return array<string, mixed>
+     */
+    public function pickFolder(): array
+    {
+        $this->request->requireMethod('POST');
+        set_time_limit(0);
+        $start = $this->request->bodyString('start');
+
+        try {
+            $folder = (new NativeFolderPicker())->pick($start);
+        } catch (\RuntimeException $ex) {
+            if ($ex->getCode() === NativeFolderPicker::UNSUPPORTED_CODE) {
+                throw new HttpException($ex->getMessage(), 501, ['unsupported' => true]);
+            }
+
+            throw new HttpException($ex->getMessage(), 500);
+        }
+
+        if ($folder === null) {
+            return ['folder' => null];
+        }
+
+        return ['folder' => $this->guard->resolve($folder)];
     }
 
     /**
