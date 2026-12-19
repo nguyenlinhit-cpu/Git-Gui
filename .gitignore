@@ -2,7 +2,6 @@ vendor/
 tools/git/
 .env
 config/local.php
-.phpunit.cache/
 
 # IDE
 .idea/
@@ -12,3 +11,9 @@ config/local.php
 *.sublime-workspace
 .DS_Store
 Thumbs.db
+
+.zig-cache/
+zig-out/
+.pre-zig/
+dist/
+output/

@@ -1,93 +1,56 @@
-# Git GUI (PHP)
+# Git GUI Desktop
 
-Công cụ GUI cho git, viết bằng PHP 8.2+ thuần (không framework). Chạy như web app local, về sau sẽ bọc thành app desktop cho Windows. Giấy phép MIT.
+Ứng dụng Git trên Linux viết bằng **Zig 0.17.1** và **GTK 3**. Chương trình mở cửa sổ native, gọi Git CLI trực tiếp trên máy và không khởi động máy chủ HTTP.
 
-Hiện mới có khung dự án và lớp kết nối git (`src/Git`). Chưa có status/commit/log/diff.
+## Chạy với Nix
 
-## Cài đặt
-
-### Windows
-1. [Git for Windows](https://git-scm.com/download/win)
-2. [PHP 8.2+](https://windows.php.net/download/) (thêm vào PATH)
-3. [Composer](https://getcomposer.org/download/)
-4. `composer install`
-
-### NixOS / Nix
-```
-nix flake lock      # lần đầu, rồi commit flake.lock
+```bash
 nix develop
-composer install
-```
-Dev shell dùng nixpkgs `nixos-24.11` (PHP 8.3, Composer, Git, Zenity).
-
-Trên Linux, chạy PHP từ terminal trong phiên đồ họa để nút **Chọn thư mục…** mở hộp thoại hệ điều hành. Nếu không dùng Nix, cài Zenity hoặc KDialog. Nếu không có màn hình hoặc thiếu cả hai công cụ, ứng dụng sẽ dùng hộp thoại trên web. Windows vẫn dùng Explorer qua PowerShell, macOS dùng hộp thoại Finder.
-
-## Chạy
-```
-php -S localhost:8000 -t frontend/public backend/router.php
-```
-Mở http://localhost:8000 để kiểm tra git.
-
-Cấu hình trong `backend/config/app.php` (`git_path`, `git_timeout`, `allowed_roots`).
-
-Mặc định chọn được mọi thư mục trong thư mục dự án và thư mục home (`~`, trên Windows là `%USERPROFILE%`). Muốn dùng thư mục khác (ổ đĩa khác, hoặc `/` cho toàn máy), thêm vào biến môi trường `GIT_GUI_ALLOWED_ROOTS` (nhiều thư mục cách nhau bằng `:`, trên Windows dùng `;`):
-```
-GIT_GUI_ALLOWED_ROOTS=/ php -S localhost:8000 -t frontend/public backend/router.php
-```
-Để an toàn, API chỉ nhận request mở bằng `http://localhost` (hoặc `127.0.0.1`), và chặn request do trang web khác gửi tới.
-Trên trang web, bấm **Chọn thư mục…** để duyệt và chọn thư mục (chỉ trong các thư mục được phép; thư mục đã là repo có nhãn "(repo)"), hoặc nhập đường dẫn rồi bấm **Kiểm tra**. Nếu chưa phải repo sẽ có nút **Khởi tạo repo**; mặc định tick sẵn "Add tất cả file sau khi tạo" nên tạo xong sẽ chạy luôn `git add .` (bỏ tick nếu không muốn). Qua API: `POST /api/init` với `{"cwd": "...", "addAll": true}`.
-
-Khi thư mục đã là repo, mục **Commit** hiện danh sách file đã add, nút **Add tất cả (git add .)**, ô nhập nội dung và nút **Commit**. Nút Commit chỉ bấm được khi đã có tên/email git, có file đã add và đã nhập nội dung.
-
-Mục **Lịch sử commit** có nút **Xem lịch sử (git log)**: hiện mã, nội dung, tác giả, thời gian của từng commit (mới nhất trước), mỗi lần 20 commit, bấm **Xem thêm** để tải tiếp. Bấm vào một commit để xem diff của nó.
-
-Mục **Diff** xem thay đổi chưa add, đã add, hoặc giữa 2 commit (có thể lọc theo file); dòng thêm tô xanh, dòng xoá tô đỏ. Mỗi file trong diff có nút **Blame**.
-
-Mục **Blame** nhập đường dẫn file trong repo (có thể giới hạn khoảng dòng) để xem từng dòng do commit nào, ai viết, lúc nào; dòng chưa commit tô vàng.
-
-Trước khi commit phải có tên và email git. Nhập ở mục **Danh tính git** trên trang web (lưu bằng `git config --global`), hoặc gọi API:
-```
-curl -X POST localhost:8000/api/identity -H 'Content-Type: application/json' \
-  -d '{"name":"Tên của bạn","email":"email@cua-ban"}'
-```
-Nếu chưa có, `/api/commit` sẽ báo lỗi "Chưa cấu hình user.name và user.email".
-
-## Test
-```
-vendor/bin/phpunit
+./run-local.sh
 ```
 
-## Docker
-Image dựa trên `php:8.3-cli`, đã có git, Composer và thư viện (không cần cài PHP trên máy). Chỉ chạy trên Linux, không thay cho việc kiểm tra trên Windows.
+Hoặc chạy `nix develop --command zig build run` từ thư mục dự án. Cần phiên đồ họa Wayland hoặc X11. Flake khóa phiên bản nixpkgs cung cấp Zig 0.17.1.
 
-### Cách chuẩn: Docker Compose
-```
-export HOST_UID=$(id -u) HOST_GID=$(id -g)
-REPO_PATH=/đường/dẫn/repo docker compose up --build -d   # bỏ REPO_PATH thì mount thư mục hiện tại
-```
-Mở http://localhost:8000. Trên trang web, repo của bạn nằm ở **`/repo`** (nhập `/repo` rồi bấm **Kiểm tra**).
+## Chạy không dùng Nix
 
-- `HOST_UID`/`HOST_GID`: container chạy bằng user của bạn, nên file git tạo ra (`.git`, commit…) thuộc về bạn chứ không phải root. Không đặt thì mặc định `1000:1000`.
-- Tên/email git (mục **Danh tính git**) lưu trong volume `git-config`, không mất khi tạo lại container.
-- Muốn đổi repo: `docker compose down` rồi chạy lại lệnh trên với `REPO_PATH` khác.
+Cài Zig 0.17.1, Git, GNU coreutils, pkg-config và GTK 3 kèm tệp phát triển (trên Debian/Ubuntu là `libgtk-3-dev`). Sau đó chạy
 
-Lệnh hay dùng:
-```
-docker compose logs -f                          # xem log
-docker compose down                             # tắt
-docker compose down -v                          # tắt và xoá luôn tên/email git đã lưu
-docker compose run --rm git-gui vendor/bin/phpunit   # chạy test trong container
+```bash
+zig build
+./zig-out/bin/git-gui
 ```
 
-### Không dùng Compose
-```
-docker build -t git-gui .
-docker run --rm -p 127.0.0.1:8000:8000 --user $(id -u):$(id -g) \
-  -v /đường/dẫn/repo:/repo git-gui
-```
-Cách này không lưu tên/email git giữa các lần chạy.
+Có thể gọi tệp thực thi từ thư mục khác để mở repo tại đó. Máy chạy cần có thư viện GTK 3, Git và coreutils.
 
-### Lưu ý
-- Luôn để `127.0.0.1:` trước cổng: API chạy lệnh git, không nên mở cho máy khác trong mạng. Nếu cổng 8000 đã bị chiếm, đổi thành `127.0.0.1:8765:8000`.
-- Phải mở bằng `http://localhost` hoặc `http://127.0.0.1`, mở bằng IP khác sẽ bị chặn.
-- Image đặt `safe.directory '*'` để repo mount từ máy host không bị git chặn; xóa dòng đó trong `Dockerfile` nếu không muốn.
+## Sử dụng
+
+- **Mở thư mục…** mở hộp thoại của hệ điều hành. Với thư mục chưa có Git, chọn **Khởi tạo Git** để tạo nhánh main.
+- Xem trạng thái ở khung trái. Chọn tệp trong cây Explorer để đọc mã UTF-8 tối đa 512 KiB, xem cú pháp có tô màu, blame theo dòng hoặc stage tệp. Trong **Code & Blame**, bấm vào một dòng để xem tác giả, ngày, mã rút gọn và tiêu đề commit. Để trống cả hai ô dòng để xem toàn bộ blame.
+- Mở **Commit & History** bằng biểu tượng thứ hai bên trái. **Chưa stage** và **Đã stage** hiển thị diff hai cột cho toàn repo. Chọn **Add tất cả** để đưa cả tệp mới và tệp đã xóa vào index.
+- Nhập nội dung và chọn **Commit**. **Lưu danh tính toàn cục** thay đổi tên và email Git của người dùng sau khi xác nhận.
+- **Lịch sử** hiển thị 50 commit gần nhất. **Tải thêm** tăng số commit hiển thị đến 1.000. Chọn hai mã A và B để so sánh, hoặc chọn **Xem B** để xem thay đổi của một commit.
+- Khôi phục về A cập nhật index và thư mục làm việc sau khi xác nhận, giữ nguyên HEAD. Git GUI chặn khi phạm vi đã chọn có thay đổi chưa commit hoặc có nguy cơ ghi đè tệp chưa được theo dõi.
+- Nhấn **Kiểm tra** sau khi thay đổi repo từ bên ngoài. Lệnh Git chạy đồng bộ nên cửa sổ có thể tạm ngừng phản hồi khi xử lý repo lớn.
+
+Ứng dụng cho phép mở thư mục khởi chạy và HOME. Để thêm vị trí, chạy `GIT_GUI_ALLOWED_ROOTS=/mnt/code:/srv/git ./zig-out/bin/git-gui`. Chỉ mở repo đáng tin cậy vì Git có thể chạy hook.
+
+## Kiểm thử
+
+```bash
+zig fmt --check build.zig src
+zig build test
+zig build
+bash tests/native.sh
+```
+
+Kiểm thử cuối mở rồi tự đóng cửa sổ GTK với repo tạm. Trên máy CI không có màn hình, dùng `xvfb-run -a bash tests/native.sh`.
+
+Xem [cấu trúc mã nguồn](file-structure.md).
+
+## Đóng gói x86-64
+
+- Nix dùng `nix build`, chạy `./result/bin/git-gui`. Gói đi kèm Git, coreutils và đường dẫn schema GTK.
+- Debian 12 trở lên dùng `bash packaging/fetch-debian-git.sh` rồi `bash packaging/deb.sh /tmp/gg-debian-git/root` trong môi trường build có Zig 0.17.1, pkg-config, GTK 3 dev, GNU tar, gzip, binutils và Docker. Gói đầu ra nằm ở `output/git-gui-native_1.0.0_amd64.deb`, đã kèm Git; cài bằng `sudo apt install ./output/git-gui-native_1.0.0_amd64.deb`.
+- Windows dùng `bash packaging/windows.sh /đường/dẫn/ucrt64 /đường/dẫn/MinGit` trên Linux. Cần GTK 3 UCRT64 của MSYS2, MinGit 64-bit, Zig, binutils, glib-compile-schemas, update-mime-database và 7zz. ZIP `output/git-gui-windows-x64.zip` kèm Git; giải nén rồi chạy `Git GUI.bat`. Dùng dấu chấm phẩy khi đặt nhiều thư mục trong GIT_GUI_ALLOWED_ROOTS trên Windows.
+
+`LICENSE` áp dụng cho mã Git GUI (MIT). Các gói cũng giữ giấy phép Git và từng thư viện đi kèm: Debian đặt trong `/usr/share/doc/git-gui/`, Windows đặt trong `git/LICENSE.txt`, `git/ucrt64/share/licenses` và `share/licenses`.

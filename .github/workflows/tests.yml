@@ -1,25 +1,15 @@
 name: tests
-
-on:
-  push:
-  pull_request:
-
+on: [push, pull_request]
 jobs:
-  phpunit:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        php: ['8.2', '8.3']
+  zig:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - uses: shivammathur/setup-php@v2
+      - uses: mlugg/setup-zig@v2
         with:
-          php-version: ${{ matrix.php }}
-          tools: composer
-
-      - run: composer install --no-interaction --no-progress
-
-      - run: vendor/bin/phpunit
+          version: 0.17.1
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev pkg-config xvfb xauth
+      - run: zig fmt --check build.zig src
+      - run: zig build test
+      - run: zig build
+      - run: xvfb-run -a bash tests/native.sh
