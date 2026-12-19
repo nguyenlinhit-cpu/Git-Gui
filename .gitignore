@@ -1,0 +1,14 @@
+vendor/
+tools/git/
+.env
+config/local.php
+.phpunit.cache/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+Thumbs.db

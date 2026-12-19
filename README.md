@@ -1,0 +1,93 @@
+# Git GUI (PHP)
+
+Công cụ GUI cho git, viết bằng PHP 8.2+ thuần (không framework). Chạy như web app local, về sau sẽ bọc thành app desktop cho Windows. Giấy phép MIT.
+
+Hiện mới có khung dự án và lớp kết nối git (`src/Git`). Chưa có status/commit/log/diff.
+
+## Cài đặt
+
+### Windows
+1. [Git for Windows](https://git-scm.com/download/win)
+2. [PHP 8.2+](https://windows.php.net/download/) (thêm vào PATH)
+3. [Composer](https://getcomposer.org/download/)
+4. `composer install`
+
+### NixOS / Nix
+```
+nix flake lock      # lần đầu, rồi commit flake.lock
+nix develop
+composer install
+```
+Dev shell dùng nixpkgs `nixos-24.11` (PHP 8.3, Composer, Git, Zenity).
+
+Trên Linux, chạy PHP từ terminal trong phiên đồ họa để nút **Chọn thư mục…** mở hộp thoại hệ điều hành. Nếu không dùng Nix, cài Zenity hoặc KDialog. Nếu không có màn hình hoặc thiếu cả hai công cụ, ứng dụng sẽ dùng hộp thoại trên web. Windows vẫn dùng Explorer qua PowerShell, macOS dùng hộp thoại Finder.
+
+## Chạy
+```
+php -S localhost:8000 -t frontend/public backend/router.php
+```
+Mở http://localhost:8000 để kiểm tra git.
+
+Cấu hình trong `backend/config/app.php` (`git_path`, `git_timeout`, `allowed_roots`).
+
+Mặc định chọn được mọi thư mục trong thư mục dự án và thư mục home (`~`, trên Windows là `%USERPROFILE%`). Muốn dùng thư mục khác (ổ đĩa khác, hoặc `/` cho toàn máy), thêm vào biến môi trường `GIT_GUI_ALLOWED_ROOTS` (nhiều thư mục cách nhau bằng `:`, trên Windows dùng `;`):
+```
+GIT_GUI_ALLOWED_ROOTS=/ php -S localhost:8000 -t frontend/public backend/router.php
+```
+Để an toàn, API chỉ nhận request mở bằng `http://localhost` (hoặc `127.0.0.1`), và chặn request do trang web khác gửi tới.
+Trên trang web, bấm **Chọn thư mục…** để duyệt và chọn thư mục (chỉ trong các thư mục được phép; thư mục đã là repo có nhãn "(repo)"), hoặc nhập đường dẫn rồi bấm **Kiểm tra**. Nếu chưa phải repo sẽ có nút **Khởi tạo repo**; mặc định tick sẵn "Add tất cả file sau khi tạo" nên tạo xong sẽ chạy luôn `git add .` (bỏ tick nếu không muốn). Qua API: `POST /api/init` với `{"cwd": "...", "addAll": true}`.
+
+Khi thư mục đã là repo, mục **Commit** hiện danh sách file đã add, nút **Add tất cả (git add .)**, ô nhập nội dung và nút **Commit**. Nút Commit chỉ bấm được khi đã có tên/email git, có file đã add và đã nhập nội dung.
+
+Mục **Lịch sử commit** có nút **Xem lịch sử (git log)**: hiện mã, nội dung, tác giả, thời gian của từng commit (mới nhất trước), mỗi lần 20 commit, bấm **Xem thêm** để tải tiếp. Bấm vào một commit để xem diff của nó.
+
+Mục **Diff** xem thay đổi chưa add, đã add, hoặc giữa 2 commit (có thể lọc theo file); dòng thêm tô xanh, dòng xoá tô đỏ. Mỗi file trong diff có nút **Blame**.
+
+Mục **Blame** nhập đường dẫn file trong repo (có thể giới hạn khoảng dòng) để xem từng dòng do commit nào, ai viết, lúc nào; dòng chưa commit tô vàng.
+
+Trước khi commit phải có tên và email git. Nhập ở mục **Danh tính git** trên trang web (lưu bằng `git config --global`), hoặc gọi API:
+```
+curl -X POST localhost:8000/api/identity -H 'Content-Type: application/json' \
+  -d '{"name":"Tên của bạn","email":"email@cua-ban"}'
+```
+Nếu chưa có, `/api/commit` sẽ báo lỗi "Chưa cấu hình user.name và user.email".
+
+## Test
+```
+vendor/bin/phpunit
+```
+
+## Docker
+Image dựa trên `php:8.3-cli`, đã có git, Composer và thư viện (không cần cài PHP trên máy). Chỉ chạy trên Linux, không thay cho việc kiểm tra trên Windows.
+
+### Cách chuẩn: Docker Compose
+```
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+REPO_PATH=/đường/dẫn/repo docker compose up --build -d   # bỏ REPO_PATH thì mount thư mục hiện tại
+```
+Mở http://localhost:8000. Trên trang web, repo của bạn nằm ở **`/repo`** (nhập `/repo` rồi bấm **Kiểm tra**).
+
+- `HOST_UID`/`HOST_GID`: container chạy bằng user của bạn, nên file git tạo ra (`.git`, commit…) thuộc về bạn chứ không phải root. Không đặt thì mặc định `1000:1000`.
+- Tên/email git (mục **Danh tính git**) lưu trong volume `git-config`, không mất khi tạo lại container.
+- Muốn đổi repo: `docker compose down` rồi chạy lại lệnh trên với `REPO_PATH` khác.
+
+Lệnh hay dùng:
+```
+docker compose logs -f                          # xem log
+docker compose down                             # tắt
+docker compose down -v                          # tắt và xoá luôn tên/email git đã lưu
+docker compose run --rm git-gui vendor/bin/phpunit   # chạy test trong container
+```
+
+### Không dùng Compose
+```
+docker build -t git-gui .
+docker run --rm -p 127.0.0.1:8000:8000 --user $(id -u):$(id -g) \
+  -v /đường/dẫn/repo:/repo git-gui
+```
+Cách này không lưu tên/email git giữa các lần chạy.
+
+### Lưu ý
+- Luôn để `127.0.0.1:` trước cổng: API chạy lệnh git, không nên mở cho máy khác trong mạng. Nếu cổng 8000 đã bị chiếm, đổi thành `127.0.0.1:8765:8000`.
+- Phải mở bằng `http://localhost` hoặc `http://127.0.0.1`, mở bằng IP khác sẽ bị chặn.
+- Image đặt `safe.directory '*'` để repo mount từ máy host không bị git chặn; xóa dòng đó trong `Dockerfile` nếu không muốn.
