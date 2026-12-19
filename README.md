@@ -68,8 +68,6 @@ Mở http://localhost:8000. Trên trang web, repo của bạn nằm ở **`/repo
 - `HOST_UID`/`HOST_GID`: container chạy bằng user của bạn, nên file git tạo ra (`.git`, commit…) thuộc về bạn chứ không phải root. Không đặt thì mặc định `1000:1000`.
 - Tên/email git (mục **Danh tính git**) lưu trong volume `git-config`, không mất khi tạo lại container.
 - Muốn đổi repo: `docker compose down` rồi chạy lại lệnh trên với `REPO_PATH` khác.
-- Muốn nút **Chọn thư mục…** mở hộp thoại của hệ điều hành (Linux + Wayland) thay vì hộp thoại web:
-  `docker compose -f compose.yaml -f compose.desktop.yaml up --build -d`. Cách này cho container đọc/sửa toàn bộ thư mục home.
 
 Lệnh hay dùng:
 ```

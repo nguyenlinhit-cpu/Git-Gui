@@ -158,14 +158,67 @@ function showBrowseError(e) {
     browseError.hidden = false;
 }
 
-document.getElementById('browse-open').addEventListener('click', async () => {
+const browseOpen = document.getElementById('browse-open');
+const pickSubmit = document.querySelector('#pick button[type="submit"]');
+
+async function openWebBrowser(start) {
     browser.showModal();
-    const start = cwdInput.value.trim() || initButton.dataset.cwd || '';
     try {
         await browse(start);
     } catch {
         // Thư mục đang nhập không hợp lệ thì mở từ danh sách gốc.
         await browse(null).catch(showBrowseError);
+    }
+}
+
+browseOpen.addEventListener('click', async () => {
+    const start = cwdInput.value.trim() || initButton.dataset.cwd || '';
+    const originalText = browseOpen.textContent;
+
+    error.hidden = true;
+    browseOpen.disabled = true;
+    if (pickSubmit) pickSubmit.disabled = true;
+    browseOpen.textContent = 'Đang mở hộp thoại…';
+
+    try {
+        const res = await fetch('/api/pick-folder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ start }),
+        });
+
+        let data;
+        try {
+            data = await res.json();
+        } catch {
+            if (res.status === 200 || res.status === 404 || res.status === 405) {
+                await openWebBrowser(start);
+                return;
+            }
+            throw new Error(`Phản hồi không hợp lệ từ server (HTTP ${res.status}).`);
+        }
+
+        if (data.ok) {
+            if (data.folder) {
+                cwdInput.value = data.folder;
+                initResult.hidden = true;
+                await loadCheck();
+            }
+            return;
+        }
+
+        if (data.unsupported || res.status === 404) {
+            await openWebBrowser(start);
+            return;
+        }
+
+        showError(data.error || `Không chọn được thư mục (HTTP ${res.status}).`);
+    } catch (e) {
+        showError(e.message);
+    } finally {
+        browseOpen.disabled = false;
+        if (pickSubmit) pickSubmit.disabled = false;
+        browseOpen.textContent = originalText;
     }
 });
 
