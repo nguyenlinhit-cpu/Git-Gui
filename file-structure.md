@@ -70,3 +70,7 @@ Thêm API mới: viết logic trong `Commands` hoặc `Fs`, thêm một hàm và
 Frontend không chứa PHP, backend không chứa HTML.
 Thư mục `vendor/` do `composer install` sinh ra, không commit (nằm trong `.gitignore`).
 `flake.lock` chưa có; chạy `nix flake lock` rồi commit.
+
+
+
+
