@@ -1,7 +1,8 @@
 const std = @import("std");
 const p = @import("parse.zig");
-const c = @import("common.zig");
-const host = @import("host.zig");
+const c = @import("../../common.zig");
+const host = @import("../system/host.zig");
+const command = @import("command.zig");
 const eq = p.eq;
 const trim = p.trim;
 const S = []const u8;
@@ -36,7 +37,7 @@ fn integer(self: *Api, key: S, default: usize) !usize {
     return if (s.len == 0) default else try p.number(s);
 }
 fn git(self: *Api, args: []const S) !S {
-    return host.git(self, args);
+    return command.run(self, args);
 }
 fn validPath(path: S) !S {
     if (path.len == 0 or path[0] == '/' or std.mem.findScalar(u8, path, 0) != null) return error.InvalidPath;
@@ -203,7 +204,7 @@ pub fn run(self: *Api, route: S, post: bool) !S {
     if (repo and !eq(root, self.cwd)) {
         if (eq(route, "check")) self.cwd = try host.resolve(self, root) else return self.fail("Hãy chọn thư mục gốc của repo.");
     }
-    if (eq(route, "check")) return self.json(.{ .ok = true, .cwd = self.cwd, .isRepository = repo, .allowedRoots = self.roots, .gitPath = try host.gitPath(self), .version = trim(try self.git(&.{"--version"})) });
+    if (eq(route, "check")) return self.json(.{ .ok = true, .cwd = self.cwd, .isRepository = repo, .allowedRoots = self.roots, .gitPath = try command.gitPath(self), .version = trim(try self.git(&.{"--version"})) });
     if (eq(route, "init")) return self.initRepo(repo);
     if (!repo) return self.fail("Thư mục chưa phải repo Git.");
     if (eq(route, "status")) return self.json(.{ .ok = true, .status = try self.status() });

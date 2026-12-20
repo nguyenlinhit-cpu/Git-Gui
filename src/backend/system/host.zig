@@ -1,6 +1,5 @@
 const std = @import("std");
-const Api = @import("api.zig");
-const p = @import("parse.zig");
+const Api = @import("../git/api.zig");
 const S = []const u8;
 const Dir = std.Io.Dir;
 const windows = @import("builtin").os.tag == .windows;
@@ -18,8 +17,8 @@ fn canonical(a: std.mem.Allocator, io: std.Io, path: S) !S {
     if (windows) std.mem.replaceScalar(u8, resolved, '\\', '/');
     return resolved;
 }
-fn join(api: *Api, dir: S, name: S) !S {
-    return std.fmt.allocPrint(api.a, "{s}/{s}", .{ std.mem.trimEnd(u8, dir, "/"), name });
+fn join(a: std.mem.Allocator, dir: S, name: S) !S {
+    return std.fmt.allocPrint(a, "{s}/{s}", .{ std.mem.trimEnd(u8, dir, "/"), name });
 }
 pub fn setup(a: std.mem.Allocator, io: std.Io) !Api {
     var roots: std.ArrayList(S) = .empty;
@@ -29,13 +28,13 @@ pub fn setup(a: std.mem.Allocator, io: std.Io) !Api {
     var it = std.mem.tokenizeScalar(u8, all, sep);
     outer: while (it.next()) |path| {
         const dir = canonical(a, io, path) catch continue;
-        for (roots.items) |r| if (p.eq(r, dir)) continue :outer;
+        for (roots.items) |r| if (std.mem.eql(u8, r, dir)) continue :outer;
         try roots.append(a, dir);
     }
     return .{ .a = a, .io = io, .roots = roots.items, .cwd = cwd };
 }
 pub fn inside(path: S, root: S) bool {
-    return p.eq(path, root) or (p.starts(path, root) and (root[root.len - 1] == '/' or path[root.len] == '/'));
+    return std.mem.eql(u8, path, root) or (std.mem.startsWith(u8, path, root) and (root[root.len - 1] == '/' or path[root.len] == '/'));
 }
 pub fn resolve(api: *Api, path: S) !S {
     const dir = try canonical(api.a, api.io, path);
@@ -47,49 +46,27 @@ pub fn resolve(api: *Api, path: S) !S {
     api.message = "Thư mục nằm ngoài danh sách được phép.";
     return error.Forbidden;
 }
-fn locate(api: *Api, name: S) !S {
+pub fn locate(a: std.mem.Allocator, name: [:0]const u8) !S {
+    if (windows) {
+        const ptr = g_find_program_in_path(name.ptr) orelse return error.ExecutableNotFound;
+        defer g_free(@ptrCast(ptr));
+        return a.dupe(u8, std.mem.span(ptr));
+    }
     var paths = std.mem.tokenizeScalar(u8, env("PATH"), ':');
     while (paths.next()) |dir| {
         if (dir[0] != '/') continue;
-        const path = try join(api, dir, name);
-        if (access(try api.a.dupeSentinel(u8, path, 0), 1) == 0) return path;
+        const path = try join(a, dir, name);
+        if (access(try a.dupeSentinel(u8, path, 0), 1) == 0) return path;
     }
     return error.ExecutableNotFound;
-}
-pub fn gitPath(api: *Api) !S {
-    const bundled = env("GIT_GUI_GIT");
-    if (bundled.len > 0) return bundled;
-    if (windows) {
-        const ptr = g_find_program_in_path("git.exe") orelse return error.ExecutableNotFound;
-        defer g_free(@ptrCast(ptr));
-        return api.a.dupe(u8, std.mem.span(ptr));
-    }
-    return locate(api, "git");
-}
-pub fn git(api: *Api, args: []const S) !S {
-    var argv: std.ArrayList(S) = .empty;
-    if (!windows) try argv.appendSlice(api.a, &.{ try locate(api, "timeout"), "-k", "2", "30", try locate(api, "env"), "LC_ALL=C", "GIT_TERMINAL_PROMPT=0" });
-    try argv.appendSlice(api.a, &.{ try gitPath(api), "-C", api.cwd, "--literal-pathspecs", "-c", "core.quotePath=false", "-c", "color.ui=false" });
-    for (args) |arg| {
-        if (std.mem.findScalar(u8, arg, 0) != null) return error.InvalidArgument;
-        try argv.append(api.a, arg);
-    }
-    const result = try std.process.run(api.a, api.io, .{ .argv = argv.items, .environ_map = api.environ, .stdout_limit = .limited(32 * 1024 * 1024), .stderr_limit = .limited(1024 * 1024) });
-    if (result.term != .exited or result.term.exited != 0) {
-        const message = p.trim(if (result.stderr.len > 0) result.stderr else result.stdout);
-        api.message = if (message.len == 0 or !std.unicode.utf8ValidateSlice(message)) "Git không thực hiện được thao tác." else message;
-        return error.GitFailed;
-    }
-    if (!std.unicode.utf8ValidateSlice(result.stdout)) return error.InvalidUtf8;
-    return result.stdout;
 }
 pub fn explorer(api: *Api, raw: S, requested: S) !S {
     var files: std.ArrayList(S) = .empty;
     var it = std.mem.tokenizeScalar(u8, raw, 0);
     while (it.next()) |path| {
-        if (requested.len > 0 and !p.eq(requested, path)) continue;
-        const full = try join(api, api.cwd, path);
-        if (!p.eq(canonical(api.a, api.io, full) catch continue, full)) continue;
+        if (requested.len > 0 and !std.mem.eql(u8, requested, path)) continue;
+        const full = try join(api.a, api.cwd, path);
+        if (!std.mem.eql(u8, canonical(api.a, api.io, full) catch continue, full)) continue;
         const stat = Dir.cwd().statFile(api.io, full, .{ .follow_symlinks = false }) catch continue;
         if (stat.kind != .file) continue;
         if (requested.len == 0) {
@@ -107,7 +84,7 @@ pub fn checkTarget(api: *Api, path: S, tracked: bool) !void {
     var parts = std.mem.splitScalar(u8, path, '/');
     var current = api.cwd;
     while (parts.next()) |part| {
-        current = try join(api, current, part);
+        current = try join(api.a, current, part);
         const last = parts.peek() == null;
         if (last and tracked) continue;
         const stat = Dir.cwd().statFile(api.io, current, .{ .follow_symlinks = false }) catch |err| switch (err) {
