@@ -1,44 +1,56 @@
-# Git GUI (PHP)
+# Git GUI Desktop
 
-Công cụ GUI cho git, viết bằng PHP 8.2+ thuần (không framework). Chạy như web app local, về sau sẽ bọc thành app desktop cho Windows. Giấy phép MIT.
+Ứng dụng Git trên Linux viết bằng **Zig 0.17.1** và **GTK 3**. Chương trình mở cửa sổ native, gọi Git CLI trực tiếp trên máy và không khởi động máy chủ HTTP.
 
-Hiện mới có khung dự án và lớp kết nối git (`src/Git`). Chưa có status/commit/log/diff.
+## Chạy với Nix
 
-## Cài đặt
-
-### Windows
-1. [Git for Windows](https://git-scm.com/download/win)
-2. [PHP 8.2+](https://windows.php.net/download/) (thêm vào PATH)
-3. [Composer](https://getcomposer.org/download/)
-4. `composer install`
-
-### NixOS / Nix
-```
-nix flake lock      # lần đầu, rồi commit flake.lock
+```bash
 nix develop
-composer install
-```
-Dev shell dùng nixpkgs `nixos-24.11` (php83, composer, git).
-
-## Chạy
-```
-php -S localhost:8000 -t frontend/public backend/router.php
-```
-Mở http://localhost:8000 để kiểm tra git.
-
-Cấu hình trong `backend/config/app.php` (`git_path`, `git_timeout`).
-
-## Test
-```
-vendor/bin/phpunit
+./run-local.sh
 ```
 
-## Docker
-Image dựa trên `php:8.3-cli`, đã có git, Composer và thư viện. Chỉ chạy trên Linux, không thay cho việc kiểm tra trên Windows.
+Hoặc chạy `nix develop --command zig build run` từ thư mục dự án. Cần phiên đồ họa Wayland hoặc X11. Flake khóa phiên bản nixpkgs cung cấp Zig 0.17.1.
+
+## Chạy không dùng Nix
+
+Cài Zig 0.17.1, Git, GNU coreutils, pkg-config và GTK 3 kèm tệp phát triển (trên Debian/Ubuntu là `libgtk-3-dev`). Sau đó chạy
+
+```bash
+zig build
+./zig-out/bin/git-gui
 ```
-docker build -t git-gui .
-docker run --rm -p 8000:8000 git-gui              # mở http://localhost:8000
-docker run --rm git-gui vendor/bin/phpunit        # chạy test
-docker run --rm -p 8000:8000 -v /đường/dẫn/repo:/repo git-gui   # mount repo của bạn
+
+Có thể gọi tệp thực thi từ thư mục khác để mở repo tại đó. Máy chạy cần có thư viện GTK 3, Git và coreutils.
+
+## Sử dụng
+
+- **Mở thư mục…** mở hộp thoại của hệ điều hành. Với thư mục chưa có Git, chọn **Khởi tạo Git** để tạo nhánh main.
+- Xem trạng thái ở khung trái. Chọn tệp trong cây Explorer để đọc mã UTF-8 tối đa 512 KiB, xem cú pháp có tô màu, blame theo dòng hoặc stage tệp. Trong **Code & Blame**, bấm vào một dòng để xem tác giả, ngày, mã rút gọn và tiêu đề commit. Để trống cả hai ô dòng để xem toàn bộ blame.
+- Mở **Commit & History** bằng biểu tượng thứ hai bên trái. **Chưa stage** và **Đã stage** hiển thị diff hai cột cho toàn repo. Chọn **Add tất cả** để đưa cả tệp mới và tệp đã xóa vào index.
+- Nhập nội dung và chọn **Commit**. **Lưu danh tính toàn cục** thay đổi tên và email Git của người dùng sau khi xác nhận.
+- **Lịch sử** hiển thị 50 commit gần nhất. **Tải thêm** tăng số commit hiển thị đến 1.000. Chọn hai mã A và B để so sánh, hoặc chọn **Xem B** để xem thay đổi của một commit.
+- Khôi phục về A cập nhật index và thư mục làm việc sau khi xác nhận, giữ nguyên HEAD. Git GUI chặn khi phạm vi đã chọn có thay đổi chưa commit hoặc có nguy cơ ghi đè tệp chưa được theo dõi.
+- Nhấn **Kiểm tra** sau khi thay đổi repo từ bên ngoài. Lệnh Git chạy đồng bộ nên cửa sổ có thể tạm ngừng phản hồi khi xử lý repo lớn.
+
+Ứng dụng cho phép mở thư mục khởi chạy và HOME. Để thêm vị trí, chạy `GIT_GUI_ALLOWED_ROOTS=/mnt/code:/srv/git ./zig-out/bin/git-gui`. Chỉ mở repo đáng tin cậy vì Git có thể chạy hook.
+
+## Kiểm thử
+
+```bash
+zig fmt --check build.zig src
+zig build test
+zig build
+bash tests/native.sh
 ```
-Nếu cổng 8000 đã bị chiếm, đổi thành `-p 8765:8000`. Image đặt `safe.directory '*'` để repo mount từ máy host không bị git chặn; xóa dòng đó trong `Dockerfile` nếu không muốn.
+
+Kiểm thử cuối mở rồi tự đóng cửa sổ GTK với repo tạm. Trên máy CI không có màn hình, dùng `xvfb-run -a bash tests/native.sh`.
+
+Xem [cấu trúc mã nguồn](file-structure.md).
+
+## Đóng gói x86-64
+
+- Nix dùng `nix build`, chạy `./result/bin/git-gui`. Gói đi kèm Git, coreutils và đường dẫn schema GTK.
+- Debian 12 trở lên dùng `bash packaging/fetch-debian-git.sh` rồi `bash packaging/deb.sh /tmp/gg-debian-git/root` trong môi trường build có Zig 0.17.1, pkg-config, GTK 3 dev, GNU tar, gzip, binutils và Docker. Gói đầu ra nằm ở `output/git-gui-native_1.0.0_amd64.deb`, đã kèm Git; cài bằng `sudo apt install ./output/git-gui-native_1.0.0_amd64.deb`.
+- Windows dùng `bash packaging/windows.sh /đường/dẫn/ucrt64 /đường/dẫn/MinGit` trên Linux. Cần GTK 3 UCRT64 của MSYS2, MinGit 64-bit, Zig, binutils, glib-compile-schemas, update-mime-database và 7zz. ZIP `output/git-gui-windows-x64.zip` kèm Git; giải nén rồi chạy `Git GUI.bat`. Dùng dấu chấm phẩy khi đặt nhiều thư mục trong GIT_GUI_ALLOWED_ROOTS trên Windows.
+
+`LICENSE` áp dụng cho mã Git GUI (MIT). Các gói cũng giữ giấy phép Git và từng thư viện đi kèm: Debian đặt trong `/usr/share/doc/git-gui/`, Windows đặt trong `git/LICENSE.txt`, `git/ucrt64/share/licenses` và `share/licenses`.

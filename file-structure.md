@@ -1,36 +1,13 @@
-# Cấu trúc thư mục
+# Cấu trúc Git GUI Desktop
 
-```
-Git-Gui/
-├── backend/                      # chỉ lo logic
-│   ├── config/app.php            # git_path, git_timeout
-│   ├── router.php                # điểm vào: phục vụ /api/check (JSON), còn lại trả cho frontend
-│   ├── src/Git/
-│   │   ├── GitException.php      # lỗi khi không chạy được git
-│   │   ├── GitResult.php         # stdout, stderr, exitCode
-│   │   ├── GitLocator.php        # tìm git (config -> PATH), đọc phiên bản
-│   │   └── GitRunner.php         # chạy lệnh git bằng proc_open, isRepository()
-│   └── tests/
-│       ├── GitLocatorTest.php
-│       └── GitRunnerTest.php
-├── frontend/                     # chỉ lo giao diện
-│   └── public/
-│       ├── index.html            # trang kiểm tra git
-│       └── app.js                # gọi /api/check rồi hiển thị
-├── .github/workflows/tests.yml   # CI: ubuntu + windows, PHP 8.2/8.3
-├── .dockerignore
-├── .gitignore
-├── composer.json                 # PSR-4 "App\\" => backend/src/, phpunit/phpunit
-├── composer.lock                 # do composer install tạo, nên commit
-├── Dockerfile                    # php:8.3-cli + git + composer
-├── flake.nix                     # dev shell cho NixOS (nixos-24.11)
-├── LICENSE                       # MIT
-├── phpunit.xml.dist              # cấu hình PHPUnit (backend/tests)
-├── README.md
-├── Linh-Report.md
-└── file-structure.md
-```
-
-Frontend và backend giao tiếp qua HTTP/JSON (`GET /api/check`). Frontend không chứa PHP, backend không chứa HTML.
-Thư mục `vendor/` do `composer install` sinh ra, không commit (nằm trong `.gitignore`).
-`flake.lock` chưa có; chạy `nix flake lock` rồi commit.
+| Tệp | Vai trò |
+| --- | --- |
+| `build.zig` | Biên dịch chương trình và liên kết GTK 3 bằng pkg-config |
+| `src/main.zig` | Cửa sổ, sự kiện, hiển thị và kiểm thử Zig |
+| `src/gtk.zig` | Khai báo các hàm GTK, GLib và GObject dùng trong Zig |
+| `src/api.zig` | Xử lý thao tác Git trong cùng tiến trình |
+| `src/host.zig` | Thực thi Git, kiểm tra đường dẫn và bảo vệ tệp |
+| `src/parse.zig` | Phân tích status, log, diff và blame |
+| `src/common.zig` | Đọc dữ liệu JSON nội bộ |
+| `tests/native.sh` | Kiểm thử cửa sổ GTK với repo tạm |
+| `flake.nix`, `flake.lock` | Môi trường phát triển Nix |

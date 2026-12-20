@@ -1,0 +1,62 @@
+@define-color surface #161b22;
+@define-color canvas #0e131a;
+@define-color fg #dce4ee;
+@define-color border #2c3541;
+@define-color hover #242e3b;
+@define-color muted #97a6b8;
+* {font-family: Sans; font-size: 13px; box-shadow:none; text-shadow:none;}
+window, box, viewport, scrolledwindow, expander, label {color:@fg;background-color:transparent;}
+window, #sidebar, #top, #toolbar, #rail, #git {background-color:@surface;}
+#top, #config, #options {padding:11px 16px;border-bottom:1px solid @border;}
+#brand {font-weight:700;font-size:16px;padding-right:14px;}
+#toolbar {border-bottom:1px solid @border;}
+#rail, #sidebar, #git {border-right:1px solid @border;}
+#heading {padding:12px;font-size:11px;font-weight:bold;letter-spacing:1px;}
+button,entry,combobox button {background-image:none;background-color:@canvas;color:@fg;border:1px solid @border;border-radius:5px;min-height:30px;padding:1px 10px;}
+button:hover, #tree button:hover,#rail button:hover,#toolbar button:hover {background-color:@hover;}
+entry:focus,button:focus {border-color:#3794ff;}
+button:disabled,button:disabled label {color:@muted;}
+#check {background-color:#1c66c7;}
+#commit {background-color:#238636;}
+#check label,#commit label {color:white;font-weight:bold;}
+#toolbar button,#tree button,#rail button,#history button {background:transparent;border:0;border-radius:0;}
+#toolbar button {padding:6px 14px;border-top:2px solid transparent;}
+#toolbar button.active {border-color:#3794ff;background-color:@canvas;}
+#toolbar button:not(.active) label,#filename,#repo {color:@muted;}
+#tree button {padding:0 9px;min-height:28px;}
+#tree button.selected,#rail button.active {background-color:rgba(22,119,184,0.30);box-shadow:inset 2px 0 #3794ff;}
+#tree button.new label {color:#73c991;}
+#tree button.changed label {color:#e2c08d;}
+#tree expander title {padding:6px 4px;}
+#rail button {padding:12px;min-width:26px;}
+#history button {padding:5px;border-bottom:1px solid @border;}
+#history button:hover {background:@hover;}
+#git {padding:8px;}
+textview, textview text, #editor {background-color:@canvas;color:@fg;}
+textview text {font-family:monospace;font-size:13px;}
+textview text selection, entry selection {background:#1c66c7;color:white;}
+#footer {padding:5px 12px;border-top:1px solid @border;border-bottom:3px solid #388bfd;color:@muted;}
+#restore label {color:#f47067;}
+#placeholder {color:@muted;font-size:14px;}
+#logo {background:#161b22;border-radius:16px;padding:3px;}
+#brand {padding-left:2px;padding-right:16px;}
+#top entry {padding:0 12px;border-radius:7px;}
+#heading {padding:14px 12px;}
+#heading label {font-weight:700;font-size:11px;letter-spacing:1px;}
+#heading #repo {font-size:12px;font-weight:400;letter-spacing:0;}
+#toolbar button {padding:8px 13px;}
+#toolbar button.active label {font-weight:600;}
+#rail button.active {box-shadow:inset 3px 0 #58a6ff;}
+#tree button {padding:0 12px 0 15px;}
+#tree #file-icon {font:bold 12px monospace;}
+#tree #mark {font:bold 11px monospace;}
+#tree #dot {color:#dba957;font-size:8px;}
+#tree button.removed label {color:#f47067;}
+#placeholder label {color:@muted;}
+#placeholder #empty-title {color:@fg;font-weight:700;font-size:21px;}
+#placeholder button {margin-top:10px;padding:2px 14px;border-radius:7px;background-color:@surface;}
+#placeholder button:hover {background:@hover;}
+#placeholder button label {color:@fg;}
+#footer {font-size:12px;padding:7px 14px;}
+#toolbar button image, #top button image {margin-right:6px;}
+#tree #file-icon {font-size:13px;}
