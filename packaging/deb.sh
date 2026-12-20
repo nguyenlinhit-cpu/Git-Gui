@@ -8,7 +8,7 @@ libs=()
 for dir in $(pkg-config --libs-only-L gtk+-3.0); do libs+=("$dir"); done
 zig build-exe -O ReleaseSafe -fstrip -target x86_64-linux-gnu.2.36 -lc -fno-each-lib-rpath \
   --dynamic-linker /lib64/ld-linux-x86-64.so.2 "${libs[@]}" -lgtk-3 -lgdk-3 -lgdk_pixbuf-2.0 -lgio-2.0 -lgobject-2.0 -lglib-2.0 \
-  --dep desktop -Mroot=src/main.zig -Mdesktop=packaging/desktop.zig -femit-bin="$root/usr/bin/git-gui-native"
+  --dep desktop -Mroot=src/main.zig -Mdesktop=packaging/desktop.zig -femit-bin="$root/usr/lib/git-gui/git-gui"
 cat > "$root/control/control" <<'CONTROL'
 Package: git-gui-native
 Version: 1.0.0
