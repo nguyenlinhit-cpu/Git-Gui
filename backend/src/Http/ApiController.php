@@ -11,6 +11,8 @@ use App\Git\Commands\AddCommand;
 use App\Git\Commands\BlameCommand;
 use App\Git\Commands\CommitCommand;
 use App\Git\Commands\DiffCommand;
+use App\Git\Commands\ExplorerCommand;
+use App\Git\Commands\RestoreCommand;
 use App\Git\Commands\IdentityCommand;
 use App\Git\Commands\InitCommand;
 use App\Git\Commands\LogCommand;
@@ -38,6 +40,8 @@ final class ApiController
     /** Bảng tra: địa chỉ API => tên hàm xử lý bên dưới. router.php dùng bảng này. */
     public const ROUTES = [
         '/api/check' => 'check',
+        '/api/explorer' => 'explorer',
+        '/api/restore' => 'restore',
         '/api/browse' => 'browse',
         '/api/pick-folder' => 'pickFolder',
         '/api/init' => 'init',
@@ -257,7 +261,7 @@ final class ApiController
 
     /**
      * GET /api/diff — xem thay đổi.
-     * Tham số: "mode" = worktree (chưa add, mặc định) / staged (đã add) / commits (giữa 2 commit "from" và "to"),
+     * Tham số: "mode" = worktree (chưa add, mặc định) / staged (đã add) / commit (một commit "to") / commits (giữa 2 commit "from" và "to"),
      * "path" (chỉ xem một file).
      *
      * @return array<string, mixed>
@@ -296,6 +300,28 @@ final class ApiController
         );
 
         return ['lines' => array_map(static fn (BlameLine $line): array => $line->toArray(), $lines)];
+    }
+
+    public function explorer(): array
+    {
+        $this->request->requireMethod('GET');
+
+        return (new ExplorerCommand($this->repository()))->run($this->request->query('file'));
+    }
+
+    public function restore(): array
+    {
+        $this->request->requireMethod('POST');
+        if (trim($this->request->cwd() ?? '') === '') {
+            throw new HttpException('Cần chọn thư mục repo trước khi khôi phục.');
+        }
+        (new RestoreCommand($this->repository()))->run(
+            $this->request->bodyString('scope') ?? '',
+            $this->request->bodyString('hash') ?? '',
+            $this->request->bodyString('file'),
+        );
+
+        return [];
     }
 
     // Lấy thư mục người dùng đang chọn (không chọn thì dùng thư mục chạy máy chủ),

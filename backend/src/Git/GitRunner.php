@@ -161,7 +161,7 @@ final class GitRunner
 
         // Windows xuống dòng bằng "\r\n", Linux bằng "\n" -> đổi hết về "\n" cho thống nhất.
         return new GitResult(
-            str_replace("\r\n", "\n", $stdout),
+            in_array('-z', $args, true) ? $stdout : str_replace("\r\n", "\n", $stdout),
             $stderr,
             $exitCode,
         );

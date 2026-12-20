@@ -8,6 +8,8 @@ use App\Git\Commands\AddCommand;
 use App\Git\Commands\BlameCommand;
 use App\Git\Commands\CommitCommand;
 use App\Git\Commands\DiffCommand;
+use App\Git\Commands\ExplorerCommand;
+use App\Git\Commands\RestoreCommand;
 use App\Git\Commands\IdentityCommand;
 use App\Git\Commands\InitCommand;
 use App\Git\Commands\LogCommand;
@@ -27,6 +29,66 @@ final class GitCommandsTest extends TestCase
     private GitRunner $runner;
 
     private string $globalConfig;
+
+    public function testExplorerAndRestore(): void
+    {
+        $repo = $this->makeRepo();
+        $this->write($repo, 'a[1]', "old\n");
+        $this->write($repo, 'b', 'old');
+        (new AddCommand($repo))->run([], true);
+        $hash = (new CommitCommand($repo))->run('initial')->hash;
+        self::assertCount(2, (new DiffCommand($repo))->run('commit', null, $hash)->files);
+
+        $this->write($repo, 'a[1]', 'new');
+        $this->write($repo, 'b', 'new');
+        (new AddCommand($repo))->run([], true);
+        (new CommitCommand($repo))->run('second');
+        $this->write($repo, 'new.txt', 'new');
+        $explorer = new ExplorerCommand($repo);
+        self::assertEqualsCanonicalizing(['a[1]', 'b', 'new.txt'], $explorer->run()['files']);
+        self::assertSame('new', $explorer->run('new.txt')['code']);
+
+        $restore = new RestoreCommand($repo);
+        $restore->run('file', $hash, 'a[1]');
+        self::assertSame("old\n", $explorer->run('a[1]')['code']);
+        self::assertSame('new', $explorer->run('b')['code']);
+        self::assertSame(['a[1]'], (new StatusCommand($repo))->run()->toArray()['staged']);
+        (new CommitCommand($repo))->run('restore one');
+        $restore->run('repo', $hash);
+        self::assertSame('old', $explorer->run('b')['code']);
+        self::assertSame('new', $explorer->run('new.txt')['code']);
+        $this->expectException(GitException::class);
+        $this->expectExceptionMessage('commit hoặc stash');
+        $restore->run('repo', $hash);
+    }
+
+    public function testRestoreProtectsIgnoredFilesAndLocalChanges(): void
+    {
+        $repo = $this->makeRepo();
+        $this->write($repo, 'old', 'tracked');
+        (new AddCommand($repo))->run([], true);
+        $hash = (new CommitCommand($repo))->run('first')->hash;
+        $repo->runOrFail(['rm', 'old']);
+        $this->write($repo, '.gitignore', "old\n");
+        (new AddCommand($repo))->run([], true);
+        (new CommitCommand($repo))->run('second');
+        $this->write($repo, 'old', 'private');
+        foreach (['old', '../outside', '.git/config'] as $file) {
+            try {
+                (new ExplorerCommand($repo))->run($file);
+                self::fail('Explorer accepted ' . $file);
+            } catch (GitException) {
+                self::assertFileExists($repo->path . '/old');
+            }
+        }
+        $this->expectException(GitException::class);
+        $this->expectExceptionMessage('ghi đè');
+        try {
+            (new RestoreCommand($repo))->run('repo', $hash);
+        } finally {
+            self::assertSame('private', file_get_contents($repo->path . '/old'));
+        }
+    }
 
     protected function setUp(): void
     {

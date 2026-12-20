@@ -12,7 +12,8 @@ use App\Git\GitRepository;
 /*
  * CHỨC NĂNG "DIFF" (`git diff`): so sánh để xem đã thay đổi những gì.
  *
- * Có 3 kiểu so sánh:
+ * Có 4 kiểu so sánh:
+ *   - commit   : thay đổi của một commit, kể cả commit đầu tiên.
  *   - worktree : những gì bạn đã sửa nhưng CHƯA add.
  *   - staged   : những gì ĐÃ add, sắp được commit.
  *   - commits  : khác biệt giữa hai mốc commit bất kỳ.
@@ -41,14 +42,20 @@ final class DiffCommand
         ?string $path = null,
     ): DiffResult {
         $mode = strtolower($mode);
-        if (!in_array($mode, ['worktree', 'staged', 'commits'], true)) {
-            throw new GitException('Mode diff không hợp lệ. Chọn worktree, staged hoặc commits.');
+        if (!in_array($mode, ['worktree', 'staged', 'commit', 'commits'], true)) {
+            throw new GitException('Mode diff không hợp lệ. Chọn worktree, staged, commit hoặc commits.');
         }
 
         // core.quotePath=false: giữ nguyên tên file có dấu tiếng Việt (mặc định git đổi thành mã kiểu "\303\241").
         // Các tùy chọn sau: không tô màu, không dùng công cụ so sánh bên ngoài/chuyển đổi file,
         // và hiện 3 dòng xung quanh mỗi chỗ thay đổi để dễ hiểu ngữ cảnh.
-        $args = ['-c', 'core.quotePath=false', 'diff'];
+        $args = ['-c', 'core.quotePath=false'];
+        if ($mode === 'commit') {
+            $this->repository->requireCommit($to ?? '');
+            array_push($args, 'show', '--format=', '--root', '--diff-merges=first-parent', '--no-notes');
+        } else {
+            $args[] = 'diff';
+        }
         if ($mode === 'staged') {
             $args[] = '--cached';
         }
@@ -59,7 +66,9 @@ final class DiffCommand
             '--unified=3',
         ]);
 
-        if ($mode === 'commits') {
+        if ($mode === 'commit') {
+            $args[] = $to;
+        } elseif ($mode === 'commits') {
             if ($from === null || $to === null) {
                 throw new GitException('Diff commits cần cả from và to.');
             }
@@ -67,8 +76,8 @@ final class DiffCommand
             $args[] = GitRepository::assertRevision($to, 'Revision to');
         }
 
+        $args[] = '--';
         if ($path !== null) {
-            $args[] = '--';
             $args[] = GitRepository::assertPath($path, 'Path diff');
         }
 

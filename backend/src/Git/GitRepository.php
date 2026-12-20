@@ -66,6 +66,21 @@ final class GitRepository
         return $result;
     }
 
+    public function requireRoot(): void
+    {
+        if ($this->runOrFail(['rev-parse', '--show-prefix'])->stdout !== "\n") {
+            throw new GitException('Hãy chọn thư mục gốc của repo.');
+        }
+    }
+
+    public function requireCommit(string $hash): void
+    {
+        if (!preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/i', $hash)
+            || trim($this->runOrFail(['cat-file', '-t', $hash])->stdout) !== 'commit') {
+            throw new GitException('Cần mã hash đầy đủ của một commit.');
+        }
+    }
+
     // Kiểm tra một giá trị người dùng nhập (tên file, nội dung commit, ...) trước khi đưa cho git:
     // không được rỗng và không được chứa ký tự NUL (ký tự "vô hình" có thể làm lệnh bị cắt cụt).
     // Hợp lệ thì trả lại chính giá trị đó; không thì báo lỗi, $label là tên hiển thị trong câu báo lỗi.
