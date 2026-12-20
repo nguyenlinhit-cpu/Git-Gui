@@ -2,6 +2,60 @@
 
 Ứng dụng Git trên Linux viết bằng **Zig 0.17.1** và **GTK 3**. Chương trình mở cửa sổ native, gọi Git CLI trực tiếp trên máy và không khởi động máy chủ HTTP.
 
+## Chạy bằng Docker
+
+Trên Linux với Docker và phiên đồ họa Wayland hoặc X11, build image từ thư mục mã nguồn:
+
+```bash
+docker build -t git-gui:local .
+```
+
+Đặt `workspace` thành đường dẫn tuyệt đối đến thư mục chứa các repo bạn muốn chọn trong hộp thoại **Mở thư mục…**. Đặt `repo` thành đường dẫn mở lúc khởi chạy, nằm trong `workspace`. Docker chạy ứng dụng bằng UID/GID hiện tại để giữ quyền sở hữu khi Git ghi tệp. Thư mục cấu hình riêng giữ danh tính Git đã lưu qua các lần chạy.
+
+```bash
+workspace="$HOME/Downloads"
+repo="$workspace/git-gui"
+config="$HOME/.local/share/git-gui-docker"
+mkdir -p "$config"
+```
+
+Với Wayland, chạy từ terminal trong phiên đồ họa:
+
+```bash
+socket=${WAYLAND_DISPLAY:-wayland-0}
+case "$socket" in
+  /*) ;;
+  *) socket="$XDG_RUNTIME_DIR/$socket" ;;
+esac
+
+docker run --rm \
+  --user "$(id -u):$(id -g)" \
+  --env GDK_BACKEND=wayland --env XDG_RUNTIME_DIR=/tmp --env WAYLAND_DISPLAY=git-gui.wayland \
+  --mount "type=bind,src=$socket,dst=/tmp/git-gui.wayland,readonly" \
+  --mount "type=bind,src=$workspace,dst=$workspace" \
+  --workdir "$repo" --env "GIT_GUI_ALLOWED_ROOTS=$workspace" \
+  --mount "type=bind,src=$config,dst=/config" \
+  git-gui:local
+```
+
+Với X11 hoặc XWayland có tệp xác thực, dùng lệnh sau trong cùng terminal:
+
+```bash
+docker run --rm \
+  --user "$(id -u):$(id -g)" \
+  --hostname "$(uname -n)" \
+  --env DISPLAY --env XAUTHLOCALHOSTNAME --env GDK_BACKEND=x11 \
+  --env XAUTHORITY=/tmp/git-gui.xauth \
+  --mount "type=bind,src=${XAUTHORITY:-$HOME/.Xauthority},dst=/tmp/git-gui.xauth,readonly" \
+  --mount "type=bind,src=/tmp/.X11-unix,dst=/tmp/.X11-unix,readonly" \
+  --mount "type=bind,src=$workspace,dst=$workspace" \
+  --workdir "$repo" --env "GIT_GUI_ALLOWED_ROOTS=$workspace" \
+  --mount "type=bind,src=$config,dst=/config" \
+  git-gui:local
+```
+
+Hộp thoại duyệt các thư mục dự án trong `workspace`, và các thao tác Git ghi trực tiếp vào đó. Để mở dự án ở vị trí khác, chọn thư mục chứa dự án đó làm `workspace` rồi khởi chạy lại container. Docker dùng Zig và thư viện phát triển ở giai đoạn build, cùng Git và GTK ở giai đoạn chạy.
+
 ## Chạy với Nix
 
 ```bash

@@ -1,0 +1,8 @@
+**
+!Dockerfile
+!build.zig
+!src/
+!src/**
+!tests/
+!tests/native.sh
+!LICENSE
