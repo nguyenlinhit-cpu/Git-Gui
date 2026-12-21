@@ -4,6 +4,7 @@
 @define-color border #2c3541;
 @define-color hover #242e3b;
 @define-color muted #97a6b8;
+@define-color link #79c0ff;
 * {font-family: Sans; font-size: 13px; box-shadow:none; text-shadow:none;}
 window, box, viewport, scrolledwindow, expander, label {color:@fg;background-color:transparent;}
 window, #sidebar, #top, #toolbar, #rail, #git {background-color:@surface;}
@@ -34,7 +35,7 @@ button:disabled,button:disabled label {color:@muted;}
 #git {padding:8px;}
 textview, textview text, #editor {background-color:@canvas;color:@fg;}
 textview text {font-family:monospace;font-size:13px;}
-textview text selection, entry selection {background:#1c66c7;color:white;}
+textview text selection, entry selection, #github-device-code selection {background:#1c66c7;color:white;}
 #footer {padding:5px 12px;border-top:1px solid @border;border-bottom:3px solid #388bfd;color:@muted;}
 #restore label {color:#f47067;}
 #placeholder {color:@muted;font-size:14px;}
@@ -60,3 +61,7 @@ textview text selection, entry selection {background:#1c66c7;color:white;}
 #footer {font-size:12px;padding:7px 14px;}
 #toolbar button image, #top button image {margin-right:6px;}
 #tree #file-icon {font-size:13px;}
+#github-dialog, #github-dialog .dialog-vbox, #github-dialog .dialog-action-box {background:@surface;color:@fg;}
+#github-dialog .titlebar {background:@surface;color:@fg;border-bottom:1px solid @border;}
+#github-device-code {background:@canvas;color:@fg;border:1px solid @border;border-radius:6px;padding:6px 12px;font:bold 18px monospace;}
+#github-dialog button.link label {color:@link;}

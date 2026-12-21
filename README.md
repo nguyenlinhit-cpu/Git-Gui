@@ -54,7 +54,7 @@ docker run --rm \
   git-gui:local
 ```
 
-Hộp thoại duyệt các thư mục dự án trong `workspace`, và các thao tác Git ghi trực tiếp vào đó. Để mở dự án ở vị trí khác, chọn thư mục chứa dự án đó làm `workspace` rồi khởi chạy lại container. Docker dùng Zig và thư viện phát triển ở giai đoạn build, cùng Git và GTK ở giai đoạn chạy.
+Hộp thoại duyệt các thư mục dự án trong `workspace`, và các thao tác Git ghi trực tiếp vào đó. Để mở dự án ở vị trí khác, chọn thư mục chứa dự án đó làm `workspace` rồi khởi chạy lại container. Docker dùng Zig và thư viện phát triển ở giai đoạn build, cùng Git, GitHub CLI và GTK ở giai đoạn chạy.
 
 ## Chạy với Nix
 
@@ -79,6 +79,7 @@ Có thể gọi tệp thực thi từ thư mục khác để mở repo tại đ�
 ## Sử dụng
 
 - **Mở thư mục…** mở hộp thoại của hệ điều hành. Với thư mục chưa có Git, chọn **Khởi tạo Git** để tạo nhánh main.
+- Biểu tượng **Tài khoản GitHub** ở cuối thanh bên trái hiển thị tài khoản `github.com` đang dùng trong GitHub CLI. Chọn **Đăng nhập bằng trình duyệt**, sao chép mã một lần, mở `https://github.com/login/device` rồi nhập mã và xác nhận. Nếu Docker không mở được trình duyệt, mở địa chỉ đó trên máy chủ. Chọn **Cấu hình Git HTTPS** nếu muốn dùng `gh` làm trình trợ giúp xác thực GitHub trong cấu hình Git toàn cục.
 - Xem trạng thái ở khung trái. Chọn tệp trong cây Explorer để đọc mã UTF-8 tối đa 512 KiB, xem cú pháp có tô màu, blame theo dòng hoặc stage tệp. Trong **Code & Blame**, bấm vào một dòng để xem tác giả, ngày, mã rút gọn và tiêu đề commit. Để trống cả hai ô dòng để xem toàn bộ blame.
 - Mở **Commit & History** bằng biểu tượng thứ hai bên trái. **Chưa stage** và **Đã stage** hiển thị diff hai cột cho toàn repo. Chọn **Add tất cả** để đưa cả tệp mới và tệp đã xóa vào index.
 - Nhập nội dung và chọn **Commit**. **Lưu danh tính toàn cục** thay đổi tên và email Git của người dùng sau khi xác nhận.
@@ -87,6 +88,8 @@ Có thể gọi tệp thực thi từ thư mục khác để mở repo tại đ�
 - Nhấn **Kiểm tra** sau khi thay đổi repo từ bên ngoài. Lệnh Git chạy đồng bộ nên cửa sổ có thể tạm ngừng phản hồi khi xử lý repo lớn.
 
 Ứng dụng cho phép mở thư mục khởi chạy và HOME. Để thêm vị trí, chạy `GIT_GUI_ALLOWED_ROOTS=/mnt/code:/srv/git ./zig-out/bin/git-gui`. Chỉ mở repo đáng tin cậy vì Git có thể chạy hook.
+
+Đăng nhập GitHub cần `gh` trong `PATH`. Docker và Nix cung cấp sẵn `gh`. Với bản cài khác, cài GitHub CLI trước khi dùng chức năng này. Git GUI dùng chung phiên đăng nhập với `gh`. GitHub CLI có thể lưu token trong tệp cấu hình nếu hệ thống thiếu kho thông tin xác thực. Với Docker, thư mục `/config` giữ phiên đăng nhập qua các lần chạy. [Cài GitHub CLI](https://cli.github.com/)
 
 ## Kiểm thử
 

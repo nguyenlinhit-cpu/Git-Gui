@@ -24,7 +24,7 @@ RUN xvfb-run -a bash tests/native.sh
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates git libgtk-3-0 openssh-client \
+    ca-certificates gh git libgtk-3-0 openssh-client \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /build/zig-out/bin/git-gui /usr/local/bin/git-gui
 COPY LICENSE /usr/share/doc/git-gui/copyright

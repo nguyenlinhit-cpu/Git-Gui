@@ -52,11 +52,19 @@ pub fn locate(a: std.mem.Allocator, name: [:0]const u8) !S {
         defer g_free(@ptrCast(ptr));
         return a.dupe(u8, std.mem.span(ptr));
     }
-    var paths = std.mem.tokenizeScalar(u8, env("PATH"), ':');
+    return locateInPath(a, name);
+}
+pub fn locateInPath(a: std.mem.Allocator, name: S) ![:0]const u8 {
+    var paths = std.mem.tokenizeScalar(u8, env("PATH"), if (windows) ';' else ':');
     while (paths.next()) |dir| {
-        if (dir[0] != '/') continue;
-        const path = try join(a, dir, name);
-        if (access(try a.dupeSentinel(u8, path, 0), 1) == 0) return path;
+        if (!std.fs.path.isAbsolute(dir)) continue;
+        const path = try std.fmt.allocPrintSentinel(a, "{s}/{s}", .{ std.mem.trimEnd(u8, dir, "/"), name }, 0);
+        if (windows) {
+            const found = g_find_program_in_path(path.ptr) orelse continue;
+            g_free(@ptrCast(found));
+            return path;
+        }
+        if (access(path.ptr, 1) == 0) return path;
     }
     return error.ExecutableNotFound;
 }

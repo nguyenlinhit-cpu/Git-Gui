@@ -17,7 +17,7 @@
         in assert zig.version == "0.17.1"; { default = f pkgs common; });
     in {
       devShells = each (pkgs: common: pkgs.mkShell (common // {
-        packages = [ pkgs.git pkgs.coreutils ];
+        packages = [ pkgs.git pkgs.coreutils pkgs.gh ];
       }));
       packages = each (pkgs: common: pkgs.stdenv.mkDerivation (common // {
         pname = "git-gui";
@@ -34,7 +34,7 @@
         '';
         installPhase = ''
           install -Dm755 zig-out/bin/git-gui $out/bin/git-gui
-          wrapProgram $out/bin/git-gui --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.coreutils ]}
+          wrapProgram $out/bin/git-gui --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.coreutils pkgs.gh ]}
           install -Dm644 LICENSE $out/share/doc/git-gui/LICENSE
         '';
         meta.mainProgram = "git-gui";

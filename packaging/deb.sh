@@ -35,6 +35,7 @@ install -Dm755 /dev/stdin "$root/usr/bin/git-gui-native" <<'LAUNCHER'
 export GIT_GUI_GIT=/usr/lib/git-gui/git
 export GIT_EXEC_PATH=/usr/lib/git-gui/git-core
 export GIT_TEMPLATE_DIR=/usr/lib/git-gui/templates
+export PATH=/usr/lib/git-gui:$PATH
 exec /usr/lib/git-gui/git-gui "$@"
 LAUNCHER
 cat >"$root/usr/share/applications/git-gui-native.desktop" <<'DESKTOP'

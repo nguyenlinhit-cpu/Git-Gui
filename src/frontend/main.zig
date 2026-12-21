@@ -1,5 +1,6 @@
 const diff_view = @import("diff.zig");
 const icons = @import("icons.zig");
+const github = @import("github.zig");
 const std = @import("std");
 const g = @import("gtk.zig");
 const Api = @import("../backend/git/api.zig");
@@ -104,7 +105,7 @@ fn style(w: W, id: Z, on: bool) void {
 }
 fn theme() void {
     const css = @embedFile("theme.css");
-    const light_css = comptime "@define-color surface #f6f8fa; @define-color canvas #ffffff; @define-color fg #24292f; @define-color border #d0d7de; @define-color hover #eaeef2; @define-color muted #57606a; " ++ css[std.mem.find(u8, css, "* {").?..] ++ "#tree button.new label {color:#19713c;} #tree button.changed label {color:#895800;}";
+    const light_css = comptime "@define-color surface #f6f8fa; @define-color canvas #ffffff; @define-color fg #24292f; @define-color border #d0d7de; @define-color hover #eaeef2; @define-color muted #57606a; @define-color link #075ebc; " ++ css[std.mem.find(u8, css, "* {").?..] ++ "#tree button.new label {color:#19713c;} #tree button.changed label {color:#895800;}";
     _ = g.gtk_css_provider_load_from_data(provider, if (light) light_css else css, -1, null);
     g.gtk_button_set_label(theme_button, if (light) "☾  Dark" else "☀  Light");
 }
@@ -224,6 +225,7 @@ fn layout() void {
         g.gtk_widget_set_tooltip_text(rail[i], if (i == 0) "Cây thư mục" else "Commit & History");
         _ = g.g_signal_connect_data(rail[i], "clicked", @ptrCast(&clicked), @backingInt(action), null, 0);
     }
+    g.gtk_box_pack_end(bar, github.button(window), 0, 0, 0);
     sidebar = named(pack(controls, g.gtk_box_new(1, 0), false), "sidebar");
     g.gtk_widget_set_size_request(sidebar, 256, -1);
     const heading = named(row(sidebar), "heading");
@@ -400,6 +402,7 @@ fn buildTree(api: *Api, state: j.Json) !void {
     g.gtk_widget_show_all(root);
 }
 fn quit(_: W, _: usize) callconv(.c) void {
+    github.shutdown();
     g.gtk_main_quit();
 }
 fn z(api: *Api, s: S) ![:0]const u8 {
