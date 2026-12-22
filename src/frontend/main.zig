@@ -1,6 +1,7 @@
 const diff_view = @import("diff.zig");
 const icons = @import("icons.zig");
 const github = @import("github.zig");
+const profile = @import("profile.zig");
 const std = @import("std");
 const g = @import("gtk.zig");
 const Api = @import("../backend/git/api.zig");
@@ -12,7 +13,7 @@ const S = []const u8;
 const W = g.W;
 const text = diff_view.text;
 const Z = g.Z;
-const Action = enum(usize) { explorer, git, config, theme, open, refresh, init, save, stage, stage_all, commit, code, blame, worktree, staged, history, more, inspect, compare, restore_file, restore_repo };
+const Action = enum(usize) { explorer, git, github_profile, config, theme, open, refresh, init, clone, fetch, pull, push, github_account, save, stage, stage_all, commit, code, blame, worktree, staged, history, more, inspect, compare, restore_file, restore_repo };
 var base: Api = undefined;
 var window: W = undefined;
 var path: W = undefined;
@@ -27,8 +28,13 @@ var first: W = undefined;
 var last: W = undefined;
 var rev_a: W = undefined;
 var rev_b: W = undefined;
-var controls: W = undefined;
+var repo_area: W = undefined;
+var profile_area: W = undefined;
+var remote_actions: W = undefined;
+var repo_open = false;
+var section: usize = 0;
 var init_button: W = undefined;
+var clone_button: W = undefined;
 var loaded: usize = 0;
 var smoke_ok = false;
 fn pack(parent: W, item: W, grow: bool) W {
@@ -92,7 +98,7 @@ var repo_title: W = undefined;
 var theme_button: W = undefined;
 var provider: W = undefined;
 var tabs: [3]W = undefined;
-var rail: [2]W = undefined;
+var rail: [3]W = undefined;
 var light = false;
 var chosen_button: ?W = null;
 fn named(w: W, id: Z) W {
@@ -117,9 +123,15 @@ fn list(parent: W, id: Z) W {
     return box;
 }
 fn side(index: usize) void {
+    section = index;
+    g.gtk_widget_set_visible(repo_area, @intFromBool(repo_open and index != 2));
+    g.gtk_widget_set_visible(profile_area, @intFromBool(index == 2));
     g.gtk_widget_set_visible(sidebar, @intFromBool(index == 0));
     g.gtk_widget_set_visible(git, @intFromBool(index == 1));
     for (rail, 0..) |w, i| style(w, "active", i == index);
+}
+fn reloadProfile() void {
+    if (section == 2) profile.load();
 }
 var annotations = std.heap.ArenaAllocator.init(std.heap.page_allocator);
 var notes: []const S = &.{};
@@ -209,6 +221,7 @@ fn layout() void {
     const pick = button(top, "Chọn thư mục…", .open);
     g.gtk_button_set_image(pick, icons.image("folder"));
     g.gtk_button_set_always_show_image(pick, 1);
+    clone_button = button(top, "Clone…", .clone);
     _ = named(button(top, "Kiểm tra", .refresh), "check");
     _ = button(top, "⚙  Cấu hình Repo", .config);
     theme_button = button(top, "☀  Light", .theme);
@@ -217,22 +230,48 @@ fn layout() void {
     email = entry(config, "Email", 0);
     _ = button(config, "Lưu danh tính toàn cục", .save);
     init_button = button(root, "Khởi tạo repo (git init)", .init);
-    controls = pack(root, g.gtk_box_new(0, 0), true);
+    const controls = pack(root, g.gtk_box_new(0, 0), true);
     const bar = named(pack(controls, g.gtk_box_new(1, 0), false), "rail");
-    for ([_]Action{ .explorer, .git }, 0..) |action, i| {
+    for ([_]Action{ .explorer, .git, .github_profile }, 0..) |action, i| {
         rail[i] = pack(bar, g.gtk_button_new(), false);
-        g.gtk_container_add(rail[i], if (i == 0) icons.image("explorer") else icons.image("branch"));
-        g.gtk_widget_set_tooltip_text(rail[i], if (i == 0) "Cây thư mục" else "Commit & History");
+        g.gtk_container_add(rail[i], switch (action) {
+            .explorer => icons.image("explorer"),
+            .git => icons.image("branch"),
+            .github_profile => named(icons.image("github"), "logo"),
+            else => unreachable,
+        });
+        const title: Z = ([_]Z{ "Cây thư mục", "Commit & History", "GitHub" })[i];
+        g.gtk_widget_set_tooltip_text(rail[i], title);
+        g.g_object_set(g.gtk_widget_get_accessible(rail[i]), "accessible-name", title, @as(?Z, null));
         _ = g.g_signal_connect_data(rail[i], "clicked", @ptrCast(&clicked), @backingInt(action), null, 0);
     }
-    g.gtk_box_pack_end(bar, github.button(window), 0, 0, 0);
-    sidebar = named(pack(controls, g.gtk_box_new(1, 0), false), "sidebar");
+    _ = named(rail[2], "github-button");
+    const account = g.gtk_button_new();
+    g.gtk_container_add(account, icons.image("account"));
+    const account_title: Z = "Tài khoản GitHub";
+    g.gtk_widget_set_tooltip_text(account, account_title);
+    g.g_object_set(g.gtk_widget_get_accessible(account), "accessible-name", account_title, @as(?Z, null));
+    _ = g.g_signal_connect_data(account, "clicked", @ptrCast(&clicked), @backingInt(Action.github_account), null, 0);
+    g.gtk_box_pack_end(bar, account, 0, 0, 0);
+    profile_area = named(pack(controls, g.gtk_box_new(1, 0), true), "github-profile");
+    const profile_bar = named(row(profile_area), "profile-toolbar");
+    _ = named(label(profile_bar, "GitHub", true), "profile-title");
+    _ = button(profile_bar, "Làm mới", .github_profile);
+    _ = button(profile_bar, "Clone…", .clone);
+    remote_actions = pack(profile_bar, g.gtk_box_new(0, 6), false);
+    for ([_]Z{ "Fetch", "Pull", "Push" }, [_]Action{ .fetch, .pull, .push }) |title, action| {
+        _ = button(remote_actions, title, action);
+    }
+    profile.view(profile_area);
+    github.auth_changed = &reloadProfile;
+    repo_area = pack(controls, g.gtk_box_new(0, 0), true);
+    sidebar = named(pack(repo_area, g.gtk_box_new(1, 0), false), "sidebar");
     g.gtk_widget_set_size_request(sidebar, 256, -1);
     const heading = named(row(sidebar), "heading");
     _ = label(heading, "EXPLORER", false);
     repo_title = named(label(heading, "", true), "repo");
     tree = list(sidebar, "tree");
-    git = named(pack(controls, g.gtk_box_new(1, 6), false), "git");
+    git = named(pack(repo_area, g.gtk_box_new(1, 6), false), "git");
     g.gtk_widget_set_size_request(git, 280, -1);
     const history = row(git);
     _ = label(history, "Lịch sử", true);
@@ -246,7 +285,7 @@ fn layout() void {
     _ = button(git, "Add tất cả", .stage_all);
     message = entry(git, "Nội dung commit…", 0);
     _ = named(button(git, "Commit", .commit), "commit");
-    const editor = named(pack(controls, g.gtk_box_new(1, 0), true), "editor");
+    const editor = named(pack(repo_area, g.gtk_box_new(1, 0), true), "editor");
     const tools = named(pack(editor, g.gtk_box_new(0, 0), false), "toolbar");
     tabs = .{ button(tools, "Code & Blame", .code), button(tools, "Blame theo dòng", .blame), button(tools, "So sánh", .compare) };
     inline for (.{ "code", "blame", "diff" }, 0..) |key, i| {
@@ -402,6 +441,7 @@ fn buildTree(api: *Api, state: j.Json) !void {
     g.gtk_widget_show_all(root);
 }
 fn quit(_: W, _: usize) callconv(.c) void {
+    profile.shutdown();
     github.shutdown();
     g.gtk_main_quit();
 }
@@ -445,12 +485,16 @@ fn updateCompareButton() void {
 fn refresh(api: *Api) !void {
     const check = try call(api, "check", .{}, false);
     const repo = j.yes(check, "isRepository");
+    repo_open = repo;
     g.gtk_entry_set_text(path, try z(api, api.cwd));
     g.gtk_label_set_text(repo_title, try z(api, api.cwd[(if (std.mem.findScalarLast(u8, api.cwd, 47)) |pos| pos + 1 else 0)..]));
     g.gtk_label_set_text(filename, "");
     tab(0);
-    g.gtk_widget_set_visible(controls, @intFromBool(repo));
+    side(section);
+    for (rail[0..2]) |w| g.gtk_widget_set_sensitive(w, @intFromBool(repo));
+    g.gtk_widget_set_sensitive(remote_actions, @intFromBool(repo));
     g.gtk_widget_set_visible(init_button, @intFromBool(!repo));
+    g.gtk_widget_set_visible(clone_button, @intFromBool(!repo));
     text(status, "");
     text(view, "");
     const id = j.field(try call(api, "identity", .{ .cwd = api.cwd }, false), "identity");
@@ -464,6 +508,10 @@ fn refresh(api: *Api) !void {
     var out: std.ArrayList(u8) = .empty;
     const branch = j.str(state, "branch");
     try out.print(api.a, "Nhánh  {s}\n", .{if (branch.len == 0) "HEAD" else branch});
+    const upstream = j.str(state, "upstream");
+    if (upstream.len > 0) {
+        try out.print(api.a, "Upstream  {s}   ↑ {d}   ↓ {d}\n", .{ upstream, j.field(state, "ahead").integer, j.field(state, "behind").integer });
+    }
     for ([_]S{ "conflicted", "staged", "unstaged", "untracked" }, [_]S{ "Xung đột", "Đã stage", "Chưa stage", "Tệp mới" }) |key, title| {
         const group = j.array(state, key);
         try out.print(api.a, "\n{s} ({d})\n", .{ title, group.len });
@@ -492,7 +540,7 @@ fn choose(api: *Api) !void {
     defer g.gtk_widget_destroy(d);
     const start = if (test_response != 0) host.env("GIT_GUI_TEST_FOLDER") else api.cwd;
     _ = g.gtk_file_chooser_set_current_folder(d, try z(api, start));
-    if (test_response != 0) _ = g.g_timeout_add(300, &respondToPicker, d);
+    if (test_response != 0) _ = g.g_timeout_add(300, &respondToDialog, d);
     if (g.gtk_dialog_run(d) != -3) return;
     const ptr = g.gtk_file_chooser_get_filename(d) orelse return;
     defer g.g_free(@ptrCast(ptr));
@@ -509,8 +557,92 @@ fn setRepo(api: *Api) !void {
     @memmove(current[0..api.cwd.len], api.cwd);
     base.cwd = current[0..api.cwd.len];
 }
+const RemoteJob = struct {
+    api: *Api,
+    action: Action,
+    source: S = "",
+    destination: S = "",
+    progress: W = undefined,
+    result: anyerror!j.Json = undefined,
+    done: bool = false,
+
+    fn run(job: *RemoteJob) void {
+        job.result = call(job.api, @tagName(job.action), .{ .source = job.source, .destination = job.destination }, true);
+        _ = g.g_idle_add(&finished, job);
+    }
+    fn finished(data: ?*anyopaque) callconv(.c) c_int {
+        const job: *RemoteJob = @ptrCast(@alignCast(data.?));
+        job.done = true;
+        g.gtk_dialog_response(job.progress, -3);
+        return 0;
+    }
+};
+fn cloneInputs(api: *Api, job: *RemoteJob) !bool {
+    const dialog = g.gtk_dialog_new_with_buttons("Clone repo", window, 3, "Hủy", @as(c_int, -6), "Clone", @as(c_int, -3), @as(?Z, null));
+    defer g.gtk_widget_destroy(dialog);
+    g.gtk_window_set_default_size(dialog, 500, -1);
+    const form = g.gtk_dialog_get_content_area(dialog);
+    g.gtk_container_set_border_width(form, 12);
+    _ = label(form, "Địa chỉ repo", false);
+    const source = entry(form, "URL HTTPS, SSH hoặc đường dẫn cục bộ", 0);
+    _ = label(form, "Đường dẫn thư mục đích mới", false);
+    const destination = entry(form, "", 0);
+    g.gtk_entry_set_text(destination, try std.fmt.allocPrintSentinel(api.a, "{s}/", .{std.mem.trimEnd(u8, api.cwd, "/")}, 0));
+    g.gtk_entry_set_activates_default(source, 1);
+    g.gtk_entry_set_activates_default(destination, 1);
+    g.gtk_dialog_set_default_response(dialog, -3);
+    g.gtk_widget_show_all(form);
+    if (test_response != 0) {
+        g.gtk_entry_set_text(source, try z(api, host.env("GIT_GUI_TEST_REMOTE")));
+        g.gtk_entry_set_text(destination, try z(api, host.env("GIT_GUI_TEST_CLONE")));
+        _ = g.g_timeout_add(300, &respondToDialog, dialog);
+    }
+    if (g.gtk_dialog_run(dialog) != -3) return false;
+    job.source = try api.a.dupe(u8, input(source));
+    job.destination = try api.a.dupe(u8, input(destination));
+    return true;
+}
+fn remoteAction(api: *Api, action: Action) !void {
+    var job = RemoteJob{ .api = api, .action = action };
+    if (action == .clone and !try cloneInputs(api, &job)) return;
+    const title: Z = switch (action) {
+        .clone => "Đang clone repo…",
+        .fetch => "Đang fetch…",
+        .pull => "Đang pull…",
+        .push => "Đang push…",
+        else => unreachable,
+    };
+    const progress = g.gtk_dialog_new_with_buttons(title, window, 1, null);
+    defer g.gtk_widget_destroy(progress);
+    job.progress = progress;
+    g.gtk_window_set_deletable(progress, 0);
+    const content = g.gtk_dialog_get_content_area(progress);
+    g.gtk_container_set_border_width(content, 16);
+    const line = row(content);
+    g.gtk_spinner_start(pack(line, g.gtk_spinner_new(), false));
+    _ = label(line, title, false);
+    g.gtk_widget_show_all(content);
+    // shortcut: wait for Git to finish, add subprocess cancellation if the dialog needs a cancel action.
+    const worker = try std.Thread.spawn(.{}, RemoteJob.run, .{&job});
+    while (!job.done) _ = g.gtk_dialog_run(progress);
+    worker.join();
+    _ = job.result catch |err| {
+        // A failed pull can still have fetched new remote refs.
+        const detail = api.message;
+        if (action != .clone) refresh(api) catch {};
+        api.message = detail;
+        return err;
+    };
+    if (action == .clone) {
+        try setRepo(api);
+        side(0);
+        g.gtk_entry_set_text(message, "");
+    }
+    try refresh(api);
+    g.gtk_label_set_text(info, try std.fmt.allocPrintSentinel(api.a, "Git {s} hoàn tất.", .{@tagName(action)}, 0));
+}
 fn act(api: *Api, action: Action) !void {
-    if (action != .refresh and action != .open and !p.eq(input(path), base.cwd)) {
+    if (action != .refresh and action != .open and action != .clone and action != .github_account and action != .github_profile and !p.eq(input(path), base.cwd)) {
         api.message = "Nhấn Kiểm tra trước khi thao tác trên thư mục mới.";
         return error.CheckDirectoryFirst;
     }
@@ -519,6 +651,13 @@ fn act(api: *Api, action: Action) !void {
     const to = selected(rev_b);
     switch (action) {
         .open => return choose(api),
+        .clone, .fetch, .pull, .push => return remoteAction(api, action),
+        .github_account => return github.open(window),
+        .github_profile => {
+            side(2);
+            profile.load();
+            return;
+        },
         .explorer => side(0),
         .git => side(1),
         .theme => {
@@ -606,9 +745,12 @@ fn perform(action: Action) bool {
     defer arena.deinit();
     var api = base;
     api.a = arena.allocator();
+    g.gtk_widget_set_tooltip_text(info, null);
     act(&api, action) catch |err| {
         const msg = if (api.message.len > 0) api.message else @errorName(err);
-        g.gtk_label_set_text(info, z(&api, msg) catch return false);
+        const caption = z(&api, msg) catch return false;
+        g.gtk_label_set_text(info, caption);
+        g.gtk_widget_set_tooltip_text(info, caption);
         std.log.err("{s}", .{msg});
         return false;
     };
@@ -618,7 +760,7 @@ fn clicked(_: W, id: usize) callconv(.c) void {
     _ = perform(@fromBackingInt(@intCast(id)));
 }
 var test_response: c_int = 0;
-fn respondToPicker(ptr: ?*anyopaque) callconv(.c) c_int {
+fn respondToDialog(ptr: ?*anyopaque) callconv(.c) c_int {
     g.gtk_dialog_response(@ptrCast(ptr.?), test_response);
     return 0;
 }
@@ -635,11 +777,18 @@ fn smoke(_: ?*anyopaque) callconv(.c) c_int {
     g.gtk_text_buffer_place_cursor(view, &next);
     _ = updateNote(null);
     smoke_ok = active_line == 1 and std.mem.find(u8, notes[1], "second") != null and perform(.theme) and perform(.git) and perform(.code) and perform(.blame) and perform(.inspect) and perform(.compare) and perform(.worktree) and perform(.staged);
+    smoke_ok = smoke_ok and g.gtk_widget_get_visible(profile_area) == 0 and perform(.github_profile) and
+        g.gtk_widget_get_visible(profile_area) != 0 and profile.smoke("Git GUI Smoke") and profile.smokeRepositories() and
+        perform(.push) and perform(.fetch);
+    smoke_ok = smoke_ok and perform(.explorer) and g.gtk_widget_get_visible(profile_area) == 0;
     test_response = -6;
     smoke_ok = smoke_ok and perform(.open) and !p.eq(base.cwd, host.env("GIT_GUI_TEST_FOLDER"));
     test_response = -3;
     smoke_ok = smoke_ok and perform(.open) and p.eq(base.cwd, host.env("GIT_GUI_TEST_FOLDER")) and perform(.refresh);
+    smoke_ok = smoke_ok and perform(.clone) and p.eq(base.cwd, host.env("GIT_GUI_TEST_CLONE")) and perform(.pull);
     test_response = 0;
+    smoke_ok = smoke_ok and perform(.github_profile) and profile.smoke("Git GUI Smoke") and
+        github.smokeLogout(window, base.a) and !profile.smoke("Git GUI Smoke");
     g.gtk_widget_destroy(window);
     return 0;
 }
@@ -671,8 +820,8 @@ pub fn main(init: std.process.Init) !void {
 test "status groups renames, conflicts and upstream divergence" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    const result = try p.status(arena.allocator(), "## main...origin/main [ahead 2, behind 3]\x00R  new name\x00old name\x00UU conflict\x00?? new\x00");
-    try std.testing.expectEqualStrings("origin/main", result.upstream.?);
+    const result = try p.status(arena.allocator(), "## main...origin/main,stable [ahead 2, behind 3]\x00R  new name\x00old name\x00UU conflict\x00?? new\x00");
+    try std.testing.expectEqualStrings("origin/main,stable", result.upstream.?);
     try std.testing.expectEqual(@as(usize, 2), result.ahead);
     try std.testing.expectEqual(@as(usize, 3), result.behind);
     try std.testing.expectEqualStrings("old name", result.files[0].oldPath.?);
@@ -716,6 +865,46 @@ test "native Git operations preserve dirty files and stage a clean restore" {
     _ = try call(&api, "restore", restore, true);
     try std.testing.expectEqualStrings("old", try command.run(&api, &.{ "show", ":demo.txt" }));
     try std.testing.expectEqualStrings("old", j.str(try call(&api, "explorer", .{ .file = "demo.txt" }, false), "code"));
+}
+
+test "remote Git operations clone, publish a branch, fetch and fast-forward" {
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var buf: [4096]u8 = undefined;
+    const root = buf[0..try tmp.dir.realPath(io, &buf)];
+    var api = Api{ .a = a, .cwd = root, .roots = &.{root}, .io = io };
+    _ = try command.run(&api, &.{ "init", "--bare", "-b", "main", "remote.git" });
+    _ = try command.run(&api, &.{ "init", "-b", "main", "local" });
+    const local = try std.fs.path.join(a, &.{ root, "local" });
+    const origin = try std.fs.path.join(a, &.{ root, "remote.git" });
+    api.cwd = local;
+    try std.testing.expectError(error.Rejected, call(&api, "fetch", .{}, true));
+    _ = try command.run(&api, &.{ "remote", "add", "origin", origin });
+    _ = try command.run(&api, &.{ "-c", "user.name=Test", "-c", "user.email=test@example.test", "-c", "commit.gpgSign=false", "-c", "core.hooksPath=/dev/null", "commit", "--allow-empty", "-m", "start" });
+    _ = try call(&api, "push", .{}, true);
+    const start = try command.run(&api, &.{ "rev-parse", "HEAD" });
+    try std.testing.expectEqualStrings(start, try command.run(&api, &.{ "rev-parse", "@{upstream}" }));
+
+    api.cwd = root;
+    try std.testing.expectError(error.Rejected, call(&api, "clone", .{ .source = origin, .destination = "local" }, true));
+    try std.testing.expectError(error.Forbidden, call(&api, "clone", .{ .source = origin, .destination = "../outside" }, true));
+    _ = try call(&api, "clone", .{ .source = origin, .destination = "bản sao" }, true);
+    try std.testing.expectEqualStrings("bản sao", std.fs.path.basename(api.cwd));
+    try std.testing.expectEqualStrings(start, try command.run(&api, &.{ "rev-parse", "HEAD" }));
+    _ = try command.run(&api, &.{ "-c", "user.name=Test", "-c", "user.email=test@example.test", "-c", "commit.gpgSign=false", "-c", "core.hooksPath=/dev/null", "commit", "--allow-empty", "-m", "remote update" });
+    _ = try call(&api, "push", .{}, true);
+    const updated = try command.run(&api, &.{ "rev-parse", "HEAD" });
+
+    api.cwd = local;
+    _ = try call(&api, "fetch", .{}, true);
+    try std.testing.expectEqualStrings(start, try command.run(&api, &.{ "rev-parse", "HEAD" }));
+    try std.testing.expectEqualStrings(updated, try command.run(&api, &.{ "rev-parse", "@{upstream}" }));
+    _ = try call(&api, "pull", .{}, true);
+    try std.testing.expectEqualStrings(updated, try command.run(&api, &.{ "rev-parse", "HEAD" }));
 }
 
 test "Explorer sorts folders before files at each level" {

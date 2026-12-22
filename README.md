@@ -79,13 +79,16 @@ Có thể gọi tệp thực thi từ thư mục khác để mở repo tại đ�
 ## Sử dụng
 
 - **Mở thư mục…** mở hộp thoại của hệ điều hành. Với thư mục chưa có Git, chọn **Khởi tạo Git** để tạo nhánh main.
-- Biểu tượng **Tài khoản GitHub** ở cuối thanh bên trái hiển thị tài khoản `github.com` đang dùng trong GitHub CLI. Chọn **Đăng nhập bằng trình duyệt**, sao chép mã một lần, mở `https://github.com/login/device` rồi nhập mã và xác nhận. Nếu Docker không mở được trình duyệt, mở địa chỉ đó trên máy chủ. Chọn **Cấu hình Git HTTPS** nếu muốn dùng `gh` làm trình trợ giúp xác thực GitHub trong cấu hình Git toàn cục.
+- **Clone…** có trên trang **GitHub** và trên thanh chính khi chưa mở repo. Nhập URL HTTPS, địa chỉ SSH hoặc đường dẫn repo cục bộ cùng đường dẫn thư mục đích mới trong một thư mục cha được phép. Ứng dụng mở bản sao ngay khi hoàn tất.
+- Bấm biểu tượng hình người ở cuối thanh bên trái để mở **Tài khoản GitHub**. Chọn **Đăng nhập bằng trình duyệt**, sao chép mã một lần, mở `https://github.com/login/device` rồi nhập mã và xác nhận. Nếu Docker không mở được trình duyệt, mở địa chỉ đó trên máy chủ. **Đăng xuất** kết thúc phiên GitHub CLI của tài khoản đang hiển thị. Nếu dùng `GH_TOKEN` hoặc `GITHUB_TOKEN`, hãy bỏ biến đó khỏi môi trường trước khi mở lại ứng dụng. Chọn **Cấu hình Git HTTPS** để dùng `gh` làm trình trợ giúp xác thực GitHub trong cấu hình Git toàn cục.
 - Xem trạng thái ở khung trái. Chọn tệp trong cây Explorer để đọc mã UTF-8 tối đa 512 KiB, xem cú pháp có tô màu, blame theo dòng hoặc stage tệp. Trong **Code & Blame**, bấm vào một dòng để xem tác giả, ngày, mã rút gọn và tiêu đề commit. Để trống cả hai ô dòng để xem toàn bộ blame.
 - Mở **Commit & History** bằng biểu tượng thứ hai bên trái. **Chưa stage** và **Đã stage** hiển thị diff hai cột cho toàn repo. Chọn **Add tất cả** để đưa cả tệp mới và tệp đã xóa vào index.
+- Biểu tượng **GitHub** dưới biểu tượng nhánh mở hồ sơ của tài khoản đang dùng trong GitHub CLI ngay trong ứng dụng. Chọn **Xem tất cả repo** để xem danh sách, **Tải thêm** để lấy trang kế tiếp hoặc bấm tên repo để mở phần chi tiết. **Làm mới** tải lại trang hồ sơ.
+- Thanh công cụ trên trang **GitHub** có **Clone**, **Fetch**, **Pull** và **Push**. Fetch giữ nguyên thư mục làm việc, Pull cập nhật theo fast-forward và Push dùng cấu hình Git. Repo khởi tạo thủ công cần được cấu hình remote trước, ví dụ `git remote add origin <URL>`.
 - Nhập nội dung và chọn **Commit**. **Lưu danh tính toàn cục** thay đổi tên và email Git của người dùng sau khi xác nhận.
 - **Lịch sử** hiển thị 50 commit gần nhất. **Tải thêm** tăng số commit hiển thị đến 1.000. Chọn hai mã A và B để so sánh, hoặc chọn **Xem B** để xem thay đổi của một commit.
 - Khôi phục về A cập nhật index và thư mục làm việc sau khi xác nhận, giữ nguyên HEAD. Git GUI chặn khi phạm vi đã chọn có thay đổi chưa commit hoặc có nguy cơ ghi đè tệp chưa được theo dõi.
-- Nhấn **Kiểm tra** sau khi thay đổi repo từ bên ngoài. Lệnh Git chạy đồng bộ nên cửa sổ có thể tạm ngừng phản hồi khi xử lý repo lớn.
+- Nhấn **Kiểm tra** sau khi thay đổi repo từ bên ngoài. Cửa sổ có thể tạm ngừng phản hồi khi làm mới trạng thái và lịch sử của repo lớn.
 
 Ứng dụng cho phép mở thư mục khởi chạy và HOME. Để thêm vị trí, chạy `GIT_GUI_ALLOWED_ROOTS=/mnt/code:/srv/git ./zig-out/bin/git-gui`. Chỉ mở repo đáng tin cậy vì Git có thể chạy hook.
 

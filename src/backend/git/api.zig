@@ -93,6 +93,28 @@ fn initRepo(self: *Api, repo: bool) !S {
     _ = self.git(&.{ "add", "-A" }) catch return self.json(.{ .ok = true, .init = init, .add = .{ .@"error" = self.message, .stderr = self.message } });
     return self.json(.{ .ok = true, .init = init, .add = .{ .staged = (try self.status()).staged } });
 }
+fn clone(self: *Api) !S {
+    const source = trim(self.get("source"));
+    const destination = self.get("destination");
+    if (source.len == 0 or trim(destination).len == 0 or std.mem.findScalar(u8, destination, 0) != null)
+        return self.fail("Hãy nhập địa chỉ repo và đường dẫn thư mục đích mới.");
+    const path = std.fs.path;
+    const target = if (path.isAbsolute(destination)) destination else try path.join(self.a, &.{ self.cwd, destination });
+    const name = path.basename(target);
+    if (name.len == 0 or eq(name, ".") or eq(name, "..") or std.ascii.eqlIgnoreCase(name, ".git"))
+        return self.fail("Tên thư mục đích không hợp lệ.");
+    const parent = try host.resolve(self, path.dirname(target) orelse return error.InvalidPath);
+    const full = try path.join(self.a, &.{ parent, name });
+    if (try host.exists(self, full)) return self.fail("Thư mục đích đã tồn tại. Hãy chọn đường dẫn mới.");
+    var clone_api = self.*;
+    clone_api.cwd = parent;
+    _ = command.runWithTimeout(&clone_api, &.{ "clone", "--", source, full }, "300") catch |err| {
+        self.message = clone_api.message;
+        return err;
+    };
+    self.cwd = try host.resolve(self, full);
+    return "{\"ok\":true}";
+}
 fn add(self: *Api) !S {
     var args: Args = .empty;
     try args.append(self.a, "add");
@@ -195,6 +217,7 @@ fn restore(self: *Api) !S {
 pub fn run(self: *Api, route: S, post: bool) !S {
     if (self.get("cwd").len != 0) self.cwd = try host.resolve(self, self.get("cwd"));
     if (eq(route, "identity")) return self.identity(post);
+    if (eq(route, "clone")) return self.clone();
     const root = std.mem.trimEnd(u8, self.git(&.{ "rev-parse", "--show-toplevel" }) catch |err| blk: {
         if (err != error.GitFailed) return err;
         self.message = "";
@@ -210,6 +233,18 @@ pub fn run(self: *Api, route: S, post: bool) !S {
     if (eq(route, "status")) return self.json(.{ .ok = true, .status = try self.status() });
     if (eq(route, "add")) return self.add();
     if (eq(route, "commit")) return self.commit();
+    if (eq(route, "fetch") or eq(route, "pull") or eq(route, "push")) {
+        const args: []const S = if (eq(route, "pull"))
+            &.{ "pull", "--ff-only", "--no-rebase" }
+        else if (eq(route, "push"))
+            &.{ "-c", "push.autoSetupRemote=true", "push" }
+        else if ((try self.git(&.{"remote"})).len > 0)
+            &.{"fetch"}
+        else
+            return self.fail("Repo chưa có remote để fetch.");
+        _ = try command.runWithTimeout(self, args, "300");
+        return "{\"ok\":true}";
+    }
     if (eq(route, "restore")) return self.restore();
     if (eq(route, "explorer")) return host.explorer(self, try self.git(&.{ "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate" }), self.get("file"));
     return self.history(route);

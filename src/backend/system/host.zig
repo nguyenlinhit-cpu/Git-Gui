@@ -46,6 +46,13 @@ pub fn resolve(api: *Api, path: S) !S {
     api.message = "Thư mục nằm ngoài danh sách được phép.";
     return error.Forbidden;
 }
+pub fn exists(api: *Api, path: S) !bool {
+    _ = Dir.cwd().statFile(api.io, path, .{ .follow_symlinks = false }) catch |err| switch (err) {
+        error.FileNotFound => return false,
+        else => return err,
+    };
+    return true;
+}
 pub fn locate(a: std.mem.Allocator, name: [:0]const u8) !S {
     if (windows) {
         const ptr = g_find_program_in_path(name.ptr) orelse return error.ExecutableNotFound;

@@ -29,8 +29,10 @@ pub fn status(a: Alloc, raw: S) !Status {
                 if (starts(branch, prefix)) branch = branch[prefix.len..];
             }
             if (mem.find(u8, branch, "...")) |i| {
-                var parts = mem.tokenizeAny(u8, branch[i + 3 ..], " [],");
-                result.upstream = parts.next();
+                const tracking = branch[i + 3 ..];
+                const end = mem.find(u8, tracking, " [") orelse tracking.len;
+                result.upstream = tracking[0..end];
+                var parts = mem.tokenizeAny(u8, tracking[end..], " [],");
                 while (parts.next()) |key| {
                     if (eq(key, "gone")) break;
                     const n = try number(parts.next() orelse return error.InvalidStatus);
