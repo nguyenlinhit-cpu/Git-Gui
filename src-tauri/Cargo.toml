@@ -1,0 +1,12 @@
+[package]
+name = "git-gui-desktop"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"
+
+[build-dependencies]
+tauri-build = "2.8.1"
+
+[dependencies]
+tauri = { version = "2.13.1", default-features = false, features = ["wry", "x11", "dbus"] }
+libc = "0.2"

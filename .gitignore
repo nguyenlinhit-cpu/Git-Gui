@@ -12,3 +12,8 @@ config/local.php
 *.sublime-workspace
 .DS_Store
 Thumbs.db
+
+# Desktop build outputs
+/src-tauri/target/
+/src-tauri/gen/
+/dist/

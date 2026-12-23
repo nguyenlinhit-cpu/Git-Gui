@@ -15,6 +15,7 @@ async function loadCode() {
     tbody.replaceChildren();
     const params = new URLSearchParams({ cwd: repoCwd, file });
     let blameRequest;
+    const highlightedLines = highlightCodeLines(String(code ?? ''), file);
     const lines = String(code ?? '').match(/[^\n]*\n|[^\n]+$/g) ?? [];
     lines.forEach((line, index) => {
         const lineNumber = index + 1;
@@ -29,7 +30,7 @@ async function loadCode() {
         numberCell.appendChild(button);
 
         const sourceCell = row.insertCell();
-        sourceCell.textContent = line.replace(/\n$/, '');
+        sourceCell.innerHTML = highlightedLines[index];
         const detail = document.createElement('span');
         detail.className = 'code-blame-detail';
         detail.setAttribute('role', 'status');

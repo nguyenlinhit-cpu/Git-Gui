@@ -2,6 +2,10 @@
 
 ## Đã xong
 
+- Bổ sung Zenity vào gói desktop và thêm thư mục công cụ đi kèm vào PATH của backend. Bản desktop có thể tìm trình chọn thư mục khi mở ngoài nix develop.
+
+- Thêm bản desktop Tauri cho Linux x86_64. WebView mở frontend từ tiến trình PHP riêng trên loopback. API desktop yêu cầu mã phiên, và tiến trình PHP được dừng khi thoát. Gói đã build, giải nén và chạy được PHP cùng Composer autoload. Bộ PHPUnit đạt 39 test và 279 assertion, gồm kiểm tra mã phiên và Origin.
+
 - Bỏ nút Xem diff và các nút Đặt làm A, Đặt làm B, Khôi phục repo khỏi kết quả xem commit. Đổi commit trong ô chọn tự tải lại kết quả.
 
 - Ẩn ô Chỉ tệp đang chọn khi mở một commit từ Lịch sử. Chế độ so sánh A/B vẫn có bộ lọc này.
@@ -40,4 +44,18 @@ Không có mục đang làm.
 
 ## Tiếp theo
 
-Chạy smoke test HTTP và kiểm tra giao diện trên trình duyệt trong môi trường cho phép PHP mở cổng localhost. Kiểm tra Nix dev shell ở nơi truy cập được Nix daemon và thử hộp thoại chọn thư mục từ terminal trong phiên đồ họa.
+Thử chạy gói desktop và kiểm tra WebView, Git và hộp thoại chọn thư mục trong phiên đồ họa Linux. Phiên kiểm thử hiện tại không khởi tạo được GTK. Smoke test HTTP vẫn cần môi trường cho phép mở cổng localhost.
+
+## Môi trường desktop NixOS
+
+Đã bổ sung Rust/Cargo, pkg-config, GTK, WebKitGTK, glib-networking và hook môi trường đồ họa vào flake. Lock dùng revision NixOS 26.11 có sẵn trong cấu hình hệ thống. Kiểm tra cú pháp Nix qua, nhưng nix develop bị chặn truy cập Nix daemon trong phiên agent nên chưa xác nhận build bằng flake mới.
+
+Đóng gói thêm Git dự phòng cùng helpers và templates. GitLocator ưu tiên Git trong PATH trước khi chọn Git đi kèm. Thêm kiểm thử hai trường hợp và giữ hành vi đường dẫn Git cấu hình rõ ràng.
+
+Explorer dùng SVG tệp/ngôn ngữ và thư mục từ vscode-icons 13.0.0 có sẵn trong extension VS Code trên máy. Lưu nguồn và giấy phép cạnh tài nguyên. Kiểm tra ánh xạ tên tệp, đuôi tệp, icon mặc định và 40 test PHPUnit đều qua. Chưa kiểm tra giao diện thật và chưa build lại gói desktop cho thay đổi icon.
+
+Thêm Highlight.js 11.0.1 chạy offline và CSS bảng màu Dracula cho Code và hai cột diff. Tô toàn văn bản trước khi chia dòng để giữ comment nhiều dòng. Đã kiểm tra HTML được escape, span cân bằng, cú pháp và 40 test PHPUnit. Ngôn ngữ chưa có grammar dùng văn bản thường, diff có thể thiếu ngữ cảnh ngoài patch. Chưa thử giao diện thật hoặc build lại gói desktop cho thay đổi này.
+
+Đã build lại gói release Linux x86_64 chứa icon vscode-icons và tô cú pháp Dracula. Kiểm tra danh sách archive xác nhận có icon, Highlight.js, CSS Dracula, Git và Zenity. Chưa chạy WebView trên phiên đồ họa thật.
+
+Sửa lỗi History gọi filter_var không tồn tại do PHP desktop dùng -n. Gói mới kèm filter.so khi PHP chưa tích hợp filter, tạo php.ini riêng và đặt extension_dir theo vị trí runtime để chạy sau giải nén. Đã kiểm tra query limit bằng PHP tối giản có filter và 40 test PHPUnit qua.

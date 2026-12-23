@@ -52,6 +52,14 @@ final class GitLocator
             return 'git';
         }
 
+        $bundled = $this->config['bundled_git_path'] ?? null;
+        if (is_string($bundled) && $bundled !== '' && $this->works($bundled)) {
+            $directory = dirname($bundled);
+            putenv('GIT_EXEC_PATH=' . $directory . '/libexec/git-core');
+            putenv('GIT_TEMPLATE_DIR=' . $directory . '/share/git-core/templates');
+            return $bundled;
+        }
+
         throw new GitException(
             "Không tìm thấy git trên máy này.\n"
             . "- Windows: cài Git for Windows tại https://git-scm.com/download/win\n"

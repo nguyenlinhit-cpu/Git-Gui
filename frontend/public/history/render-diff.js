@@ -113,6 +113,7 @@ function renderFileDiff(file, patch) {
         }
     }
     flushChanges();
+    highlightDiffCells(table, file.newPath ?? file.oldPath ?? file.path);
     scroll.appendChild(table);
     panel.appendChild(scroll);
     return panel;

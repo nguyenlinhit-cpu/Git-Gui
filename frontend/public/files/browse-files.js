@@ -1,15 +1,61 @@
 'use strict';
 
+const FILE_ICONS = {
+    "js": "file_type_js.svg",
+    "jsx": "file_type_reactjs.svg",
+    "ts": "file_type_typescript.svg",
+    "tsx": "file_type_reactts.svg",
+    "php": "file_type_php.svg",
+    "zig": "file_type_zig.svg",
+    "json": "file_type_json.svg",
+    "md": "file_type_markdown.svg",
+    "sh": "file_type_shell.svg",
+    "bash": "file_type_shell.svg",
+    "py": "file_type_python.svg",
+    "rs": "file_type_rust.svg",
+    "go": "file_type_go.svg",
+    "c": "file_type_c.svg",
+    "h": "file_type_cheader.svg",
+    "cpp": "file_type_cpp.svg",
+    "hpp": "file_type_cppheader.svg",
+    "cs": "file_type_csharp.svg",
+    "java": "file_type_java.svg",
+    "html": "file_type_html.svg",
+    "css": "file_type_css.svg",
+    "scss": "file_type_scss.svg",
+    "vue": "file_type_vue.svg",
+    "svelte": "file_type_svelte.svg",
+    "yaml": "file_type_yaml.svg",
+    "yml": "file_type_yaml.svg",
+    "toml": "file_type_toml.svg",
+    "xml": "file_type_xml.svg",
+    "sql": "file_type_sql.svg",
+    "rb": "file_type_ruby.svg",
+    "swift": "file_type_swift.svg",
+    "kt": "file_type_kotlin.svg",
+    "nix": "file_type_nix.svg",
+    "svg": "file_type_svg.svg",
+    "png": "file_type_image.svg",
+    "jpg": "file_type_image.svg",
+    "jpeg": "file_type_image.svg",
+    "gif": "file_type_image.svg",
+    "zip": "file_type_zip.svg",
+    "gz": "file_type_zip.svg",
+    "pdf": "file_type_pdf.svg",
+    "txt": "file_type_text.svg",
+    "dockerfile": "file_type_docker.svg",
+    "compose.yaml": "file_type_docker.svg",
+    "compose.yml": "file_type_docker.svg",
+    ".gitignore": "file_type_git.svg",
+    "license": "file_type_license.svg",
+    "composer.json": "file_type_composer.svg",
+    "package.json": "file_type_npm.svg",
+    "cargo.toml": "file_type_cargo.svg"
+};
+
 function fileIconCode(path) {
-    const base = path.split('/').pop().toLowerCase();
-    if (base === 'dockerfile') return 'DK';
-    if (base.endsWith('.zig')) return 'ZG';
-    if (base.endsWith('.php')) return 'PH';
-    if (base.endsWith('.js')) return 'JS';
-    if (base.endsWith('.json')) return '{}';
-    if (base.endsWith('.md')) return 'MD';
-    if (base.endsWith('.sh')) return 'SH';
-    return 'TX';
+    const name = path.split("/").pop().toLowerCase();
+    return FILE_ICONS[name] ?? FILE_ICONS[name.split(".").pop()] ?? "default_file.svg";
 }
 
 function buildFileTree(paths) {
@@ -47,9 +93,12 @@ function createTreeItem(depth, iconText, nameText, opts = {}) {
         arr.textContent = opts.arrow;
         btn.appendChild(arr);
     }
-    const ico = document.createElement('span');
+    const ico = document.createElement('img');
     ico.className = 'tree-ico';
-    ico.textContent = iconText;
+    ico.src = 'files/icons/' + iconText;
+    ico.alt = '';
+    ico.width = 16;
+    ico.height = 16;
     const nm = document.createElement('span');
     nm.className = 'tree-name';
     nm.textContent = nameText;
@@ -72,7 +121,7 @@ function createTreeItem(depth, iconText, nameText, opts = {}) {
 function renderTreeNode(container, node, depth) {
     for (const [name, sub] of [...node.dirs.entries()].sort((a, b) => a[0].localeCompare(b[0], 'vi'))) {
         const isOpen = expandedDirs.has(sub.path);
-        const { li, btn } = createTreeItem(6 + depth * 12, 'DIR', name, {
+        const { li, btn } = createTreeItem(6 + depth * 12, isOpen ? 'default_folder_opened.svg' : 'default_folder.svg', name, {
             arrow: isOpen ? '▾' : '▸',
             dirDot: hasDirtyInNode(sub),
         });

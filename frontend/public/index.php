@@ -16,6 +16,7 @@ declare(strict_types=1);
     })();
   </script>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="files/syntax/dracula.css">
 </head>
 <body>
 <?php require __DIR__ . '/../views/repository-bar.php'; ?>
@@ -27,6 +28,8 @@ declare(strict_types=1);
 <?php require __DIR__ . '/../views/dialogs.php'; ?>
 
   <script src="app.js" defer></script>
+  <script src="files/syntax/highlight.min.js" defer></script>
+  <script src="files/syntax/highlight-code.js" defer></script>
   <script src="repository/open-repository.js" defer></script>
   <script src="repository/choose-folder.js" defer></script>
   <script src="changes/manage-changes.js" defer></script>

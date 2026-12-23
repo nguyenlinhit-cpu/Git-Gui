@@ -26,6 +26,7 @@ return [
     // Vị trí chương trình git. null = tự tìm (giống như gõ `git` trong terminal).
     // Nếu ghi đường dẫn tương đối (vd. 'tools/git') thì tính từ thư mục gốc dự án.
     'git_path' => null,
+    'bundled_git_path' => getenv('GIT_GUI_BUNDLED_GIT') ?: null,
 
     // Mỗi lệnh git được chạy tối đa bao nhiêu giây. Quá thời gian thì bị dừng, để ứng dụng không bị "đơ".
     'git_timeout' => 30,

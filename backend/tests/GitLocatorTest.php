@@ -10,6 +10,23 @@ use PHPUnit\Framework\TestCase;
 
 final class GitLocatorTest extends TestCase
 {
+    public function testPrefersSystemGitAndFallsBackWhenPathHasNoGit(): void
+    {
+        $path = getenv('PATH');
+        $exec = getenv('GIT_EXEC_PATH');
+        $templates = getenv('GIT_TEMPLATE_DIR');
+        $binary = trim(shell_exec('command -v git'));
+        $locator = new GitLocator(['bundled_git_path' => $binary]);
+        try {
+            self::assertSame('git', $locator->locate());
+            putenv('PATH=/nonexistent');
+            self::assertSame($binary, $locator->locate());
+        } finally {
+            foreach (['PATH' => $path, 'GIT_EXEC_PATH' => $exec, 'GIT_TEMPLATE_DIR' => $templates] as $key => $value) {
+                putenv($value === false ? $key : $key . '=' . $value);
+            }
+        }
+    }
     public function testLocatesGitInPathAndReturnsVersion(): void
     {
         $locator = new GitLocator(['git_path' => null, 'git_timeout' => 30]);

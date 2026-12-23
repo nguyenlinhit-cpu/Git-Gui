@@ -54,6 +54,20 @@ Nếu chưa có, `/api/commit` sẽ báo lỗi "Chưa cấu hình user.name và 
 
 Trong tab **Khôi phục**, chọn **Nhiều tệp**, chọn commit đích rồi tích các tệp hoặc thư mục. Tích thư mục sẽ chọn các tệp Git đang theo dõi trong thư mục đó. Hộp xác nhận liệt kê các tệp sẽ khôi phục. Nếu một tệp đã chọn có thay đổi chưa commit hoặc không tồn tại ở commit đích, yêu cầu sẽ bị từ chối.
 
+## Ứng dụng desktop Tauri trên Linux x86_64
+
+Ứng dụng mở giao diện trong WebViewGTK và tự chạy backend PHP trên một cổng riêng ở `127.0.0.1`. Khi thoát ứng dụng, backend được dừng. Bản desktop dùng Git trên máy. Tính năng chọn thư mục dùng Zenity hoặc KDialog khi có sẵn.
+
+Để build, chuẩn bị Rust 1.92 trở lên, PHP CLI 8.2 trở lên, Composer và các thư viện phát triển Linux của Tauri. Trên Debian hoặc Ubuntu, làm theo [danh sách gói Tauri](https://v2.tauri.app/start/prerequisites/#linux). Chọn PHP executable của bản phân phối đích, hoặc đặt `PHP_EXECUTABLE` trỏ tới executable phù hợp nếu `php` trong PATH là wrapper.
+
+```bash
+bash desktop/package-linux.sh
+tar -xzf dist/git-gui-linux-x86_64.tar.gz
+./git-gui-linux-x86_64/git-gui-desktop
+```
+
+Gói tar kèm PHP CLI, mã frontend/backend và Composer autoload dành cho production. Máy chạy cần Git, phiên đồ họa, WebKitGTK 4.1, GTK 3 và các thư viện hệ thống tương thích với máy build. Bản build trên NixOS sử dụng các thư viện Nix đã được liên kết, nên hãy build trên bản phân phối cần phát hành. Dùng `bash desktop/package-linux.sh --debug` để tạo bản kiểm thử nhanh.
+
 ## Test
 ```
 vendor/bin/phpunit
@@ -93,3 +107,18 @@ Cách này không lưu tên/email git giữa các lần chạy.
 - Luôn để `127.0.0.1:` trước cổng: API chạy lệnh git, không nên mở cho máy khác trong mạng. Nếu cổng 8000 đã bị chiếm, đổi thành `127.0.0.1:8765:8000`.
 - Phải mở bằng `http://localhost` hoặc `http://127.0.0.1`, mở bằng IP khác sẽ bị chặn.
 - Image đặt `safe.directory '*'` để repo mount từ máy host không bị git chặn; xóa dòng đó trong `Dockerfile` nếu không muốn.
+
+### Build desktop trong NixOS
+
+```bash
+nix develop 'path:.'
+bash desktop/package-linux.sh
+tar -xzf dist/git-gui-linux-x86_64.tar.gz -C /tmp
+/tmp/git-gui-linux-x86_64/git-gui-desktop
+```
+
+Flake khóa nixpkgs theo revision NixOS 26.11 từ cấu hình máy hiện tại, cung cấp Rust, Cargo, PHP, Composer, GTK 3, WebKitGTK 4.1 và Zenity. Chạy các lệnh trong terminal của phiên đồ họa để ứng dụng kết nối được màn hình.
+
+Desktop ưu tiên Git trong PATH của máy người dùng. Khi không chạy được Git đó, ứng dụng dùng bản Git đi kèm trong runtime/git, gồm executable, lệnh hỗ trợ và templates. Ứng dụng không cài Git vào hệ thống. Git đi kèm vẫn cần các thư viện động tương thích với môi trường build.
+
+Gói desktop cũng kèm Zenity để nút Chọn thư mục tìm được công cụ hộp thoại khi chạy ngoài dev shell. Bước đóng gói cần zenity trong PATH (đã có trong nix develop).

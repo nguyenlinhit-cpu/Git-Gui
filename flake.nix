@@ -1,9 +1,7 @@
 {
   description = "Môi trường phát triển cho công cụ GUI git (PHP)";
 
-  # Chọn nixos-24.11 (ổn định, ít bị đổi bất ngờ). Muốn gói mới hơn thì đổi
-  # thành "github:NixOS/nixpkgs/nixpkgs-unstable".
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.11";
+  inputs.nixpkgs.url = "github:Nixos/nixpkgs/nixos-26.11";
 
   outputs = { self, nixpkgs }:
     let
@@ -13,12 +11,22 @@
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
+          nativeBuildInputs = [ pkgs.wrapGAppsHook3 ];
           packages = [
             pkgs.php83
             pkgs.php83Packages.composer
+            pkgs.cargo
+            pkgs.rustc
+            pkgs.pkg-config
+            pkgs.gtk3
+            pkgs.webkitgtk_4_1
+            pkgs.glib-networking
             pkgs.git
             pkgs.zenity
           ];
+          shellHook = ''
+            export PHP_EXECUTABLE="${pkgs.php83.unwrapped}/bin/php"
+          '';
         };
       });
     };
