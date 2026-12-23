@@ -54,6 +54,7 @@ async function loadLog(reset) {
     $('log-empty').hidden = logLoaded !== 0;
     $('log-more').hidden = commits.length < LOG_PAGE;
     syncRestoreCommitSelect();
+    syncDiffCommitOptions();
 }
 
 $('history-refresh').addEventListener('click', () => loadLog(true).catch((e) => showMsg($('log-error'), e.message, true)));

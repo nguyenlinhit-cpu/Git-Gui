@@ -1,62 +1,28 @@
 'use strict';
 
-const DIFF_COLORS = [
-    ['+++', 'diff-line-file'],
-    ['---', 'diff-line-file'],
-    ['diff --git', 'diff-line-meta'],
-    ['@@', 'diff-line-hunk'],
-    ['+', 'diff-line-add'],
-    ['-', 'diff-line-del'],
-];
-
 function syncDiffInputs() {
     const mode = $('diff-mode').value;
     $('diff-from-wrap').hidden = mode !== 'commits';
     $('diff-to-wrap').hidden = mode !== 'commit' && mode !== 'commits';
+    $('diff-to-label').textContent = mode === 'commit' ? 'Commit' : 'Commit B';
+    $('diff-file-filter').hidden = mode === 'commit';
+    $('diff-selected-only').disabled = !selectedFile;
 }
 
-function renderDiff(diff) {
-    const files = diff.files ?? [];
-    const adds = files.reduce((n, f) => n + (f.additions ?? 0), 0);
-    const dels = files.reduce((n, f) => n + (f.deletions ?? 0), 0);
-    $('diff-summary').textContent = files.length === 0
-        ? 'Không có thay đổi nào.'
-        : `${files.length} tệp thay đổi, +${adds} dòng, -${dels} dòng`;
-
-    $('diff-files').replaceChildren();
-    for (const file of files) {
-        const li = document.createElement('li');
-        li.className = 'file-row';
-        const name = document.createElement('span');
-        name.className = 'file-link';
-        name.textContent = file.path;
-        const addSpan = document.createElement('span');
-        addSpan.className = 'stat-add';
-        addSpan.textContent = `+${file.additions}`;
-        const delSpan = document.createElement('span');
-        delSpan.className = 'stat-del';
-        delSpan.textContent = `-${file.deletions}`;
-        const blameBtn = document.createElement('button');
-        blameBtn.type = 'button';
-        blameBtn.className = 'row-act';
-        blameBtn.textContent = 'Blame';
-        blameBtn.disabled = file.newPath === null;
-        blameBtn.addEventListener('click', () => openCodeView(file.newPath, 'blame'));
-        li.append(name, addSpan, delSpan, blameBtn);
-        $('diff-files').appendChild(li);
+function syncDiffCommitOptions() {
+    for (const id of ['diff-from', 'diff-to']) {
+        const input = $(id);
+        const choice = $(id + '-choice');
+        const hash = input.value.trim();
+        const useManual = hash ? !historyCommits.some((commit) => commit.hash === hash) : choice.value === ':manual:';
+        choice.replaceChildren(
+            new Option('Chọn mã commit', ''),
+            ...historyCommits.map((commit) => new Option(`${commit.shortHash} — ${commit.subject}`, commit.hash)),
+            new Option('Nhập mã khác…', ':manual:')
+        );
+        choice.value = useManual ? ':manual:' : hash;
+        input.hidden = !useManual;
     }
-
-    const out = $('diff-output');
-    out.replaceChildren();
-    const raw = diff.raw ?? '';
-    for (const line of raw.split('\n')) {
-        const span = document.createElement('span');
-        const cls = DIFF_COLORS.find(([prefix]) => line.startsWith(prefix))?.[1] ?? '';
-        span.className = 'diff-line' + (cls ? ' ' + cls : '');
-        span.textContent = line === '' ? ' ' : line;
-        out.appendChild(span);
-    }
-    out.hidden = files.length === 0 && raw === '';
 }
 
 async function loadDiff() {
@@ -64,17 +30,33 @@ async function loadDiff() {
     hideMsg($('diff-error'));
     const seq = ++diffSeq;
     const mode = $('diff-mode').value;
+    const from = $('diff-from').value.trim();
+    const to = $('diff-to').value.trim();
+    if ((mode === 'commits' && (!from || !to)) || (mode === 'commit' && !to)) {
+        $('diff-summary').textContent = mode === 'commits'
+            ? 'Chọn commit A và commit B để so sánh.'
+            : 'Chọn commit để xem thay đổi.';
+        $('diff-output').hidden = true;
+        return;
+    }
     const params = new URLSearchParams({ cwd: repoCwd, mode });
     if (mode === 'commits') {
-        params.set('from', $('diff-from').value.trim());
+        params.set('from', from);
     }
     if (mode === 'commit' || mode === 'commits') {
-        params.set('to', $('diff-to').value.trim());
+        params.set('to', to);
     }
-    if ($('diff-path').value.trim()) params.set('path', $('diff-path').value.trim());
-    const { diff } = await api('/api/diff?' + params);
-    if (seq !== diffSeq) return;
-    renderDiff(diff);
+    if (mode !== 'commit' && $('diff-selected-only').checked && selectedFile) params.set('path', selectedFile);
+    try {
+        const { diff } = await api('/api/diff?' + params);
+        if (seq === diffSeq) renderDiff(diff);
+    } catch (error) {
+        if (seq === diffSeq) {
+            $('diff-summary').textContent = '';
+            $('diff-output').hidden = true;
+            showMsg($('diff-error'), error.message, true);
+        }
+    }
 }
 
 function showCommitDiff(commit) {
@@ -87,43 +69,45 @@ function showCommitDiff(commit) {
     });
     $('diff-mode').value = 'commit';
     $('diff-to').value = commit.hash;
-    $('diff-path').value = '';
+    $('diff-selected-only').checked = false;
+    syncDiffCommitOptions();
     syncDiffInputs();
-    loadDiff().catch((e) => showMsg($('diff-error'), e.message, true));
+    loadDiff();
 }
 
 function openDiff(mode, opts = {}) {
     switchMainTab('diff');
     $('diff-commit-bar').hidden = true;
     $('diff-mode').value = mode;
-    if (opts.from !== undefined) $('diff-from').value = opts.from;
-    if (opts.to !== undefined) $('diff-to').value = opts.to;
-    if (opts.path !== undefined) $('diff-path').value = opts.path;
+    if (opts.onlySelected !== undefined) $('diff-selected-only').checked = opts.onlySelected;
+    syncDiffCommitOptions();
     syncDiffInputs();
-    loadDiff().catch((e) => showMsg($('diff-error'), e.message, true));
+    if ((mode === 'commit' || mode === 'commits') && !logLoadedOnce) {
+        loadLog(true).catch((error) => showMsg($('diff-error'), error.message, true));
+    }
+    loadDiff();
 }
 
-$('diff-mode').addEventListener('change', syncDiffInputs);
+$('diff-mode').addEventListener('change', () => openDiff($('diff-mode').value));
+for (const id of ['diff-from', 'diff-to']) {
+    $(id + '-choice').addEventListener('change', (event) => {
+        const input = $(id);
+        const choice = event.currentTarget.value;
+        input.hidden = choice !== ':manual:';
+        input.value = input.hidden ? choice : '';
+        if (!input.hidden) input.focus();
+        $('diff-commit-bar').hidden = true;
+        loadDiff();
+    });
+}
+$('diff-selected-only').addEventListener('change', loadDiff);
+for (const id of ['diff-from', 'diff-to']) {
+    $(id).addEventListener('change', () => {
+        $('diff-commit-bar').hidden = true;
+        loadDiff();
+    });
+}
 $('diff-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    loadDiff().catch((err) => showMsg($('diff-error'), err.message, true));
-});
-$('diff-set-a').addEventListener('click', () => {
-    if (!activeCommit) return;
-    $('diff-mode').value = 'commits';
-    $('diff-from').value = activeCommit.shortHash;
-    syncDiffInputs();
-});
-$('diff-set-b').addEventListener('click', () => {
-    if (!activeCommit) return;
-    $('diff-mode').value = 'commits';
-    $('diff-to').value = activeCommit.shortHash;
-    syncDiffInputs();
-});
-$('diff-restore-commit').addEventListener('click', () => {
-    if (!activeCommit) return;
-    $('restore-scope').value = 'repo';
-    $('restore-hash').value = activeCommit.hash;
-    $('restore-file-wrap').hidden = true;
-    switchMainTab('restore');
+    loadDiff();
 });

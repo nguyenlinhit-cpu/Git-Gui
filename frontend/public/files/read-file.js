@@ -2,97 +2,76 @@
 
 const NOT_COMMITTED_RE = /^0+$/;
 
-function setCodeMode(mode) {
-    codeMode = mode;
-    $('code-mode-code').classList.toggle('active', mode === 'code');
-    $('code-mode-blame').classList.toggle('active', mode === 'blame');
-    $('blame-range').hidden = mode !== 'blame';
-}
-
 async function loadCode() {
     if (!repoCwd) return;
     const seq = ++codeSeq;
     hideMsg($('code-error'));
     const file = $('code-file').value.trim();
     if (!file) return;
-    $('blame-table').hidden = true;
+    $('code-output').hidden = true;
     const { code } = await api(`/api/explorer?cwd=${encodeURIComponent(repoCwd)}&file=${encodeURIComponent(file)}`);
     if (seq !== codeSeq) return;
     const tbody = $('code-body');
     tbody.replaceChildren();
-    String(code ?? '').split('\n').forEach((line, i) => {
-        const tr = tbody.insertRow();
-        const ln = tr.insertCell(); ln.className = 'ln'; ln.textContent = String(i + 1);
-        const src = tr.insertCell(); src.textContent = line;
+    const params = new URLSearchParams({ cwd: repoCwd, file });
+    let blameRequest;
+    const lines = String(code ?? '').match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    lines.forEach((line, index) => {
+        const lineNumber = index + 1;
+        const row = tbody.insertRow();
+        const numberCell = row.insertCell();
+        numberCell.className = 'ln';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'code-blame-button';
+        button.textContent = String(lineNumber);
+        button.setAttribute('aria-label', 'Xem tác giả dòng ' + lineNumber);
+        numberCell.appendChild(button);
+
+        const sourceCell = row.insertCell();
+        sourceCell.textContent = line.replace(/\n$/, '');
+        const detail = document.createElement('span');
+        detail.className = 'code-blame-detail';
+        detail.setAttribute('role', 'status');
+        sourceCell.appendChild(detail);
+
+        async function showLineBlame() {
+            detail.textContent = 'Đang tải blame…';
+            try {
+                blameRequest ??= api('/api/blame?' + params).then(({ lines }) =>
+                    new Map(lines.map((entry) => [entry.finalLine, entry]))
+                );
+                const entry = (await blameRequest).get(lineNumber);
+                if (!entry) detail.textContent = 'Chưa có thông tin blame';
+                else if (NOT_COMMITTED_RE.test(entry.hash)) detail.textContent = 'Chưa commit';
+                else {
+                    detail.textContent = [entry.author, entry.shortHash, entry.summary].filter(Boolean).join(' · ');
+                    detail.title = entry.hash;
+                }
+            } catch (error) {
+                detail.textContent = 'Không có thông tin blame';
+                detail.title = error.message;
+            }
+        }
+
+        row.addEventListener('pointerenter', showLineBlame, { once: true });
+        button.addEventListener('focus', showLineBlame, { once: true });
+        row.addEventListener('click', () => button.focus());
     });
     $('code-meta').textContent = file;
     $('code-output').hidden = false;
     $('restore-file').value = file;
 }
 
-async function loadBlame() {
-    if (!repoCwd) return;
-    const seq = ++codeSeq;
-    hideMsg($('code-error'));
-    const file = $('code-file').value.trim();
-    if (!file) return;
-    $('code-output').hidden = true;
-    $('blame-table').hidden = true;
-    const params = new URLSearchParams({ cwd: repoCwd, file });
-    if ($('blame-start').value) params.set('lineStart', $('blame-start').value);
-    if ($('blame-end').value) params.set('lineEnd', $('blame-end').value);
-    const { lines } = await api('/api/blame?' + params);
-    if (seq !== codeSeq) return;
-
-    const tbody = $('blame-body');
-    tbody.replaceChildren();
-    let prev = null;
-    for (const line of lines) {
-        const tr = tbody.insertRow();
-        const same = line.hash === prev;
-        prev = line.hash;
-        const uncommitted = NOT_COMMITTED_RE.test(line.hash);
-
-        const cLine = tr.insertCell();
-        cLine.className = 'ln';
-        cLine.textContent = String(line.finalLine);
-
-        const cHash = tr.insertCell();
-        const cAuthor = tr.insertCell();
-        const cDate = tr.insertCell();
-        if (!same) {
-            cHash.textContent = uncommitted ? '(chưa commit)' : line.shortHash;
-            cHash.title = uncommitted ? '' : `${line.hash}\n${line.summary ?? ''}`;
-            cAuthor.textContent = uncommitted ? '' : (line.author ?? '');
-            cDate.textContent = uncommitted || !line.authorDate ? '' : new Date(line.authorDate).toLocaleString('vi-VN');
-        }
-        const cContent = tr.insertCell();
-        cContent.textContent = line.content ?? '';
-        if (uncommitted) tr.style.background = 'rgba(234, 179, 8, 0.12)';
-    }
-    if (lines.length === 0) {
-        showMsg($('code-error'), 'File rỗng.', true);
-        return;
-    }
-    $('code-meta').textContent = `Blame: ${file}`;
-    $('blame-table').hidden = false;
-    $('restore-file').value = file;
-}
-
-function openCodeView(path, mode = 'code') {
+function openCodeView(path) {
     selectedFile = path;
     switchMainTab('code');
     $('code-file').value = path;
-    setCodeMode(mode);
-    (mode === 'blame' ? loadBlame : loadCode)().catch((e) => showMsg($('code-error'), e.message, true));
+    loadCode().catch((e) => showMsg($('code-error'), e.message, true));
 }
 
-$('code-mode-code').addEventListener('click', () => { setCodeMode('code'); loadCode().catch((e) => showMsg($('code-error'), e.message, true)); });
-$('code-mode-blame').addEventListener('click', () => { setCodeMode('blame'); loadBlame().catch((e) => showMsg($('code-error'), e.message, true)); });
-$('code-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    (codeMode === 'blame' ? loadBlame : loadCode)().catch((err) => showMsg($('code-error'), err.message, true));
+$('code-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    loadCode().catch((error) => showMsg($('code-error'), error.message, true));
 });
 $('code-stage-btn').addEventListener('click', () => stageFile($('code-file').value.trim(), $('code-stage-btn')));
-$('code-restore-btn').addEventListener('click', () => { $('restore-file').value = $('code-file').value.trim(); switchMainTab('restore'); });
-$('code-copy-btn').addEventListener('click', () => navigator.clipboard?.writeText($('code-file').value.trim()).catch(() => {}));

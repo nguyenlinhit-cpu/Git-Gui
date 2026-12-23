@@ -62,6 +62,40 @@ final class GitCommandsTest extends TestCase
         $restore->run('repo', $hash);
     }
 
+    public function testRestoreSelectedFilesChecksEveryPathBeforeWriting(): void
+    {
+        $repo = $this->makeRepo();
+        foreach (['a[1]', 'b', 'outside'] as $path) {
+            $this->write($repo, $path, 'old');
+        }
+        (new StageChanges($repo))->run([], true);
+        $hash = (new CreateCommit($repo))->run('old')->hash;
+        foreach (['a[1]', 'b', 'outside', 'added'] as $path) {
+            $this->write($repo, $path, 'new');
+        }
+        (new StageChanges($repo))->run([], true);
+        (new CreateCommit($repo))->run('new');
+        $this->write($repo, 'outside', 'local');
+        $this->write($repo, 'untracked', 'untracked');
+        $restore = new RestoreRepositoryFiles($repo);
+        self::assertEqualsCanonicalizing(['a[1]', 'b', 'outside', 'added'], $restore->listTrackedFiles());
+
+        foreach ([['outside', 'commit hoặc stash'], ['added', 'không tồn tại'], ['untracked', 'Git theo dõi']] as [$path, $error]) {
+            try {
+                $restore->run('files', $hash, null, ['a[1]', $path]);
+                self::fail('Restore accepted ' . $path);
+            } catch (GitException $exception) {
+                self::assertStringContainsString($error, $exception->getMessage());
+                self::assertSame('new', file_get_contents($repo->path . '/a[1]'));
+            }
+        }
+        $restore->run('files', $hash, null, ['a[1]', 'b', 'a[1]']);
+        self::assertSame('old', file_get_contents($repo->path . '/a[1]'));
+        self::assertSame('old', file_get_contents($repo->path . '/b'));
+        self::assertSame('local', file_get_contents($repo->path . '/outside'));
+        self::assertEqualsCanonicalizing(['a[1]', 'b'], (new ReadWorkingTreeStatus($repo))->run()->toArray()['staged']);
+    }
+
     public function testRestoreProtectsIgnoredFilesAndLocalChanges(): void
     {
         $repo = $this->makeRepo();

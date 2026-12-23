@@ -1,6 +1,14 @@
 'use strict';
 
 function resetRepoViews() {
+    $('restore-scope').value = 'file';
+    $('restore-hash').value = '';
+    $('restore-file').value = '';
+    syncRestoreScope();
+    pendingRestore = null;
+    codeSeq++;
+    diffSeq++;
+    logSeq++;
     stagedCount = 0;
     dirtyMap.clear();
     historyCommits = [];
@@ -14,15 +22,19 @@ function resetRepoViews() {
     $('log-list').replaceChildren();
     $('explorer-tree').replaceChildren();
     $('explorer-count').textContent = '';
-    $('diff-files').replaceChildren();
     $('diff-output').replaceChildren();
     $('diff-output').hidden = true;
     $('diff-summary').textContent = '';
     $('diff-commit-bar').hidden = true;
+    $('diff-from').value = '';
+    $('diff-to').value = '';
+    $('diff-from-choice').value = '';
+    $('diff-to-choice').value = '';
+    $('diff-selected-only').checked = false;
+    $('diff-selected-only').disabled = true;
+    syncDiffCommitOptions();
     $('code-body').replaceChildren();
-    $('blame-body').replaceChildren();
     $('code-output').hidden = true;
-    $('blame-table').hidden = true;
     $('code-meta').textContent = 'Chọn một tệp trong Explorer để xem mã nguồn và tác giả từng dòng.';
     ['explorer-error', 'log-error', 'diff-error', 'code-error', 'restore-error', 'restore-result', 'commit-result'].forEach((id) => hideMsg($(id)));
     syncRestoreCommitSelect();

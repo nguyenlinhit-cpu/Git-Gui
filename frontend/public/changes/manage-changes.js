@@ -52,8 +52,8 @@ function renderStatusGroup(listId, countId, files, kind, emptyText) {
         link.textContent = path;
         link.addEventListener('click', () => {
             selectedFile = path;
-            if (kind === 'untracked') openCodeView(path, 'code');
-            else openDiff(kind === 'staged' ? 'staged' : 'worktree', { path });
+            if (kind === 'untracked') openCodeView(path);
+            else openDiff(kind === 'staged' ? 'staged' : 'worktree', { onlySelected: true });
         });
         li.append(tag, link);
         if (kind === 'unstaged' || kind === 'untracked') {

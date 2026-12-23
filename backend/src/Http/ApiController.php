@@ -306,6 +306,10 @@ final class ApiController
     {
         $this->request->requireMethod('GET');
 
+        if ($this->request->query('tracked') === '1') {
+            return ['files' => (new RestoreRepositoryFiles($this->repository()))->listTrackedFiles()];
+        }
+
         return (new BrowseRepositoryFiles($this->repository()))->run($this->request->query('file'));
     }
 
@@ -315,10 +319,12 @@ final class ApiController
         if (trim($this->request->cwd() ?? '') === '') {
             throw new HttpException('Cần chọn thư mục repo trước khi khôi phục.');
         }
+        $scope = $this->request->bodyString('scope') ?? '';
         (new RestoreRepositoryFiles($this->repository()))->run(
-            $this->request->bodyString('scope') ?? '',
+            $scope,
             $this->request->bodyString('hash') ?? '',
             $this->request->bodyString('file'),
+            $scope === 'files' ? $this->request->bodyStringList('files') : [],
         );
 
         return [];

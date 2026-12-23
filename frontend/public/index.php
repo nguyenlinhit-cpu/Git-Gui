@@ -31,6 +31,7 @@ declare(strict_types=1);
   <script src="repository/choose-folder.js" defer></script>
   <script src="changes/manage-changes.js" defer></script>
   <script src="history/read-history.js" defer></script>
+  <script src="history/render-diff.js" defer></script>
   <script src="history/compare-changes.js" defer></script>
   <script src="files/browse-files.js" defer></script>
   <script src="files/read-file.js" defer></script>

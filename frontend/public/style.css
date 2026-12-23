@@ -243,12 +243,25 @@
     table.code-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
     table.code-table td { padding: 2px 10px; vertical-align: top; white-space: pre-wrap; word-break: break-word; }
     table.code-table td.ln { width: 52px; color: var(--muted); text-align: right; user-select: none; border-right: 1px solid var(--border); }
+    .code-blame-button { color: inherit; background: transparent; border: 0; padding: 0 4px; font: inherit; cursor: pointer; }
+    .code-blame-detail { display: none; margin-inline-start: 1em; color: var(--muted); }
+    #code-body tr:hover .code-blame-detail, #code-body tr:focus-within .code-blame-detail { display: inline; }
     .diff-output { font-family: var(--mono); font-size: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; }
-    .diff-line { display: block; white-space: pre-wrap; }
+    .diff-results { display: grid; gap: 14px; }
+    .diff-file { min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+    .diff-file summary { padding: 8px 12px; background: var(--panel-2); cursor: pointer; overflow-wrap: anywhere; }
+    .diff-file summary span { margin-inline-start: 12px; white-space: nowrap; font-family: var(--mono); }
+    .diff-source { margin: 6px 12px; }
+    .diff-scroll { overflow-x: auto; }
+    .diff-table { width: 100%; min-width: 520px; table-layout: fixed; border-collapse: collapse; font: 12px/1.5 var(--mono); }
+    .diff-table th { padding: 5px 10px; text-align: left; color: var(--muted); border-bottom: 1px solid var(--border); }
+    .diff-table th + th, .diff-table td:nth-child(3) { border-inline-start: 1px solid var(--border); }
+    .diff-gutter { width: 5ch; }
+    .diff-number { padding: 2px 6px; text-align: right; color: var(--muted); vertical-align: top; }
+    .diff-code { padding: 2px 8px; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+    .diff-note { margin: 0; padding: 4px 12px; font: 12px/1.5 var(--mono); color: var(--muted); background: var(--panel-2); white-space: pre-wrap; overflow-wrap: anywhere; }
     .diff-line-add { background: rgba(34, 197, 94, .14); color: #86efac; }
     .diff-line-del { background: rgba(239, 68, 68, .14); color: #fca5a5; }
-    .diff-line-hunk { color: #93c5fd; }
-    .diff-line-meta, .diff-line-file { color: var(--muted); font-weight: 600; }
     .stat-add { color: var(--ok); }
     .stat-del { color: var(--err); }
 
@@ -274,6 +287,11 @@
   .view-pane { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
 .toolbar { flex-shrink: 0; }
 .toolbar .btn, .toolbar input, .toolbar select { flex-shrink: 0; height: 30px; }
+.diff-file-filter { display: inline-flex; align-items: center; gap: 6px; }
+.toolbar .diff-file-filter input { height: auto; margin: 0; }
+.restore-tree { max-height: 18rem; overflow: auto; overflow-wrap: anywhere; }
+.restore-tree ul { list-style: none; padding-inline-start: 1.25rem; }
+.restore-tree label { display: inline-flex; align-items: baseline; gap: 6px; }
 #not-repo-card { height: calc(100% - 46px - 26px); }
       [hidden] { display: none !important; }
     html, body { height: 100%; overflow: hidden; }

@@ -88,23 +88,13 @@
 
       <section id="view-code" class="view-pane">
         <form id="code-form" class="toolbar">
-          <input id="code-file" type="text" placeholder="Đường dẫn tệp..." style="min-width:220px;">
-          <button id="code-mode-code" class="btn active" type="button">Code</button>
-          <button id="code-mode-blame" class="btn" type="button">Blame theo dòng</button>
-          <span id="blame-range" hidden>
-            <input id="blame-start" type="number" min="1" placeholder="Từ dòng" style="width:84px;">
-            <input id="blame-end" type="number" min="1" placeholder="Đến dòng" style="width:84px;">
-          </span>
-          <button class="btn btn-primary" type="submit">Tải</button>
-          <button id="code-restore-btn" class="btn" type="button">Khôi phục tệp</button>
-          <button id="code-copy-btn" class="btn" type="button">Chép đường dẫn</button>
+          <input id="code-file" type="text" aria-label="Đường dẫn tệp, nhấn Enter để mở" placeholder="Đường dẫn tệp..." style="min-width:220px;">
         </form>
         <div id="code-meta" class="muted">Chọn một tệp trong Explorer để xem mã nguồn và tác giả từng dòng.</div>
         <div id="code-error" class="msg-error" hidden></div>
         <div id="code-output" hidden>
           <table class="code-table"><tbody id="code-body"></tbody></table>
         </div>
-        <table id="blame-table" class="code-table" hidden><tbody id="blame-body"></tbody></table>
       </section>
 
       <section id="view-diff" class="view-pane is-hidden">
@@ -113,32 +103,42 @@
             <option value="worktree">Chưa stage (Worktree)</option>
             <option value="staged">Đã stage (Index)</option>
             <option value="commit">Một commit</option>
-            <option value="commits">So sánh A → B</option>
+            <option value="commits" selected>So sánh A → B</option>
           </select>
-          <span id="diff-from-wrap" hidden><input id="diff-from" type="text" placeholder="Hash A"></span>
-          <span id="diff-to-wrap" hidden>
-            <label id="diff-to-label" for="diff-to">Commit:</label>
-            <input id="diff-to" type="text" placeholder="Hash B / Commit">
+          <span id="diff-from-wrap">
+            <label for="diff-from-choice">Commit A</label>
+            <select id="diff-from-choice">
+              <option value="">Chọn mã commit</option>
+              <option value=":manual:">Nhập mã khác…</option>
+            </select>
+            <input id="diff-from" type="text" aria-label="Nhập mã commit A" placeholder="Mã commit A" hidden>
           </span>
-          <input id="diff-path" type="text" placeholder="Lọc tệp (tuỳ chọn)">
-          <button class="btn btn-primary" type="submit">Xem diff</button>
+          <span id="diff-to-wrap" hidden>
+            <label id="diff-to-label" for="diff-to-choice">Commit B</label>
+            <select id="diff-to-choice">
+              <option value="">Chọn mã commit</option>
+              <option value=":manual:">Nhập mã khác…</option>
+            </select>
+            <input id="diff-to" type="text" aria-label="Nhập mã commit B" placeholder="Mã commit B" hidden>
+          </span>
+          <label id="diff-file-filter" class="diff-file-filter">
+            <input id="diff-selected-only" type="checkbox" disabled>
+            Chỉ tệp đang chọn
+          </label>
         </form>
         <div id="diff-commit-bar" class="muted" hidden>
           <span id="diff-commit-meta"></span>
-          <button id="diff-set-a" class="row-act" type="button">Đặt làm A</button>
-          <button id="diff-set-b" class="row-act" type="button">Đặt làm B</button>
-          <button id="diff-restore-commit" class="row-act" type="button">Khôi phục repo</button>
         </div>
         <div id="diff-summary" class="muted"></div>
         <div id="diff-error" class="msg-error" hidden></div>
-        <ul id="diff-files" class="file-list"></ul>
-        <pre id="diff-output" class="diff-output" hidden></pre>
+        <div id="diff-output" class="diff-results" hidden></div>
       </section>
 
       <section id="view-restore" class="view-pane is-hidden">
         <form id="restore-form" class="toolbar">
           <select id="restore-scope">
             <option value="file">Một tệp (file)</option>
+            <option value="files">Nhiều tệp</option>
             <option value="repo">Toàn bộ repository (repo)</option>
           </select>
           <select id="restore-commit-select"></select>
@@ -146,6 +146,7 @@
           <span id="restore-file-wrap"><input id="restore-file" type="text" placeholder="Đường dẫn tệp"></span>
           <button class="btn btn-primary" type="submit">Khôi phục</button>
         </form>
+        <div id="restore-tree" class="restore-tree" hidden></div>
         <div id="restore-result" class="msg-ok" hidden></div>
         <div id="restore-error" class="msg-error" hidden></div>
       </section>

@@ -93,7 +93,7 @@ function renderTreeNode(container, node, depth) {
         btn.addEventListener('click', () => {
             selectedFile = file.path;
             renderExplorer();
-            openCodeView(file.path, 'code');
+            openCodeView(file.path);
         });
         container.appendChild(li);
     }
@@ -112,7 +112,7 @@ function renderExplorer() {
                 selected: selectedFile === path,
                 badge: dirtyMap.get(path) ?? null,
             });
-            btn.addEventListener('click', () => { selectedFile = path; openCodeView(path, 'code'); });
+            btn.addEventListener('click', () => { selectedFile = path; openCodeView(path); });
             ul.appendChild(li);
         }
         return;

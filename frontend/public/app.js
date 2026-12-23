@@ -15,7 +15,6 @@ let explorerLoadedOnce = false;
 const expandedDirs = new Set();
 let selectedFile = null;
 let activeCommit = null;
-let codeMode = 'code';
 let pendingRestore = null;
 let lastStatusDetail = '';
 
@@ -109,7 +108,10 @@ function switchMainTab(name) {
 }
 
 sideTabBtns.forEach((btn) => btn.addEventListener('click', () => switchSideTab(btn.dataset.sideTab)));
-mainTabBtns.forEach((btn) => btn.addEventListener('click', () => switchMainTab(btn.dataset.mainTab)));
+mainTabBtns.forEach((btn) => btn.addEventListener('click', () => {
+    if (btn.dataset.mainTab === 'diff') openDiff('commits');
+    else switchMainTab(btn.dataset.mainTab);
+}));
 
 ['repo-modal', 'browser', 'restore-dialog', 'status-detail-dialog'].forEach((id) => bindBackdropClose($(id)));
 $('open-meta').addEventListener('click', () => $('repo-modal').showModal());

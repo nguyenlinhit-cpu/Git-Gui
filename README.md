@@ -52,6 +52,8 @@ curl -X POST localhost:8000/api/identity -H 'Content-Type: application/json' \
 ```
 Nếu chưa có, `/api/commit` sẽ báo lỗi "Chưa cấu hình user.name và user.email".
 
+Trong tab **Khôi phục**, chọn **Nhiều tệp**, chọn commit đích rồi tích các tệp hoặc thư mục. Tích thư mục sẽ chọn các tệp Git đang theo dõi trong thư mục đó. Hộp xác nhận liệt kê các tệp sẽ khôi phục. Nếu một tệp đã chọn có thay đổi chưa commit hoặc không tồn tại ở commit đích, yêu cầu sẽ bị từ chối.
+
 ## Test
 ```
 vendor/bin/phpunit

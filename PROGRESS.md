@@ -2,6 +2,25 @@
 
 ## Đã xong
 
+- Bỏ nút Xem diff và các nút Đặt làm A, Đặt làm B, Khôi phục repo khỏi kết quả xem commit. Đổi commit trong ô chọn tự tải lại kết quả.
+
+- Ẩn ô Chỉ tệp đang chọn khi mở một commit từ Lịch sử. Chế độ so sánh A/B vẫn có bộ lọc này.
+
+- Cây khôi phục dùng hai trạng thái tích và không tích. Tích thư mục chọn toàn bộ ô con. Bỏ tích một tệp sẽ bỏ tích thư mục cha và giữ các tệp khác đã chọn.
+
+- Thêm chế độ Khôi phục nhiều tệp với cây tích chọn tệp và thư mục. Hộp xác nhận liệt kê đường dẫn. Backend kiểm tra toàn bộ nhóm trước một lệnh Git. Kiểm tra giả lập chọn thư mục và 38 test PHPUnit với 276 assertion đều qua.
+
+- Thay ô Lọc tệp trong So sánh bằng ô tích Chỉ tệp đang chọn. Bật hoặc tắt sẽ tải lại kết quả. Kiểm tra giả lập và 37 test PHPUnit đều qua.
+
+- Kết quả So sánh chia theo từng tệp có thể thu gọn. Mỗi tệp hiển thị hai cột Trước và Sau, số dòng và phần thêm/xóa. Kiểm tra giả lập diff nhiều tệp, tệp mới và tệp nhị phân cùng 37 test PHPUnit đều qua.
+
+- Hai ô commit A/B dùng danh sách xổ xuống với mã ngắn và tiêu đề. Có mục nhập mã khác cho commit ngoài danh sách. Kiểm tra giả lập và 37 test PHPUnit đều qua.
+
+- Tab So sánh mở sẵn hai ô commit A và B, gợi ý từ lịch sử repo và tự tải diff khi chọn đủ hai mã. Kiểm tra giả lập luồng chọn và 37 test PHPUnit đều qua.
+
+- Gỡ hai nút Khôi phục tệp và Chép đường dẫn khỏi vùng xem mã.
+- Bỏ nút Blame theo dòng, khoảng dòng và nút Tải khỏi vùng mã. Giao diện hiện tác giả, commit và tiêu đề khi rê chuột hoặc bấm dòng mã. Thông tin blame được tải một lần khi tương tác với tệp.
+
 - Tách HTML frontend thành bốn vùng trong `frontend/views/`. So sánh đầu ra PHP trước và sau cho kết quả giống hệt. Kiểm tra cú pháp PHP và 37 test PHPUnit đều qua.
 
 - Nhập hai tệp frontend từ bản UX/UI trong `Git-Gui-UX-UI-tr-/`. Tách CSS và chia JavaScript theo mở repo, thay đổi, lịch sử và thao tác tệp. Giữ backend chính và nối xem diff của một commit bằng hash đầy đủ.
