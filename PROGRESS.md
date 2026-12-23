@@ -1,6 +1,11 @@
-# Tiến độ backend
+# Tiến độ Git GUI
 
 ## Đã xong
+
+- Tách HTML frontend thành bốn vùng trong `frontend/views/`. So sánh đầu ra PHP trước và sau cho kết quả giống hệt. Kiểm tra cú pháp PHP và 37 test PHPUnit đều qua.
+
+- Nhập hai tệp frontend từ bản UX/UI trong `Git-Gui-UX-UI-tr-/`. Tách CSS và chia JavaScript theo mở repo, thay đổi, lịch sử và thao tác tệp. Giữ backend chính và nối xem diff của một commit bằng hash đầy đủ.
+- Kiểm tra cú pháp PHP và JavaScript, 37 test PHPUnit với 260 assertion, thứ tự tải script, yêu cầu diff theo commit và luồng mở trình chọn trên web khi API trả 501. Hai luồng frontend được kiểm tra trong Node.js với DOM và API giả lập.
 
 - Tách thao tác thư mục trên máy vào `Machine`, gom thao tác Git và kiểu kết quả theo tính năng trong `Git`, giữ điều phối API trong `Http`.
 - Tách `Machine/Directories` và `Machine/FolderPicker`, đồng thời chuyển chức năng xem tác giả từng dòng vào `Git/Blame`.
@@ -16,4 +21,4 @@ Không có mục đang làm.
 
 ## Tiếp theo
 
-Chạy smoke test HTTP đầy đủ trong môi trường cho phép PHP mở cổng localhost. Kiểm tra Nix dev shell ở nơi truy cập được Nix daemon và thử hộp thoại chọn thư mục từ terminal trong phiên đồ họa.
+Chạy smoke test HTTP và kiểm tra giao diện trên trình duyệt trong môi trường cho phép PHP mở cổng localhost. Kiểm tra Nix dev shell ở nơi truy cập được Nix daemon và thử hộp thoại chọn thư mục từ terminal trong phiên đồ họa.

@@ -31,9 +31,15 @@ Git-Gui/
 │       ├── DirectoryBrowserTest.php
 │       └── HttpTest.php
 ├── frontend/                     
+│   ├── views/                    # thanh mở repo, vùng làm việc, thanh trạng thái và hộp thoại
 │   └── public/
-│       ├── index.html            # chọn thư mục, init, commit, log, diff, blame, danh tính git
-│       └── app.js                # gọi các /api/* rồi hiển thị
+│       ├── index.php             # ghép các vùng giao diện
+│       ├── style.css             # màu sắc và trình bày
+│       ├── app.js                # khởi động, điều hướng và gọi API
+│       ├── repository/           # mở repo, chọn thư mục và danh tính
+│       ├── changes/              # trạng thái, stage và commit
+│       ├── history/              # lịch sử commit và so sánh
+│       └── files/                # cây tệp, mã nguồn, blame và khôi phục
 ├── .github/workflows/tests.yml   # CI: ubuntu + windows, PHP 8.2/8.3
 ├── .dockerignore
 ├── .gitignore
@@ -53,6 +59,6 @@ Frontend và backend giao tiếp qua HTTP/JSON (các endpoint `/api/*` liệt k�
 
 Http đọc tham số và trả JSON. Git xử lý thao tác Git và Machine xử lý thư mục trên máy.
 Khi thêm API, đặt logic và kiểu kết quả trong nhóm tính năng tương ứng, sau đó thêm hàm vào ApiController và đăng ký đường dẫn trong ROUTES.
-Frontend không chứa PHP, backend không chứa HTML.
+Frontend dùng `index.php` để phục vụ bố cục trang. Backend trả JSON cho API.
 Thư mục `vendor/` do `composer install` sinh ra, không commit (nằm trong `.gitignore`).
 `flake.lock` chưa có; chạy `nix flake lock` rồi commit.
