@@ -2,6 +2,10 @@
 
 **Người thực hiện** — Vỹ
 
+## Tổ chức backend
+
+Backend được tổ chức theo trách nhiệm với `Http` điều phối API, `Machine` xử lý thư mục trên máy và `Git` xử lý repo. Các thao tác Git được gom theo khởi tạo, danh tính, trạng thái/stage, commit, lịch sử, blame, diff và khôi phục. Kiểu kết quả nằm cạnh tính năng sử dụng.
+
 ## Khôi phục nhiều tệp
 
 - Mở rộng `POST /api/restore` với phạm vi `files`. Yêu cầu gửi thư mục gốc repo, hash đầy đủ của commit đích và mảng `files` chứa đường dẫn tương đối của các tệp đã chọn. Hai phạm vi hiện có là `file` và `repo`.
@@ -21,4 +25,14 @@ Frontend dùng lại `/api/blame` để lấy tác giả và commit theo dòng. 
 
 ## Kiểm thử
 
-Bộ PHPUnit đạt **38 test và 276 assertion**. Ca mới kiểm tra khôi phục thành công nhiều tệp, xử lý đường dẫn lặp và tên chứa dấu ngoặc vuông, giữ nguyên thay đổi ở tệp ngoài phạm vi, đồng thời xác nhận một đường dẫn không hợp lệ sẽ chặn cả nhóm trước khi ghi. [GitCommandsTest.php](../backend/tests/GitCommandsTest.php)
+Bộ PHPUnit toàn dự án gần nhất đạt **40 test và 281 assertion**. Các test khôi phục kiểm tra thành công nhiều tệp, xử lý đường dẫn lặp và tên chứa dấu ngoặc vuông, giữ nguyên thay đổi ở tệp ngoài phạm vi, đồng thời xác nhận một đường dẫn không hợp lệ sẽ chặn cả nhóm trước khi ghi. [GitCommandsTest.php](../backend/tests/GitCommandsTest.php)
+
+## Tích hợp với desktop
+
+- GitLocator ưu tiên đường dẫn Git được cấu hình rõ ràng, sau đó tìm Git dùng được trong PATH và cuối cùng dùng bản đi kèm qua cấu hình `bundled_git_path`. Khi dùng Git đi kèm, thiết lập vị trí helpers và templates.
+- Bộ test bổ sung kiểm tra ưu tiên Git hệ thống và chuyển sang Git dự phòng khi PATH thiếu Git.
+- API chọn thư mục chuyển lỗi Zenity không kết nối được màn hình thành trạng thái không hỗ trợ để frontend mở trình chọn trên web.
+
+Các thay đổi runtime PHP, xác thực phiên desktop và đóng gói được ghi trong báo cáo của Linh. [Báo cáo desktop](report.linh.md)
+
+Smoke test HTTP qua server thật và kiểm thử đầy đủ trong WebView vẫn cần thực hiện ở phiên đồ họa có quyền mở cổng localhost.

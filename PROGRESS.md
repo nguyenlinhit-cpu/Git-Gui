@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Sửa ô chọn nền trắng trong dark mode WebView bằng color-scheme theo theme và giao diện select tùy chỉnh màu nền, chữ, mũi tên.
+
 - Bổ sung Zenity vào gói desktop và thêm thư mục công cụ đi kèm vào PATH của backend. Bản desktop có thể tìm trình chọn thư mục khi mở ngoài nix develop.
 
 - Thêm bản desktop Tauri cho Linux x86_64. WebView mở frontend từ tiến trình PHP riêng trên loopback. API desktop yêu cầu mã phiên, và tiến trình PHP được dừng khi thoát. Gói đã build, giải nén và chạy được PHP cùng Composer autoload. Bộ PHPUnit đạt 39 test và 279 assertion, gồm kiểm tra mã phiên và Origin.
