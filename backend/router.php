@@ -19,10 +19,9 @@ declare(strict_types=1);
  *
  * Phần xử lý thật nằm trong thư mục src/:
  *   - Http/         : đọc yêu cầu, kiểm tra an toàn, gửi trả lời.
- *   - Git/Commands/ : từng chức năng git (xem trạng thái, add, commit, lịch sử, ...).
- *   - Fs/           : duyệt thư mục trên máy và giới hạn vùng được phép truy cập.
+ *   - Git/          : từng chức năng git (xem trạng thái, add, commit, lịch sử, ...).
+ *   - Machine/      : duyệt thư mục trên máy và giới hạn vùng được phép truy cập.
  */
-use App\Fs\PathGuard;
 use App\Git\GitException;
 use App\Git\GitLocator;
 use App\Git\GitRunner;
@@ -31,6 +30,8 @@ use App\Http\HttpException;
 use App\Http\JsonResponse;
 use App\Http\Request;
 use App\Http\RequestGuard;
+use App\Machine\Directories\DirectoryException;
+use App\Machine\Directories\PathGuard;
 
 // Thư mục gốc của dự án (thư mục cha của backend/).
 $projectRoot = dirname(__DIR__);
@@ -69,15 +70,15 @@ try {
 } catch (HttpException $ex) {
     // Lỗi do yêu cầu sai (thiếu tham số, sai cách gọi, bị chặn vì không an toàn, ...).
     JsonResponse::send(['ok' => false, 'error' => $ex->getMessage()] + $ex->extra, $ex->status, $ex->headers);
-} catch (GitException $ex) {
-    // Lỗi khi chạy git (vd. commit mà chưa add file). Gửi kèm lời giải thích gốc của git (stderr).
+} catch (GitException | DirectoryException $ex) {
+    // Giữ cùng định dạng lỗi cho thao tác thư mục và lệnh Git.
     // Riêng /api/check: lỗi ở đây nghĩa là máy không có git -> lỗi phía máy chủ (mã 500).
     $status = $action === 'check' ? 500 : 400;
     JsonResponse::send([
         'ok' => false,
         'error' => $ex->getMessage(),
-        'exitCode' => $ex->exitCode,
-        'stderr' => $ex->stderr !== '' ? $ex->stderr : null,
+        'exitCode' => $ex->exitCode ?? null,
+        'stderr' => ($ex->stderr ?? '') === '' ? null : $ex->stderr,
     ], $status);
 } catch (\Throwable $ex) {
     // Mọi lỗi bất ngờ khác: báo "lỗi máy chủ" thay vì để trang web nhận về một trang trắng.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Dto;
+namespace App\Git\WorkingTree;
 
 /*
  * TÌNH TRẠNG CỦA MỘT FILE (một dòng trong kết quả `git status`).

@@ -12,32 +12,18 @@ Git-Gui/
 │   │   ├── RequestGuard.php      # chặn Host/Origin lạ, POST không phải JSON
 │   │   ├── JsonResponse.php      # gửi JSON
 │   │   └── HttpException.php     # lỗi request kèm mã HTTP (400, 403, 405, 415)
-│   ├── src/Fs/                   # hệ thống file
-│   │   ├── PathGuard.php         # giới hạn thao tác trong allowed_roots
-│   │   └── DirectoryBrowser.php  # liệt kê thư mục con cho nút "Chọn thư mục"
-│   ├── src/Git/                  # lớp nền chạy git
-│   │   ├── GitException.php      # lỗi khi không chạy được git
-│   │   ├── GitResult.php         # stdout, stderr, exitCode
-│   │   ├── GitLocator.php        # tìm git (config -> PATH)
-│   │   ├── GitRunner.php         # chạy lệnh git bằng proc_open, isRepository()
-│   │   ├── GitRepository.php     # repo cố định + run()/runOrFail()
-│   │   ├── Commands/             # mỗi lệnh git một class
-│   │   │   ├── IdentityCommand.php   # đọc/ghi user.name, user.email (bắt buộc trước commit)
-│   │   │   ├── InitCommand.php       # git init (+ git add . nếu chọn)
-│   │   │   ├── StatusCommand.php
-│   │   │   ├── AddCommand.php
-│   │   │   ├── CommitCommand.php
-│   │   │   ├── LogCommand.php
-│   │   │   ├── DiffCommand.php
-│   │   │   └── BlameCommand.php
-│   │   └── Dto/
-│   │       ├── StatusEntry.php
-│   │       ├── StatusResult.php
-│   │       ├── CommitResult.php
-│   │       ├── LogEntry.php
-│   │       ├── DiffFile.php
-│   │       ├── DiffResult.php
-│   │       └── BlameLine.php
+│   ├── src/Machine/              # thư mục trên máy
+│   │   ├── Directories/          # liệt kê và kiểm tra thư mục được phép
+│   │   └── FolderPicker/         # mở hộp thoại chọn thư mục của hệ điều hành
+│   ├── src/Git/                  # tìm và chạy Git, truy cập repo
+│   │   ├── Setup/                # khởi tạo repo
+│   │   ├── Identity/             # cấu hình danh tính Git
+│   │   ├── WorkingTree/          # trạng thái và stage
+│   │   ├── Commit/               # tạo commit
+│   │   ├── History/              # xem danh sách commit
+│   │   ├── Blame/                # xem ai sửa từng dòng và sửa trong commit nào
+│   │   ├── Diff/                 # so sánh thay đổi
+│   │   └── RepositoryFiles/      # duyệt và khôi phục tệp trong repo
 │   └── tests/
 │       ├── GitLocatorTest.php
 │       ├── GitRunnerTest.php
@@ -65,8 +51,8 @@ Git-Gui/
 
 Frontend và backend giao tiếp qua HTTP/JSON (các endpoint `/api/*` liệt kê trong `ApiController::ROUTES`).
 
-Phân chia trong backend: `Http` chỉ đọc tham số và trả JSON → gọi `Git/Commands` (lệnh git) và `Fs` (thư mục, đường dẫn).
-Thêm API mới: viết logic trong `Commands` hoặc `Fs`, thêm một hàm vào `ApiController` và một dòng vào `ROUTES`.
+Http đọc tham số và trả JSON. Git xử lý thao tác Git và Machine xử lý thư mục trên máy.
+Khi thêm API, đặt logic và kiểu kết quả trong nhóm tính năng tương ứng, sau đó thêm hàm vào ApiController và đăng ký đường dẫn trong ROUTES.
 Frontend không chứa PHP, backend không chứa HTML.
 Thư mục `vendor/` do `composer install` sinh ra, không commit (nằm trong `.gitignore`).
 `flake.lock` chưa có; chạy `nix flake lock` rồi commit.

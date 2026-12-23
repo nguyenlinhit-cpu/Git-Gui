@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Fs;
+namespace App\Machine\FolderPicker;
 
 /*
  * Mở hộp thoại chọn thư mục thật của hệ điều hành:
@@ -299,12 +299,16 @@ APPLESCRIPT;
                 $cmd[] = '--filename=' . rtrim($startDir, '/') . '/';
             }
             $res = $this->runCommand($cmd);
-            if ($res['exitCode'] === 1 || $res['exitCode'] === 5) {
+            $detail = trim($res['stderr']);
+            // Zenity also exits with 1 when GTK cannot connect to the display.
+            if (($res['exitCode'] === 1 && $detail === '') || $res['exitCode'] === 5) {
                 return null;
             }
             if ($res['exitCode'] !== 0) {
-                $detail = trim($res['stderr']);
-                throw new \RuntimeException($detail !== '' ? "Zenity lỗi: {$detail}" : 'Zenity không mở được hộp thoại.');
+                throw new \RuntimeException(
+                    $detail !== '' ? "Zenity lỗi: {$detail}" : 'Zenity không mở được hộp thoại.',
+                    self::UNSUPPORTED_CODE,
+                );
             }
             $path = rtrim($res['stdout'], "\r\n");
 

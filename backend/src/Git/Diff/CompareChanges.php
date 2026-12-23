@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Commands;
+namespace App\Git\Diff;
 
-use App\Git\Dto\DiffFile;
-use App\Git\Dto\DiffResult;
 use App\Git\GitException;
 use App\Git\GitRepository;
 
@@ -19,7 +17,7 @@ use App\Git\GitRepository;
  *   - commits  : khác biệt giữa hai mốc commit bất kỳ.
  * Kết quả gồm nguyên văn chữ git in ra + bảng tóm tắt từng file (thêm/xoá bao nhiêu dòng).
  */
-final class DiffCommand
+final class CompareChanges
 {
     // Nhận repo cần làm việc.
     public function __construct(private readonly GitRepository $repository)

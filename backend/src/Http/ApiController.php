@@ -4,25 +4,25 @@ declare(strict_types=1);
 
 namespace App\Http;
 
-use App\Fs\DirectoryBrowser;
-use App\Fs\PathGuard;
-use App\Fs\NativeFolderPicker;
-use App\Git\Commands\AddCommand;
-use App\Git\Commands\BlameCommand;
-use App\Git\Commands\CommitCommand;
-use App\Git\Commands\DiffCommand;
-use App\Git\Commands\ExplorerCommand;
-use App\Git\Commands\RestoreCommand;
-use App\Git\Commands\IdentityCommand;
-use App\Git\Commands\InitCommand;
-use App\Git\Commands\LogCommand;
-use App\Git\Commands\StatusCommand;
-use App\Git\Dto\BlameLine;
-use App\Git\Dto\LogEntry;
-use App\Git\GitException;
+use App\Git\Blame\BlameLine;
+use App\Git\Blame\ReadLineAuthors;
+use App\Git\Commit\CreateCommit;
+use App\Git\Diff\CompareChanges;
 use App\Git\GitLocator;
 use App\Git\GitRepository;
 use App\Git\GitRunner;
+use App\Git\History\LogEntry;
+use App\Git\History\ReadCommitHistory;
+use App\Git\Identity\ConfigureGitIdentity;
+use App\Git\RepositoryFiles\BrowseRepositoryFiles;
+use App\Git\RepositoryFiles\RestoreRepositoryFiles;
+use App\Git\Setup\InitializeRepository;
+use App\Git\WorkingTree\ReadWorkingTreeStatus;
+use App\Git\WorkingTree\StageChanges;
+use App\Machine\Directories\DirectoryBrowser;
+use App\Machine\Directories\DirectoryException;
+use App\Machine\Directories\PathGuard;
+use App\Machine\FolderPicker\NativeFolderPicker;
 
 /*
  * "QUẦY PHỤC VỤ": mỗi hàm public ở đây xử lý một địa chỉ API mà trang web gọi tới.
@@ -30,7 +30,7 @@ use App\Git\GitRunner;
  * Mỗi hàm đều làm theo cùng một khuôn:
  *   1. Kiểm tra cách gọi đúng chưa (GET hay POST).
  *   2. Lấy tham số trang web gửi lên (thư mục, tên file, lời ghi chú, ...).
- *   3. Nhờ đúng "chuyên viên" làm việc thật (các class trong Git/Commands hoặc Fs).
+ *   3. Nhờ đúng "chuyên viên" làm việc thật (các class trong Git hoặc Machine).
  *   4. Trả kết quả về; router.php sẽ gửi đi dưới dạng JSON.
  *
  * File này KHÔNG tự làm việc với git hay thư mục — chỉ điều phối.
@@ -89,7 +89,7 @@ final class ApiController
 
         try {
             $cwd = $this->directory();
-        } catch (GitException $ex) {
+        } catch (DirectoryException $ex) {
             // Git vẫn dùng được, chỉ thư mục được chọn là không hợp lệ.
             throw new HttpException($ex->getMessage(), 400, $info);
         }
@@ -151,7 +151,7 @@ final class ApiController
         $this->request->requireMethod('POST');
         $dir = $this->directory();
         $branch = $this->request->bodyString('initialBranch') ?? 'main';
-        $command = new InitCommand($this->runner);
+        $command = new InitializeRepository($this->runner);
 
         if (!$this->request->bodyBool('addAll')) {
             return ['init' => ['path' => $command->run($dir, $branch)->path]];
@@ -178,7 +178,7 @@ final class ApiController
     public function identity(): array
     {
         $this->request->requireMethod('GET', 'POST');
-        $identity = new IdentityCommand($this->runner);
+        $identity = new ConfigureGitIdentity($this->runner);
 
         if ($this->request->method() === 'POST') {
             return ['identity' => $identity->setGlobal(
@@ -201,7 +201,7 @@ final class ApiController
     {
         $this->request->requireMethod('GET');
 
-        return ['status' => (new StatusCommand($this->repository()))->run()->toArray()];
+        return ['status' => (new ReadWorkingTreeStatus($this->repository()))->run()->toArray()];
     }
 
     /**
@@ -214,7 +214,7 @@ final class ApiController
     {
         $this->request->requireMethod('POST');
 
-        return ['add' => (new AddCommand($this->repository()))->run(
+        return ['add' => (new StageChanges($this->repository()))->run(
             $this->request->bodyStringList('paths'),
             $this->request->bodyBool('all'),
             $this->request->bodyBool('update'),
@@ -231,7 +231,7 @@ final class ApiController
     {
         $this->request->requireMethod('POST');
 
-        return ['commit' => (new CommitCommand($this->repository()))->run(
+        return ['commit' => (new CreateCommit($this->repository()))->run(
             $this->request->bodyString('message') ?? '',
             $this->request->bodyBool('amend'),
             $this->request->bodyBool('allowEmpty'),
@@ -249,7 +249,7 @@ final class ApiController
     public function log(): array
     {
         $this->request->requireMethod('GET');
-        $entries = (new LogCommand($this->repository()))->run(
+        $entries = (new ReadCommitHistory($this->repository()))->run(
             $this->request->queryInt('limit', 20),
             $this->request->queryInt('skip', 0),
             $this->request->query('revision'),
@@ -270,7 +270,7 @@ final class ApiController
     {
         $this->request->requireMethod('GET');
 
-        return ['diff' => (new DiffCommand($this->repository()))->run(
+        return ['diff' => (new CompareChanges($this->repository()))->run(
             $this->request->query('mode') ?? 'worktree',
             $this->request->query('from'),
             $this->request->query('to'),
@@ -292,7 +292,7 @@ final class ApiController
             throw new HttpException('Thiếu tham số file.');
         }
 
-        $lines = (new BlameCommand($this->repository()))->run(
+        $lines = (new ReadLineAuthors($this->repository()))->run(
             $file,
             $this->request->queryIntOrNull('lineStart'),
             $this->request->queryIntOrNull('lineEnd'),
@@ -306,7 +306,7 @@ final class ApiController
     {
         $this->request->requireMethod('GET');
 
-        return (new ExplorerCommand($this->repository()))->run($this->request->query('file'));
+        return (new BrowseRepositoryFiles($this->repository()))->run($this->request->query('file'));
     }
 
     public function restore(): array
@@ -315,7 +315,7 @@ final class ApiController
         if (trim($this->request->cwd() ?? '') === '') {
             throw new HttpException('Cần chọn thư mục repo trước khi khôi phục.');
         }
-        (new RestoreCommand($this->repository()))->run(
+        (new RestoreRepositoryFiles($this->repository()))->run(
             $this->request->bodyString('scope') ?? '',
             $this->request->bodyString('hash') ?? '',
             $this->request->bodyString('file'),

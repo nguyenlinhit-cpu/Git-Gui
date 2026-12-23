@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Commands;
+namespace App\Git\Setup;
 
 use App\Git\GitException;
 use App\Git\GitRepository;
 use App\Git\GitRunner;
+use App\Git\WorkingTree\ReadWorkingTreeStatus;
+use App\Git\WorkingTree\StageChanges;
 
 /*
  * CHỨC NĂNG "INIT" (`git init`): biến một thư mục bình thường thành repo git.
@@ -14,7 +16,7 @@ use App\Git\GitRunner;
  * Sau khi init, git tạo thư mục ẩn .git bên trong và bắt đầu có thể theo dõi lịch sử thay đổi.
  * Nhận GitRunner + đường dẫn (không nhận GitRepository) vì lúc này thư mục CHƯA phải repo.
  */
-final class InitCommand
+final class InitializeRepository
 {
     // Nhận "người chạy lệnh git".
     public function __construct(private readonly GitRunner $runner)
@@ -69,8 +71,8 @@ final class InitCommand
         $repository = $this->run($path, $initialBranch);
 
         try {
-            (new AddCommand($repository))->run([], true);
-            $staged = (new StatusCommand($repository))->run()->toArray()['staged'];
+            (new StageChanges($repository))->run([], true);
+            $staged = (new ReadWorkingTreeStatus($repository))->run()->toArray()['staged'];
 
             return ['repository' => $repository, 'staged' => $staged, 'addError' => null];
         } catch (GitException $ex) {

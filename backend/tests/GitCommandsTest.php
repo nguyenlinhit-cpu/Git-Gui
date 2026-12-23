@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use App\Git\Commands\AddCommand;
-use App\Git\Commands\BlameCommand;
-use App\Git\Commands\CommitCommand;
-use App\Git\Commands\DiffCommand;
-use App\Git\Commands\ExplorerCommand;
-use App\Git\Commands\RestoreCommand;
-use App\Git\Commands\IdentityCommand;
-use App\Git\Commands\InitCommand;
-use App\Git\Commands\LogCommand;
-use App\Git\Commands\StatusCommand;
+use App\Git\Blame\ReadLineAuthors;
+use App\Git\Commit\CreateCommit;
+use App\Git\Diff\CompareChanges;
 use App\Git\GitException;
 use App\Git\GitLocator;
 use App\Git\GitRepository;
 use App\Git\GitResult;
 use App\Git\GitRunner;
+use App\Git\History\ReadCommitHistory;
+use App\Git\Identity\ConfigureGitIdentity;
+use App\Git\RepositoryFiles\BrowseRepositoryFiles;
+use App\Git\RepositoryFiles\RestoreRepositoryFiles;
+use App\Git\Setup\InitializeRepository;
+use App\Git\WorkingTree\ReadWorkingTreeStatus;
+use App\Git\WorkingTree\StageChanges;
 use PHPUnit\Framework\TestCase;
 
 final class GitCommandsTest extends TestCase
@@ -35,25 +35,25 @@ final class GitCommandsTest extends TestCase
         $repo = $this->makeRepo();
         $this->write($repo, 'a[1]', "old\n");
         $this->write($repo, 'b', 'old');
-        (new AddCommand($repo))->run([], true);
-        $hash = (new CommitCommand($repo))->run('initial')->hash;
-        self::assertCount(2, (new DiffCommand($repo))->run('commit', null, $hash)->files);
+        (new StageChanges($repo))->run([], true);
+        $hash = (new CreateCommit($repo))->run('initial')->hash;
+        self::assertCount(2, (new CompareChanges($repo))->run('commit', null, $hash)->files);
 
         $this->write($repo, 'a[1]', 'new');
         $this->write($repo, 'b', 'new');
-        (new AddCommand($repo))->run([], true);
-        (new CommitCommand($repo))->run('second');
+        (new StageChanges($repo))->run([], true);
+        (new CreateCommit($repo))->run('second');
         $this->write($repo, 'new.txt', 'new');
-        $explorer = new ExplorerCommand($repo);
+        $explorer = new BrowseRepositoryFiles($repo);
         self::assertEqualsCanonicalizing(['a[1]', 'b', 'new.txt'], $explorer->run()['files']);
         self::assertSame('new', $explorer->run('new.txt')['code']);
 
-        $restore = new RestoreCommand($repo);
+        $restore = new RestoreRepositoryFiles($repo);
         $restore->run('file', $hash, 'a[1]');
         self::assertSame("old\n", $explorer->run('a[1]')['code']);
         self::assertSame('new', $explorer->run('b')['code']);
-        self::assertSame(['a[1]'], (new StatusCommand($repo))->run()->toArray()['staged']);
-        (new CommitCommand($repo))->run('restore one');
+        self::assertSame(['a[1]'], (new ReadWorkingTreeStatus($repo))->run()->toArray()['staged']);
+        (new CreateCommit($repo))->run('restore one');
         $restore->run('repo', $hash);
         self::assertSame('old', $explorer->run('b')['code']);
         self::assertSame('new', $explorer->run('new.txt')['code']);
@@ -66,16 +66,16 @@ final class GitCommandsTest extends TestCase
     {
         $repo = $this->makeRepo();
         $this->write($repo, 'old', 'tracked');
-        (new AddCommand($repo))->run([], true);
-        $hash = (new CommitCommand($repo))->run('first')->hash;
+        (new StageChanges($repo))->run([], true);
+        $hash = (new CreateCommit($repo))->run('first')->hash;
         $repo->runOrFail(['rm', 'old']);
         $this->write($repo, '.gitignore', "old\n");
-        (new AddCommand($repo))->run([], true);
-        (new CommitCommand($repo))->run('second');
+        (new StageChanges($repo))->run([], true);
+        (new CreateCommit($repo))->run('second');
         $this->write($repo, 'old', 'private');
         foreach (['old', '../outside', '.git/config'] as $file) {
             try {
-                (new ExplorerCommand($repo))->run($file);
+                (new BrowseRepositoryFiles($repo))->run($file);
                 self::fail('Explorer accepted ' . $file);
             } catch (GitException) {
                 self::assertFileExists($repo->path . '/old');
@@ -84,7 +84,7 @@ final class GitCommandsTest extends TestCase
         $this->expectException(GitException::class);
         $this->expectExceptionMessage('ghi đè');
         try {
-            (new RestoreCommand($repo))->run('repo', $hash);
+            (new RestoreRepositoryFiles($repo))->run('repo', $hash);
         } finally {
             self::assertSame('private', file_get_contents($repo->path . '/old'));
         }
@@ -115,18 +115,18 @@ final class GitCommandsTest extends TestCase
     {
         $repo = $this->makeRepo();
         $this->write($repo, 'tracked.txt', "one\n");
-        (new AddCommand($repo))->run(['tracked.txt']);
-        (new CommitCommand($repo))->run('init');
+        (new StageChanges($repo))->run(['tracked.txt']);
+        (new CreateCommit($repo))->run('init');
 
         $this->write($repo, 'tracked.txt', "two\n");
         $this->write($repo, 'new.txt', "new\n");
 
-        $status = (new StatusCommand($repo))->run()->toArray();
+        $status = (new ReadWorkingTreeStatus($repo))->run()->toArray();
         self::assertSame('tracked.txt', $status['unstaged'][0] ?? null);
         self::assertSame('new.txt', $status['untracked'][0] ?? null);
 
-        (new AddCommand($repo))->run(['tracked.txt']);
-        $status = (new StatusCommand($repo))->run()->toArray();
+        (new StageChanges($repo))->run(['tracked.txt']);
+        $status = (new ReadWorkingTreeStatus($repo))->run()->toArray();
         self::assertContains('tracked.txt', $status['staged']);
         self::assertNotContains('tracked.txt', $status['unstaged']);
     }
@@ -136,29 +136,29 @@ final class GitCommandsTest extends TestCase
         $dir = $this->makeDir();
         self::assertFalse($this->runner->isRepository($dir));
 
-        $repo = (new InitCommand($this->runner))->run($dir, 'main');
+        $repo = (new InitializeRepository($this->runner))->run($dir, 'main');
         self::assertTrue($this->runner->isRepository($dir));
         self::assertSame('refs/heads/main', trim($this->git($dir, 'symbolic-ref', 'HEAD')->stdout));
 
         $this->configureUser($dir);
         $this->write($repo, 'a.txt', "a\n");
-        (new AddCommand($repo))->run([], true);
-        $commit = (new CommitCommand($repo))->run('first');
+        (new StageChanges($repo))->run([], true);
+        $commit = (new CreateCommit($repo))->run('first');
         self::assertMatchesRegularExpression('/^[0-9a-f]{40}$/', $commit->hash);
-        self::assertSame('main', (new StatusCommand($repo))->run()->branch);
+        self::assertSame('main', (new ReadWorkingTreeStatus($repo))->run()->branch);
     }
 
     public function testCommitRequiresIdentityUntilGlobalConfigIsSet(): void
     {
-        $repo = (new InitCommand($this->runner))->run($this->makeDir());
+        $repo = (new InitializeRepository($this->runner))->run($this->makeDir());
         $this->write($repo, 'a.txt', "a\n");
-        (new AddCommand($repo))->run([], true);
+        (new StageChanges($repo))->run([], true);
 
-        $identity = new IdentityCommand($this->runner);
+        $identity = new ConfigureGitIdentity($this->runner);
         self::assertFalse($identity->get($repo->path)['configured']);
 
         try {
-            (new CommitCommand($repo))->run('first');
+            (new CreateCommit($repo))->run('first');
             self::fail('Phải báo lỗi khi chưa có user.name/user.email.');
         } catch (GitException $ex) {
             self::assertStringContainsString('user.name và user.email', $ex->getMessage());
@@ -169,26 +169,26 @@ final class GitCommandsTest extends TestCase
         self::assertSame(['name' => 'Nguyễn Văn A', 'email' => 'a@example.test', 'configured' => true], $saved);
         self::assertStringContainsString('a@example.test', (string) file_get_contents($this->globalConfig));
 
-        $commit = (new CommitCommand($repo))->run('first');
-        self::assertSame('Nguyễn Văn A', (new LogCommand($repo))->run()[0]->author);
+        $commit = (new CreateCommit($repo))->run('first');
+        self::assertSame('Nguyễn Văn A', (new ReadCommitHistory($repo))->run()[0]->author);
         self::assertMatchesRegularExpression('/^[0-9a-f]{40}$/', $commit->hash);
     }
 
     public function testCommitReportsOnlyMissingEmail(): void
     {
-        $repo = (new InitCommand($this->runner))->run($this->makeDir());
+        $repo = (new InitializeRepository($this->runner))->run($this->makeDir());
         $this->git($repo->path, 'config', 'user.name', 'Local Name');
 
         $this->expectException(GitException::class);
         $this->expectExceptionMessage('Chưa cấu hình user.email.');
-        (new CommitCommand($repo))->run('first', false, true);
+        (new CreateCommit($repo))->run('first', false, true);
     }
 
     public function testLogOnRepoWithoutCommitsIsEmpty(): void
     {
-        $repo = (new InitCommand($this->runner))->run($this->makeDir());
+        $repo = (new InitializeRepository($this->runner))->run($this->makeDir());
 
-        self::assertSame([], (new LogCommand($repo))->run());
+        self::assertSame([], (new ReadCommitHistory($repo))->run());
     }
 
     public function testCommitWithNothingStagedExplainsWhy(): void
@@ -197,7 +197,7 @@ final class GitCommandsTest extends TestCase
         $this->write($repo, 'a.txt', "a\n");
 
         try {
-            (new CommitCommand($repo))->run('first');
+            (new CreateCommit($repo))->run('first');
             self::fail('Phải báo lỗi khi chưa add file nào.');
         } catch (GitException $ex) {
             self::assertSame('Không có gì để commit. Hãy add file trước.', $ex->getMessage());
@@ -207,7 +207,7 @@ final class GitCommandsTest extends TestCase
 
     public function testSetGlobalIdentityRejectsInvalidInput(): void
     {
-        $identity = new IdentityCommand($this->runner);
+        $identity = new ConfigureGitIdentity($this->runner);
         $bad = [['', 'a@example.test'], ["A\nB", 'a@example.test'], ['A <x>', 'a@example.test'],
             ['A', ''], ['A', 'khong-co-a-cong'], ['A', 'a b@example.test']];
 
@@ -228,7 +228,7 @@ final class GitCommandsTest extends TestCase
         file_put_contents($dir . DIRECTORY_SEPARATOR . '.gitignore', "*.log\n");
         file_put_contents($dir . DIRECTORY_SEPARATOR . 'debug.log', "x\n");
 
-        $result = (new InitCommand($this->runner))->runWithAddAll($dir);
+        $result = (new InitializeRepository($this->runner))->runWithAddAll($dir);
 
         self::assertNull($result['addError']);
         self::assertSame($dir, $result['repository']->path);
@@ -243,7 +243,7 @@ final class GitCommandsTest extends TestCase
 
         foreach ([$repo->path, $sub] as $dir) {
             try {
-                (new InitCommand($this->runner))->run($dir);
+                (new InitializeRepository($this->runner))->run($dir);
                 self::fail('Phải báo lỗi khi init trong repo có sẵn: ' . $dir);
             } catch (GitException $ex) {
                 self::assertStringContainsString('đã nằm trong một repo', $ex->getMessage());
@@ -257,7 +257,7 @@ final class GitCommandsTest extends TestCase
 
         foreach (['-x', 'bad name', 'a..b'] as $branch) {
             try {
-                (new InitCommand($this->runner))->run($dir, $branch);
+                (new InitializeRepository($this->runner))->run($dir, $branch);
                 self::fail('Phải báo lỗi với tên nhánh: ' . $branch);
             } catch (GitException) {
                 self::assertFalse($this->runner->isRepository($dir));
@@ -268,9 +268,9 @@ final class GitCommandsTest extends TestCase
     public function testStatusBranchOnRepoWithoutCommits(): void
     {
         $dir = $this->makeDir();
-        $repo = (new InitCommand($this->runner))->run($dir, 'dev');
+        $repo = (new InitializeRepository($this->runner))->run($dir, 'dev');
 
-        $status = (new StatusCommand($repo))->run();
+        $status = (new ReadWorkingTreeStatus($repo))->run();
         self::assertSame('dev', $status->branch);
         self::assertNull($status->upstream);
     }
@@ -291,14 +291,14 @@ final class GitCommandsTest extends TestCase
         $this->git($origin->path, 'commit', '-q', '--allow-empty', '-m', 'remote 2');
         $this->git($cloneDir, 'fetch', '-q');
 
-        $status = (new StatusCommand($clone))->run();
+        $status = (new ReadWorkingTreeStatus($clone))->run();
         self::assertSame($branch, $status->branch);
         self::assertSame('origin/' . $branch, $status->upstream);
         self::assertSame(1, $status->ahead);
         self::assertSame(2, $status->behind);
 
         $this->git($cloneDir, 'checkout', '-q', '--detach');
-        $status = (new StatusCommand($clone))->run();
+        $status = (new ReadWorkingTreeStatus($clone))->run();
         self::assertNull($status->branch);
         self::assertNull($status->upstream);
     }
@@ -307,11 +307,11 @@ final class GitCommandsTest extends TestCase
     {
         $repo = $this->makeRepo();
         $this->write($repo, 'old.txt', "content\n");
-        (new AddCommand($repo))->run(['old.txt']);
-        (new CommitCommand($repo))->run('init');
+        (new StageChanges($repo))->run(['old.txt']);
+        (new CreateCommit($repo))->run('init');
 
         $this->git($repo->path, 'mv', 'old.txt', 'new-name.txt');
-        $status = (new StatusCommand($repo))->run();
+        $status = (new ReadWorkingTreeStatus($repo))->run();
 
         self::assertNotNull($status->branch);
         self::assertCount(1, $status->entries);
@@ -323,15 +323,15 @@ final class GitCommandsTest extends TestCase
     {
         $repo = $this->makeRepo();
         $this->write($repo, 'tracked.txt', "one\n");
-        (new AddCommand($repo))->run(['tracked.txt']);
-        (new CommitCommand($repo))->run('init');
+        (new StageChanges($repo))->run(['tracked.txt']);
+        (new CreateCommit($repo))->run('init');
 
         $this->write($repo, 'tracked.txt', "two\n");
         $this->write($repo, 'fresh.txt', "fresh\n");
 
-        $all = (new AddCommand($repo))->run([], true);
+        $all = (new StageChanges($repo))->run([], true);
         self::assertSame('all', $all['mode']);
-        $status = (new StatusCommand($repo))->run()->toArray();
+        $status = (new ReadWorkingTreeStatus($repo))->run()->toArray();
         self::assertContains('tracked.txt', $status['staged']);
         self::assertContains('fresh.txt', $status['staged']);
 
@@ -339,9 +339,9 @@ final class GitCommandsTest extends TestCase
         unlink($repo->path . DIRECTORY_SEPARATOR . 'tracked.txt');
         $this->write($repo, 'fresh.txt', "fresh\n");
 
-        $update = (new AddCommand($repo))->run([], false, true);
+        $update = (new StageChanges($repo))->run([], false, true);
         self::assertSame('update', $update['mode']);
-        $status = (new StatusCommand($repo))->run()->toArray();
+        $status = (new ReadWorkingTreeStatus($repo))->run()->toArray();
         self::assertContains('tracked.txt', $status['staged']);
         self::assertNotContains('fresh.txt', $status['staged']);
     }
@@ -350,28 +350,28 @@ final class GitCommandsTest extends TestCase
     {
         $repo = $this->makeRepo();
         $this->write($repo, 'a.txt', "a1\n");
-        (new AddCommand($repo))->run(['a.txt']);
-        $first = (new CommitCommand($repo))->run('first commit');
+        (new StageChanges($repo))->run(['a.txt']);
+        $first = (new CreateCommit($repo))->run('first commit');
 
         $this->write($repo, 'a.txt', "a2\n");
         $this->write($repo, 'b.txt', "b1\n");
-        (new AddCommand($repo))->run([], true);
-        $second = (new CommitCommand($repo))->run("second commit\n\nbody line");
+        (new StageChanges($repo))->run([], true);
+        $second = (new CreateCommit($repo))->run("second commit\n\nbody line");
 
         self::assertMatchesRegularExpression('/^[0-9a-f]{40}$/', $second->hash);
         self::assertNotSame($first->hash, $second->hash);
 
-        $log = (new LogCommand($repo))->run();
+        $log = (new ReadCommitHistory($repo))->run();
         self::assertCount(2, $log);
         self::assertSame('second commit', $log[0]->subject);
         self::assertSame('body line', $log[0]->body);
         self::assertSame('first commit', $log[1]->subject);
 
-        $limited = (new LogCommand($repo))->run(1, 1);
+        $limited = (new ReadCommitHistory($repo))->run(1, 1);
         self::assertCount(1, $limited);
         self::assertSame('first commit', $limited[0]->subject);
 
-        $byPath = (new LogCommand($repo))->run(20, 0, null, 'b.txt');
+        $byPath = (new ReadCommitHistory($repo))->run(20, 0, null, 'b.txt');
         self::assertCount(1, $byPath);
         self::assertSame('second commit', $byPath[0]->subject);
     }
@@ -381,32 +381,32 @@ final class GitCommandsTest extends TestCase
         $repo = $this->makeRepo();
 
         $this->expectException(GitException::class);
-        (new CommitCommand($repo))->run('   ');
+        (new CreateCommit($repo))->run('   ');
     }
 
     public function testDiffWorktreeStagedAndBetweenCommits(): void
     {
         $repo = $this->makeRepo();
         $this->write($repo, 'file.txt', "one\n");
-        (new AddCommand($repo))->run(['file.txt']);
-        (new CommitCommand($repo))->run('first');
+        (new StageChanges($repo))->run(['file.txt']);
+        (new CreateCommit($repo))->run('first');
 
         $this->write($repo, 'file.txt', "two\n");
-        $worktree = (new DiffCommand($repo))->run();
+        $worktree = (new CompareChanges($repo))->run();
         self::assertStringContainsString('+two', $worktree->raw);
         self::assertSame('file.txt', $worktree->files[0]->path ?? null);
         self::assertSame(1, $worktree->files[0]->additions ?? 0);
         self::assertSame(1, $worktree->files[0]->deletions ?? 0);
 
-        $stagedBefore = (new DiffCommand($repo))->run('staged');
+        $stagedBefore = (new CompareChanges($repo))->run('staged');
         self::assertSame('', $stagedBefore->raw);
 
-        (new AddCommand($repo))->run(['file.txt']);
-        $stagedAfter = (new DiffCommand($repo))->run('staged');
+        (new StageChanges($repo))->run(['file.txt']);
+        $stagedAfter = (new CompareChanges($repo))->run('staged');
         self::assertStringContainsString('+two', $stagedAfter->raw);
 
-        (new CommitCommand($repo))->run('second');
-        $between = (new DiffCommand($repo))->run('commits', 'HEAD~1', 'HEAD');
+        (new CreateCommit($repo))->run('second');
+        $between = (new CompareChanges($repo))->run('commits', 'HEAD~1', 'HEAD');
         self::assertStringContainsString('+two', $between->raw);
         self::assertNotEmpty($between->files[0]->hunks ?? []);
     }
@@ -415,14 +415,14 @@ final class GitCommandsTest extends TestCase
     {
         $repo = $this->makeRepo();
         $this->write($repo, 'blame.txt', "line one\nline two\n");
-        (new AddCommand($repo))->run(['blame.txt']);
-        (new CommitCommand($repo))->run('initial');
+        (new StageChanges($repo))->run(['blame.txt']);
+        (new CreateCommit($repo))->run('initial');
 
         $this->write($repo, 'blame.txt', "line one\nline two edited\n");
-        (new AddCommand($repo))->run(['blame.txt']);
-        (new CommitCommand($repo))->run('edit second');
+        (new StageChanges($repo))->run(['blame.txt']);
+        (new CreateCommit($repo))->run('edit second');
 
-        $lines = (new BlameCommand($repo))->run('blame.txt');
+        $lines = (new ReadLineAuthors($repo))->run('blame.txt');
         self::assertCount(2, $lines);
         self::assertSame('line one', $lines[0]->content);
         self::assertSame('line two edited', $lines[1]->content);
@@ -431,7 +431,7 @@ final class GitCommandsTest extends TestCase
         self::assertSame(1, $lines[0]->finalLine);
         self::assertSame(2, $lines[1]->finalLine);
 
-        $range = (new BlameCommand($repo))->run('blame.txt', 2, 2);
+        $range = (new ReadLineAuthors($repo))->run('blame.txt', 2, 2);
         self::assertCount(1, $range);
         self::assertSame('line two edited', $range[0]->content);
     }
@@ -441,14 +441,14 @@ final class GitCommandsTest extends TestCase
         $repo = $this->makeRepo();
 
         try {
-            (new LogCommand($repo))->run(20, 0, '--all');
+            (new ReadCommitHistory($repo))->run(20, 0, '--all');
             self::fail('Revision bắt đầu bằng - phải bị chặn.');
         } catch (GitException $ex) {
             self::assertStringContainsString("dấu '-'", $ex->getMessage());
         }
 
         $this->expectException(GitException::class);
-        (new AddCommand($repo))->run([]);
+        (new StageChanges($repo))->run([]);
     }
 
     private function makeRepo(): GitRepository

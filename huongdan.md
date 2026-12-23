@@ -1,6 +1,20 @@
 # Hướng dẫn frontend dựng giao diện Git GUI
 
-Dùng [giao diện desktop](git-gui/src/main.zig) và [theme](git-gui/src/theme.css) làm mẫu. Bản desktop gọi Git trực tiếp. Bản web gọi 13 endpoint trong [ApiController.php](backend/src/Http/ApiController.php).
+Bản web gọi 13 đường dẫn API. Danh sách đầy đủ nằm trong [ApiController.php](backend/src/Http/ApiController.php).
+
+## Tìm mã backend theo thao tác
+
+Yêu cầu từ trình duyệt đi vào `backend/router.php`. Router tra đường dẫn trong `ApiController::ROUTES`. Controller đọc tham số, gọi phần xử lý tương ứng và trả dữ liệu JSON.
+
+| Muốn tìm phần nào | Thư mục trong `backend/src/` | API |
+|---|---|---|
+| Duyệt thư mục trên máy và kiểm tra thư mục được phép truy cập | `Machine/Directories/` | `/api/browse`, phần kiểm tra thư mục của `/api/check` |
+| Mở hộp thoại chọn thư mục của hệ điều hành | `Machine/FolderPicker/` | `/api/pick-folder` |
+| Tìm Git và chạy lệnh Git | `Git/` | Phần kiểm tra Git của `/api/check` và các thao tác repo |
+| Khởi tạo repo và cấu hình danh tính Git | `Git/Setup/`, `Git/Identity/` | `/api/init`, `/api/identity` |
+| Xem trạng thái, stage và tạo commit | `Git/WorkingTree/`, `Git/Commit/` | `/api/status`, `/api/add`, `/api/commit` |
+| Xem lịch sử commit, so sánh thay đổi và xem người sửa từng dòng | `Git/History/`, `Git/Diff/`, `Git/Blame/` | `/api/log`, `/api/diff`, `/api/blame` |
+| Duyệt tệp trong repo và khôi phục | `Git/RepositoryFiles/` | `/api/explorer`, `/api/restore` |
 
 ## 1. Chạy và gọi thử
 
@@ -112,6 +126,14 @@ Explorer liệt kê tệp thường được theo dõi và tệp mới chưa b�
 Thành công trả `{"ok":true}`. Cả vùng stage và thư mục làm việc đều thay đổi, HEAD giữ nguyên. Tải lại status, Explorer, nội dung tệp và diff đã stage. Người dùng có thể kiểm tra rồi commit kết quả.
 
 ## 6. Kiểm tra trước khi bàn giao
+
+Từ thư mục gốc, chạy các lệnh sau sau khi cài gói bằng Composer. Smoke test tự mở server trên cổng 8799 và dùng repo tạm.
+
+```bash
+composer dump-autoload --optimize --strict-psr
+vendor/bin/phpunit
+bash Phase1/LinhTest/api-smoke-test.sh
+```
 
 Dùng repo thử để tránh thay đổi dữ liệu thật. Với lỗi API, hiện `error` và chi tiết `stderr` nếu có. Với lỗi mạng, cho phép kiểm tra lại trạng thái trước khi gửi lại thao tác ghi.
 

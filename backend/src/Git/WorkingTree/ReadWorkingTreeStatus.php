@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Commands;
+namespace App\Git\WorkingTree;
 
-use App\Git\Dto\StatusEntry;
-use App\Git\Dto\StatusResult;
 use App\Git\GitRepository;
 
 /*
@@ -13,7 +11,7 @@ use App\Git\GitRepository;
  *
  * Cho biết: đang ở nhánh nào, file nào đã sửa, file nào đã add, file nào mới tạo, file nào xung đột...
  */
-final class StatusCommand
+final class ReadWorkingTreeStatus
 {
     // Nhận repo cần làm việc.
     public function __construct(private readonly GitRepository $repository)

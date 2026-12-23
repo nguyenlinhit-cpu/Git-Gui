@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Dto;
+namespace App\Git\Blame;
 
 /*
  * THÔNG TIN "AI VIẾT DÒNG NÀY" CHO MỘT DÒNG CỦA FILE (kết quả của `git blame`).

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Dto;
+namespace App\Git\WorkingTree;
 
 /*
  * TOÀN BỘ TÌNH TRẠNG CỦA REPO (kết quả `git status`), đã được sắp xếp gọn gàng.

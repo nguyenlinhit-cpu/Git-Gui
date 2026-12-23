@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Commands;
+namespace App\Git\RepositoryFiles;
 
 use App\Git\GitException;
 use App\Git\GitRepository;
 
-final class RestoreCommand
+final class RestoreRepositoryFiles
 {
     public function __construct(private readonly GitRepository $repository)
     {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Dto;
+namespace App\Git\Commit;
 
 /*
  * KẾT QUẢ SAU KHI COMMIT (lưu một "bản chụp" các thay đổi vào lịch sử).

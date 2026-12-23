@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Fs;
-
-use App\Git\GitException;
+namespace App\Machine\Directories;
 
 /*
  * "TRÌNH DUYỆT THƯ MỤC" phía máy chủ — phục vụ hộp thoại "Chọn thư mục…" trên trang web.
@@ -40,7 +38,7 @@ final class DirectoryBrowser
      *     entries: list<array{name: string, path: string, isRepository: bool}>,
      *     truncated: bool
      * }
-     * @throws GitException khi thư mục không hợp lệ, nằm ngoài vùng cho phép hoặc không đọc được
+     * @throws DirectoryException khi thư mục không hợp lệ, nằm ngoài vùng cho phép hoặc không đọc được
      */
     public function list(?string $path = null): array
     {
@@ -61,7 +59,7 @@ final class DirectoryBrowser
         $dir = $this->guard->resolve($path);
         $names = @scandir($dir);
         if ($names === false) {
-            throw new GitException("Không đọc được thư mục: {$dir}");
+            throw new DirectoryException("Không đọc được thư mục: {$dir}");
         }
 
         $entries = [];

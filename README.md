@@ -13,14 +13,14 @@ Hiện mới có khung dự án và lớp kết nối git (`src/Git`). Chưa có
 4. `composer install`
 
 ### NixOS / Nix
-```
-```
+```bash
 nix flake lock      # lần đầu, rồi commit flake.lock
 nix develop
 composer install
+```
 Dev shell dùng nixpkgs `nixos-24.11` (PHP 8.3, Composer, Git, Zenity).
 
-Trên Linux, chạy PHP từ terminal trong phiên đồ họa để nút **Chọn thư mục…** mở hộp thoại hệ điều hành. Nếu không dùng Nix, cài Zenity hoặc KDialog. Nếu không có màn hình hoặc thiếu cả hai công cụ, ứng dụng sẽ dùng hộp thoại trên web. Windows vẫn dùng Explorer qua PowerShell, macOS dùng hộp thoại Finder.
+Trên Linux, chạy PHP từ terminal trong phiên đồ họa để nút **Chọn thư mục…** mở hộp thoại hệ điều hành. Nếu không dùng Nix, cài Zenity hoặc KDialog. Ứng dụng mở hộp thoại trên web khi thiếu công cụ hoặc Zenity không kết nối được với phiên đồ họa. Cấu hình Docker Compose dùng hộp thoại trên web. Windows dùng Explorer qua PowerShell, macOS dùng hộp thoại Finder.
 
 ## Chạy
 ```

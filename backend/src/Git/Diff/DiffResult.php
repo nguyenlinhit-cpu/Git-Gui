@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Dto;
+namespace App\Git\Diff;
 
 /*
  * TOÀN BỘ KẾT QUẢ CỦA MỘT LẦN SO SÁNH (`git diff`).

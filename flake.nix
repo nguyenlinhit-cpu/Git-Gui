@@ -17,6 +17,7 @@
             pkgs.php83
             pkgs.php83Packages.composer
             pkgs.git
+            pkgs.zenity
           ];
         };
       });

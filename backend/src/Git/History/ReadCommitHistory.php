@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Commands;
+namespace App\Git\History;
 
-use App\Git\Dto\LogEntry;
 use App\Git\GitException;
 use App\Git\GitRepository;
 
@@ -13,7 +12,7 @@ use App\Git\GitRepository;
  *
  * Trả về từng "trang" commit (mặc định 20 cái), có thể lọc theo nhánh/commit hoặc theo một file.
  */
-final class LogCommand
+final class ReadCommitHistory
 {
     // "Mẫu" yêu cầu git in mỗi commit theo thứ tự: mã đầy đủ, mã rút gọn, tên, email, ngày, tiêu đề, nội dung.
     //   %x1F = ký tự vô hình dùng để NGĂN CÁCH các thông tin trong một commit.

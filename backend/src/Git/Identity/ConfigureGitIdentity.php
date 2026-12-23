@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Commands;
+namespace App\Git\Identity;
 
 use App\Git\GitException;
 use App\Git\GitRunner;
@@ -17,7 +17,7 @@ use App\Git\GitRunner;
  *
  * Nhận GitRunner (thay vì GitRepository) vì đọc/ghi cấu hình toàn máy không cần nằm trong repo nào.
  */
-final class IdentityCommand
+final class ConfigureGitIdentity
 {
     // Nhận "người chạy lệnh git".
     public function __construct(private readonly GitRunner $runner)
@@ -63,7 +63,7 @@ final class IdentityCommand
 
     /**
      * Bắt buộc phải có đủ tên + email trong thư mục repo này. Thiếu thì báo lỗi, nói rõ thiếu cái nào.
-     * CommitCommand gọi hàm này trước khi commit.
+     * CreateCommit gọi hàm này trước khi commit.
      *
      * @throws GitException khi thư mục chưa có user.name/user.email
      */

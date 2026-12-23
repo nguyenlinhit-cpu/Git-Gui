@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Commands;
+namespace App\Git\WorkingTree;
 
 use App\Git\GitException;
 use App\Git\GitRepository;
@@ -15,7 +15,7 @@ use App\Git\GitRepository;
  *   2. `git commit`= dán nhãn và gửi đi (lưu vĩnh viễn vào lịch sử).
  * File này lo bước 1.
  */
-final class AddCommand
+final class StageChanges
 {
     // Nhận repo cần làm việc.
     public function __construct(private readonly GitRepository $repository)

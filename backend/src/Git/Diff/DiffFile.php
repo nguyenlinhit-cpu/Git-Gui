@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Dto;
+namespace App\Git\Diff;
 
 /*
  * TÓM TẮT THAY ĐỔI CỦA MỘT FILE (một phần trong kết quả `git diff`).

@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Commands;
+namespace App\Git\Blame;
 
-use App\Git\Dto\BlameLine;
 use App\Git\GitException;
 use App\Git\GitRepository;
 
@@ -14,7 +13,7 @@ use App\Git\GitRepository;
  * Git in kết quả ra dưới dạng văn bản; file này đọc văn bản đó và chuyển thành
  * danh sách BlameLine (mỗi dòng của file = một BlameLine) cho trang web hiển thị thành bảng.
  */
-final class BlameCommand
+final class ReadLineAuthors
 {
     // Nhận repo cần làm việc.
     public function __construct(private readonly GitRepository $repository)

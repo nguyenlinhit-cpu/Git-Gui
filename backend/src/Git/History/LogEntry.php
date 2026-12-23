@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Dto;
+namespace App\Git\History;
 
 /*
  * MỘT DÒNG TRONG "NHẬT KÝ" LỊCH SỬ (`git log`) = một commit.

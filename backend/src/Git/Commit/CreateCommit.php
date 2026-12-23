@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Git\Commands;
+namespace App\Git\Commit;
 
-use App\Git\Dto\CommitResult;
 use App\Git\GitException;
 use App\Git\GitRepository;
+use App\Git\Identity\ConfigureGitIdentity;
 
 /*
  * CHỨC NĂNG "COMMIT" (`git commit`): lưu các thay đổi đã add thành một mốc trong lịch sử.
@@ -14,7 +14,7 @@ use App\Git\GitRepository;
  * Mỗi commit giống một lần "chụp ảnh" dự án kèm lời ghi chú (message), có tên và email người tạo.
  * Sau này có thể xem lại, so sánh, hoặc quay về bất kỳ mốc nào.
  */
-final class CommitCommand
+final class CreateCommit
 {
     // Nhận repo cần làm việc.
     public function __construct(private readonly GitRepository $repository)
@@ -50,7 +50,7 @@ final class CommitCommand
         }
 
         // Bắt buộc có user.name và user.email (local hoặc --global) trước khi commit.
-        (new IdentityCommand($this->repository->runner))->assertConfigured($this->repository->path);
+        (new ConfigureGitIdentity($this->repository->runner))->assertConfigured($this->repository->path);
 
         $args = ['commit', '-m', $message];
         if ($amend) {

@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Fs;
-
-use App\Git\GitException;
+namespace App\Machine\Directories;
 
 /*
  * "NGƯỜI GÁC CỔNG" THƯ MỤC.
@@ -71,17 +69,17 @@ final class PathGuard
      *   2. Phải là thư mục (không phải file).
      *   3. Phải nằm bên trong một thư mục được phép, không thì báo lỗi kèm cách thêm thư mục.
      *
-     * @throws GitException
+     * @throws DirectoryException
      */
     public function resolve(string $requested): string
     {
         $real = $requested === '' || str_contains($requested, "\0") ? false : realpath($requested);
         if ($real === false || !is_dir($real)) {
-            throw new GitException("Thư mục không tồn tại: {$requested}");
+            throw new DirectoryException("Thư mục không tồn tại: {$requested}");
         }
 
         if (!$this->contains($real)) {
-            throw new GitException(
+            throw new DirectoryException(
                 'Thư mục nằm ngoài danh sách cho phép. Hãy thêm vào biến môi trường GIT_GUI_ALLOWED_ROOTS hoặc allowed_roots trong config/app.php.',
             );
         }

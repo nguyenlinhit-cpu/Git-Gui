@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use App\Fs\DirectoryBrowser;
-use App\Fs\PathGuard;
-use App\Git\GitException;
+use App\Machine\Directories\DirectoryBrowser;
+use App\Machine\Directories\DirectoryException;
+use App\Machine\Directories\PathGuard;
 use PHPUnit\Framework\TestCase;
 
 final class DirectoryBrowserTest extends TestCase
@@ -66,7 +66,7 @@ final class DirectoryBrowserTest extends TestCase
             try {
                 $this->browser()->list($path);
                 self::fail('Phải từ chối: ' . $path);
-            } catch (GitException) {
+            } catch (DirectoryException) {
                 self::addToAssertionCount(1);
             }
         }
