@@ -1,7 +1,7 @@
 FROM php:8.3-cli
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip \
+    && apt-get install -y --no-install-recommends git unzip zenity \
     && rm -rf /var/lib/apt/lists/* \
     # Repo mount từ máy host thường khác chủ sở hữu, tránh lỗi "dubious ownership".
     && git config --system --add safe.directory '*'

@@ -68,6 +68,21 @@ tar -xzf dist/git-gui-linux-x86_64.tar.gz
 
 Gói tar kèm PHP CLI, mã frontend/backend và Composer autoload dành cho production. Máy chạy cần Git, phiên đồ họa, WebKitGTK 4.1, GTK 3 và các thư viện hệ thống tương thích với máy build. Bản build trên NixOS sử dụng các thư viện Nix đã được liên kết, nên hãy build trên bản phân phối cần phát hành. Dùng `bash desktop/package-linux.sh --debug` để tạo bản kiểm thử nhanh.
 
+### XAMPP (Windows)
+1. Cài [XAMPP](https://www.apachefriends.org/) (chọn bản PHP 8.2+) và [Git for Windows](https://git-scm.com/download/win).
+2. Cài [Composer](https://getcomposer.org/download/) (khi cài chọn `C:\xampp\php\php.exe`), rồi chạy `composer install` trong thư mục dự án.
+3. Có 2 cách chạy:
+   - **Dùng PHP tích hợp (nhanh nhất, không cần bật Apache):**
+     Mở PowerShell tại thư mục dự án:
+     ```powershell
+     C:\xampp\php\php.exe -S localhost:8000 -t frontend/public backend/router.php
+     ```
+     Mở http://localhost:8000.
+   - **Dùng Apache của XAMPP:**
+     Copy hoặc symlink thư mục dự án vào `C:\xampp\htdocs\git-gui`, mở **XAMPP Control Panel** và bấm **Start** ở dòng **Apache**, sau đó mở:
+     `http://localhost/git-gui/frontend/public/`
+     *(Nếu dùng Apache, các route `/api/...` cần rewrite về `backend/router.php` hoặc dùng VirtualHost trỏ DocumentRoot tới `frontend/public`.)*
+
 ## Test
 ```
 vendor/bin/phpunit
@@ -102,6 +117,26 @@ docker run --rm -p 127.0.0.1:8000:8000 --user $(id -u):$(id -g) \
   -v /đường/dẫn/repo:/repo git-gui
 ```
 Cách này không lưu tên/email git giữa các lần chạy.
+
+### Docker Desktop trên Windows (PowerShell)
+Cài [Docker Desktop](https://www.docker.com/products/docker-desktop/) và bật chế độ Linux containers (WSL 2). Mở PowerShell tại thư mục dự án:
+```powershell
+$env:REPO_PATH="C:\duong\dan\den\repo"   # bỏ dòng này thì mount thư mục hiện tại
+docker compose up --build -d
+```
+Mở http://localhost:8000. Trên trang web, repo của bạn nằm ở **`/repo`** (nhập `/repo` rồi bấm **Kiểm tra**).
+
+Không dùng `HOST_UID`/`HOST_GID` trên Windows (Compose tự dùng mặc định `1000:1000`). Nếu dùng CMD thay vì PowerShell:
+```cmd
+set REPO_PATH=C:\duong\dan\den\repo
+docker compose up --build -d
+```
+
+Không dùng Compose (PowerShell):
+```powershell
+docker build -t git-gui .
+docker run --rm -p 127.0.0.1:8000:8000 -v "C:\duong\dan\den\repo:/repo" git-gui
+```
 
 ### Lưu ý
 - Luôn để `127.0.0.1:` trước cổng: API chạy lệnh git, không nên mở cho máy khác trong mạng. Nếu cổng 8000 đã bị chiếm, đổi thành `127.0.0.1:8765:8000`.
