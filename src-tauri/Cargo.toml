@@ -8,5 +8,10 @@ rust-version = "1.92"
 tauri-build = "2.8.1"
 
 [dependencies]
-tauri = { version = "2.13.1", default-features = false, features = ["wry", "x11", "dbus"] }
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tauri = { version = "2.13.1", default-features = false, features = ["x11", "dbus"] }
+
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"

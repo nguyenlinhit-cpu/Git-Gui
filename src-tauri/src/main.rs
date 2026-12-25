@@ -1,3 +1,4 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod php_server;
 
 use std::{env, sync::Mutex};
@@ -7,7 +8,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let executable = env::current_exe()?;
     let root = executable.parent().ok_or("Không tìm thấy thư mục ứng dụng")?;
     let project = root.join("app");
-    let php = root.join("runtime/php");
+    let php = if cfg!(windows) {
+        root.join("runtime").join("php").join("php.exe")
+    } else {
+        root.join("runtime/php")
+    };
     let app = tauri::Builder::default()
         .setup(move |app| {
             let server = php_server::PhpServer::start(&project, &php)?;

@@ -55,8 +55,36 @@ final class GitLocator
         $bundled = $this->config['bundled_git_path'] ?? null;
         if (is_string($bundled) && $bundled !== '' && $this->works($bundled)) {
             $directory = dirname($bundled);
-            putenv('GIT_EXEC_PATH=' . $directory . '/libexec/git-core');
-            putenv('GIT_TEMPLATE_DIR=' . $directory . '/share/git-core/templates');
+            $parent = dirname($directory);
+            foreach ([
+                $directory . '/libexec/git-core',
+                $parent . '/ucrt64/libexec/git-core',
+                $parent . '/mingw64/libexec/git-core',
+            ] as $execDir) {
+                if (is_dir($execDir)) {
+                    putenv('GIT_EXEC_PATH=' . str_replace('\\', '/', $execDir));
+                    break;
+                }
+            }
+            foreach ([
+                $directory . '/share/git-core/templates',
+                $parent . '/ucrt64/share/git-core/templates',
+                $parent . '/mingw64/share/git-core/templates',
+            ] as $tplDir) {
+                if (is_dir($tplDir)) {
+                    putenv('GIT_TEMPLATE_DIR=' . str_replace('\\', '/', $tplDir));
+                    break;
+                }
+            }
+            foreach ([
+                $parent . '/ucrt64/etc/ssl/certs/ca-bundle.crt',
+                $parent . '/mingw64/etc/ssl/certs/ca-bundle.crt',
+            ] as $caBundle) {
+                if (is_file($caBundle)) {
+                    putenv('GIT_SSL_CAINFO=' . str_replace('\\', '/', $caBundle));
+                    break;
+                }
+            }
             return $bundled;
         }
 
