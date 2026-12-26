@@ -1,0 +1,19 @@
+vendor/
+tools/git/
+.env
+config/local.php
+.phpunit.cache/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+Thumbs.db
+
+# Desktop build outputs
+/src-tauri/target/
+/src-tauri/gen/
+/dist/

@@ -1,0 +1,10 @@
+{
+  "productName": "Git GUI",
+  "version": "0.1.0",
+  "identifier": "com.gitgui.desktop",
+  "app": {
+    "windows": [],
+    "security": { "capabilities": [] }
+  },
+  "bundle": { "active": false }
+}
