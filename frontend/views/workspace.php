@@ -3,6 +3,7 @@
       <button class="act-btn active" data-side-tab="explorer" title="Explorer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></button>
       <button class="act-btn" data-side-tab="changes" title="Changes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7"/><path d="M18 10.5c0 4-3 5-9.5 6"/></svg><span id="badge-changes" class="act-badge" hidden>0</span></button>
       <button class="act-btn" data-side-tab="history" title="History"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></button>
+      <button class="act-btn" type="button" data-side-tab="analysis" title="Phân tích Codebase"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><line x1="8.2" y1="7.2" x2="10.8" y2="15.8"/><line x1="15.8" y1="7.2" x2="13.2" y2="15.8"/><line x1="8.5" y1="6" x2="15.5" y2="6"/></svg></button>
       <span class="act-spacer"></span>
       <button class="act-btn" type="button" onclick="document.getElementById('repo-modal').showModal()" title="Tài khoản / Repo">👤</button>
     </nav>
@@ -149,6 +150,27 @@
         <div id="restore-tree" class="restore-tree" hidden></div>
         <div id="restore-result" class="msg-ok" hidden></div>
         <div id="restore-error" class="msg-error" hidden></div>
+      </section>
+
+      <section id="view-analysis" class="view-pane view-pane-analysis is-hidden">
+        <div id="analysis-empty" class="empty-state">
+          <div class="empty-card">
+            <div class="empty-ico">📂</div>
+            <h3>Chưa mở repository</h3>
+            <p class="muted">Hãy mở một repository để phân tích sơ đồ codebase.</p>
+            <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;">
+              <button id="analysis-choose-repo" class="btn btn-primary" type="button">Mở thư mục…</button>
+            </div>
+          </div>
+        </div>
+        <div id="analysis-ready" class="empty-state" hidden>
+          <div class="empty-card">
+            <div class="empty-ico">🧩</div>
+            <h3>Phân tích Codebase</h3>
+            <p class="muted">Repo hiện tại: <code id="analysis-repo-path">—</code></p>
+            <p class="muted">Khu vực chờ giao diện frontend (API backend đã sẵn sàng tại <code>/api/analysis/*</code>).</p>
+          </div>
+        </div>
       </section>
 
     </main>

@@ -365,3 +365,5 @@
     .cnt-unstaged { color: #f59e0b; }
     .cnt-untracked { color: #38bdf8; }
     .cnt-zero { color: var(--muted); font-weight: 400; }
+
+    .view-pane-analysis { padding: 0; overflow: hidden; display: flex; flex-direction: column; }

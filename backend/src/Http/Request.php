@@ -21,8 +21,9 @@ namespace App\Http;
  */
 final class Request
 {
-    // Dữ liệu gửi kèm tối đa 1 MB, chặn ai đó gửi dữ liệu khổng lồ làm đầy bộ nhớ.
-    private const MAX_BODY = 1_048_576; // 1 MB
+    // Dữ liệu gửi kèm tối đa 1 MB cho API Git; tối đa 32 MB cho API phân tích/xuất codebase.
+    public const MAX_BODY = 1_048_576; // 1 MB
+    public const MAX_ANALYSIS_BODY = 33_554_432; // 32 MB
 
     // Nơi cất body JSON sau lần đọc đầu tiên, để các lần sau không phải đọc lại.
     /** @var array<string, mixed>|null */
@@ -41,12 +42,12 @@ final class Request
     }
 
     // Tạo phiếu yêu cầu từ yêu cầu THẬT đang được máy chủ PHP xử lý.
-    // Với POST thì đọc dữ liệu gửi kèm, nhưng chỉ đọc tối đa 1 MB + 1 byte (đủ để biết là đã vượt giới hạn).
-    public static function fromGlobals(): self
+    // Với POST thì đọc dữ liệu gửi kèm, nhưng chỉ đọc tối đa $maxBody + 1 byte (đủ để biết là đã vượt giới hạn).
+    public static function fromGlobals(int $maxBody = self::MAX_BODY): self
     {
         $body = '';
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            $body = (string) file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);
+            $body = (string) file_get_contents('php://input', false, null, 0, $maxBody + 1);
         }
 
         return new self($_SERVER, $_GET, $body);
@@ -141,13 +142,15 @@ final class Request
      *
      * @return array<string, mixed>
      */
-    public function json(): array
+    public function json(?int $maxBody = null): array
     {
         if ($this->json !== null) {
             return $this->json;
         }
-        if (strlen($this->body) > self::MAX_BODY) {
-            throw new HttpException('Body vượt quá 1 MB.', 413);
+        $limit = $maxBody ?? self::MAX_BODY;
+        if (strlen($this->body) > $limit) {
+            $limitMb = (int) max(1, round($limit / 1_048_576));
+            throw new HttpException("Body vượt quá {$limitMb} MB.", 413);
         }
 
         try {

@@ -85,19 +85,49 @@ syncThemeButton();
 
 const sideTabBtns = document.querySelectorAll('[data-side-tab]');
 const mainTabBtns = document.querySelectorAll('[data-main-tab]');
+const sidebarEl = document.querySelector('.sidebar');
+const mainTabsBar = document.querySelector('.main-tabs');
+let lastMainTab = 'code';
+
+function syncAnalysisState() {
+    const emptyEl = $('analysis-empty');
+    const readyEl = $('analysis-ready');
+    const pathEl = $('analysis-repo-path');
+    const hasRepo = repoCwd !== null;
+    if (emptyEl) emptyEl.hidden = hasRepo;
+    if (readyEl) readyEl.hidden = !hasRepo;
+    if (pathEl) pathEl.textContent = repoCwd ?? '—';
+}
 
 function switchSideTab(name) {
     sideTabBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.sideTab === name));
+    const isAnalysis = name === 'analysis';
+    if (sidebarEl) sidebarEl.classList.toggle('is-hidden', isAnalysis);
     $('side-explorer').classList.toggle('is-hidden', name !== 'explorer');
     $('side-changes').classList.toggle('is-hidden', name !== 'changes');
     $('side-history').classList.toggle('is-hidden', name !== 'history');
 
+    if (mainTabsBar) mainTabsBar.classList.toggle('is-hidden', isAnalysis);
+    $('view-analysis').classList.toggle('is-hidden', !isAnalysis);
+    if (isAnalysis) {
+        $('view-code').classList.add('is-hidden');
+        $('view-diff').classList.add('is-hidden');
+        $('view-restore').classList.add('is-hidden');
+        syncAnalysisState();
+        return;
+    }
+
+    switchMainTab(lastMainTab);
     if (repoCwd === null) return;
     if (name === 'history' && !logLoadedOnce) loadLog(true).catch((e) => showMsg($('log-error'), e.message, true));
     if (name === 'explorer' && !explorerLoadedOnce) loadExplorerList().catch((e) => showMsg($('explorer-error'), e.message, true));
 }
 
 function switchMainTab(name) {
+    lastMainTab = name;
+    if (sidebarEl) sidebarEl.classList.remove('is-hidden');
+    if (mainTabsBar) mainTabsBar.classList.remove('is-hidden');
+    $('view-analysis').classList.add('is-hidden');
     mainTabBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.mainTab === name));
     $('view-code').classList.toggle('is-hidden', name !== 'code');
     $('view-diff').classList.toggle('is-hidden', name !== 'diff');
@@ -106,6 +136,8 @@ function switchMainTab(name) {
         loadLog(true).catch((e) => showMsg($('log-error'), e.message, true));
     }
 }
+
+$('analysis-choose-repo').addEventListener('click', () => $('browse-open')?.click());
 
 sideTabBtns.forEach((btn) => btn.addEventListener('click', () => switchSideTab(btn.dataset.sideTab)));
 mainTabBtns.forEach((btn) => btn.addEventListener('click', () => {

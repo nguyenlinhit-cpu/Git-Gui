@@ -67,6 +67,7 @@ function clearRepoPanelState() {
     $('commit').disabled = true;
     $('commit').textContent = 'Commit';
     $('commit-hint').textContent = '';
+    if (typeof syncAnalysisState === 'function') syncAnalysisState();
 }
 
 async function loadCheck() {
@@ -138,6 +139,7 @@ async function loadCheck() {
     if (changedRepo) resetRepoViews();
     await loadCommitState();
     const activeSide = document.querySelector('.act-btn.active')?.dataset.sideTab || 'explorer';
+    if (typeof syncAnalysisState === 'function') syncAnalysisState();
     if (activeSide === 'explorer' || explorerLoadedOnce) loadExplorerList().catch((e) => showMsg($('explorer-error'), e.message, true));
     if (activeSide === 'history' || logLoadedOnce) loadLog(true).catch((e) => showMsg($('log-error'), e.message, true));
     setStatus('ok', `Đã mở repo: ${data.cwd}`);

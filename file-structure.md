@@ -15,6 +15,7 @@ Git-Gui/
 │   ├── src/Machine/              # thư mục trên máy
 │   │   ├── Directories/          # liệt kê và kiểm tra thư mục được phép
 │   │   └── FolderPicker/         # mở hộp thoại chọn thư mục của hệ điều hành
+│   ├── src/CodebaseAnalysis/     # phân tích kiến trúc codebase (phẳng, không thư mục con)
 │   ├── src/Git/                  # tìm và chạy Git, truy cập repo
 │   │   ├── Setup/                # khởi tạo repo
 │   │   ├── Identity/             # cấu hình danh tính Git
@@ -25,6 +26,7 @@ Git-Gui/
 │   │   ├── Diff/                 # so sánh thay đổi
 │   │   └── RepositoryFiles/      # duyệt và khôi phục tệp trong repo
 │   └── tests/
+│       ├── CodebaseAnalysisTest.php
 │       ├── GitLocatorTest.php
 │       ├── GitRunnerTest.php
 │       ├── GitCommandsTest.php
