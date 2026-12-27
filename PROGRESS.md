@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Thêm tab **GitHub** trên Activity Bar (`frontend/views/workspace.php`, `frontend/public/github/github-panel.js`), tách bộ chạy tiến trình dùng chung `App\Shared\ProcessRunner`, bổ sung lớp GitHub CLI (`backend/src/GitHub/`), đồng bộ remote (`App\Git\Remote\SyncRemoteRepository`) và 5 API mới (`/api/github/check`, `/api/github/repos`, `/api/github/clone`, `/api/github/publish`, `/api/remote/sync`) cho phép kiểm tra tài khoản `gh`, xem & clone repo từ GitHub, đăng repo local lên GitHub và `fetch`/`pull`/`push` ngay trong app.
+
 - Gỡ phần frontend `frontend/public/analysis/` và giữ sẵn khung chờ ở tab Phân tích Codebase bên dưới History để nhóm frontend triển khai giao diện nối với 4 API backend (`/api/analysis/{demo,scan,analyze,export}`). Ghi báo cáo phần backend vào `plase5/report.vy.md`.
 
 - Xóa thư mục `analyis_codebase/` gốc bên ngoài sau khi xác nhận không còn tham chiếu; 45 test PHPUnit (303 assertion) vẫn qua.

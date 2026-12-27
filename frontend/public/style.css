@@ -372,3 +372,50 @@
     .analysis-frame-wrap { flex: 1; display: flex; min-height: 0; width: 100%; height: 100%; }
     .analysis-frame-wrap[hidden] { display: none; }
     .analysis-frame { flex: 1; width: 100%; height: 100%; border: 0; display: block; background: #070b14; }
+
+    /* GitHub tab */
+    .gh-header-card, .gh-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .gh-header-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .gh-title { margin: 0 0 2px; font-size: 15px; }
+    .gh-header-actions { display: flex; align-items: center; gap: 8px; }
+    .gh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+    @media (max-width: 900px) { .gh-grid { grid-template-columns: 1fr; } }
+    .gh-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .gh-card-head h3 { margin: 0; font-size: 13px; }
+    .gh-pill {
+      display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--muted); white-space: nowrap;
+    }
+    .gh-pill.is-ok { background: rgba(34, 197, 94, .15); border-color: rgba(34, 197, 94, .4); color: var(--ok); }
+    .gh-pill.is-warn { background: rgba(234, 179, 8, .15); border-color: rgba(234, 179, 8, .4); color: var(--warn); }
+    .gh-pill.is-err { background: rgba(239, 68, 68, .15); border-color: rgba(239, 68, 68, .4); color: var(--err); }
+    .gh-kv { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .gh-kv-row { display: flex; justify-content: space-between; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); font-size: 12px; }
+    .gh-kv-row:first-child { padding-top: 0; border-top: 0; }
+    .gh-kv-val { text-align: right; word-break: break-word; font-family: var(--mono); }
+    .gh-link { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .gh-link:hover { text-decoration: underline; }
+    .gh-subbox { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .gh-subhead { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 8px; }
+    .gh-stack { display: flex; flex-direction: column; gap: 8px; }
+    .gh-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .gh-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .gh-field > span { color: var(--muted); font-size: 11px; }
+    .gh-field select { height: 30px; padding: 0 28px 0 8px; border-radius: 6px; border: 1px solid var(--border); background-color: var(--bg); color: var(--text); font-size: 12px; }
+    .gh-inline { display: flex; gap: 6px; align-items: center; }
+    .gh-inline-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .gh-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+    .gh-btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .gh-repo-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 360px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+    .gh-repo-item { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); }
+    .gh-repo-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .gh-repo-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+    .gh-tag { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); }
+    .gh-repo-desc { margin-top: 4px; font-size: 11.5px; }

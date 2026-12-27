@@ -31,6 +31,12 @@ return [
     // Mỗi lệnh git được chạy tối đa bao nhiêu giây. Quá thời gian thì bị dừng, để ứng dụng không bị "đơ".
     'git_timeout' => 30,
 
+    // Vị trí chương trình gh (GitHub CLI). null = tự tìm trong PATH.
+    'gh_path' => null,
+
+    // Mỗi lệnh gh được chạy tối đa bao nhiêu giây.
+    'gh_timeout' => 30,
+
     // API chỉ thao tác trong các thư mục được phép.
     // Mặc định: gốc dự án + thư mục home của người dùng (chọn được repo ở bất kỳ đâu trong home).
     // Thêm thư mục khác bằng GIT_GUI_ALLOWED_ROOTS (ví dụ '/' để mở toàn máy, hoặc 'D:\' trên Windows).

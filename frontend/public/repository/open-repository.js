@@ -68,6 +68,7 @@ function clearRepoPanelState() {
     $('commit').textContent = 'Commit';
     $('commit-hint').textContent = '';
     if (typeof syncAnalysisState === 'function') syncAnalysisState();
+    if (typeof syncGitHubPanelState === 'function') syncGitHubPanelState();
 }
 
 async function loadCheck() {
@@ -88,7 +89,10 @@ async function loadCheck() {
     }
     if (seq !== repoSeq) return;
 
-    if (data.allowedRoots) $('roots').textContent = 'Thư mục được phép: ' + data.allowedRoots.join(', ');
+    if (data.allowedRoots) {
+        window.allowedRoots = data.allowedRoots;
+        $('roots').textContent = 'Thư mục được phép: ' + data.allowedRoots.join(', ');
+    }
     if (!data.ok) {
         clearRepoPanelState();
         $('workspace').classList.remove('is-hidden');
@@ -140,6 +144,7 @@ async function loadCheck() {
     await loadCommitState();
     const activeSide = document.querySelector('.act-btn.active')?.dataset.sideTab || 'explorer';
     if (typeof syncAnalysisState === 'function') syncAnalysisState();
+    if (typeof syncGitHubPanelState === 'function') syncGitHubPanelState();
     if (activeSide === 'explorer' || explorerLoadedOnce) loadExplorerList().catch((e) => showMsg($('explorer-error'), e.message, true));
     if (activeSide === 'history' || logLoadedOnce) loadLog(true).catch((e) => showMsg($('log-error'), e.message, true));
     setStatus('ok', `Đã mở repo: ${data.cwd}`);

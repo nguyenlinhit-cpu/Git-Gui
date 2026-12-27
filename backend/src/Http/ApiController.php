@@ -18,11 +18,18 @@ use App\Git\GitRunner;
 use App\Git\History\LogEntry;
 use App\Git\History\ReadCommitHistory;
 use App\Git\Identity\ConfigureGitIdentity;
+use App\Git\Remote\SyncRemoteRepository;
 use App\Git\RepositoryFiles\BrowseRepositoryFiles;
 use App\Git\RepositoryFiles\RestoreRepositoryFiles;
 use App\Git\Setup\InitializeRepository;
 use App\Git\WorkingTree\ReadWorkingTreeStatus;
 use App\Git\WorkingTree\StageChanges;
+use App\GitHub\GhLocator;
+use App\GitHub\GhRunner;
+use App\GitHub\Repositories\CloneGitHubRepository;
+use App\GitHub\Repositories\ListGitHubRepositories;
+use App\GitHub\Repositories\PublishGitHubRepository;
+use App\GitHub\Status\CheckGitHubEnvironment;
 use App\Machine\Directories\DirectoryBrowser;
 use App\Machine\Directories\DirectoryException;
 use App\Machine\Directories\PathGuard;
@@ -60,6 +67,11 @@ final class ApiController
         '/api/analysis/scan' => 'analysisScan',
         '/api/analysis/analyze' => 'analysisAnalyze',
         '/api/analysis/export' => 'analysisExport',
+        '/api/github/check' => 'githubCheck',
+        '/api/github/repos' => 'githubRepos',
+        '/api/github/clone' => 'githubClone',
+        '/api/github/publish' => 'githubPublish',
+        '/api/remote/sync' => 'remoteSync',
     ];
 
     /**
@@ -76,6 +88,8 @@ final class ApiController
         private readonly GitLocator $locator,
         private readonly GitRunner $runner,
         private readonly string $defaultCwd,
+        private readonly ?GhLocator $ghLocator = null,
+        private readonly int $ghTimeout = 30,
     ) {
     }
 
@@ -431,6 +445,123 @@ final class ApiController
         }
 
         return [$body['files'], $projectName, $extraFolders];
+    }
+
+    /**
+     * GET /api/github/check — kiểm tra GitHub CLI (gh), tài khoản đăng nhập và repo GitHub liên kết.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubCheck(): array
+    {
+        $this->request->requireMethod('GET');
+        $rawCwd = $this->request->query('cwd');
+        $cwd = null;
+        if ($rawCwd !== null) {
+            $resolved = $this->guard->resolve($rawCwd);
+            if ($this->runner->isRepository($resolved)) {
+                $cwd = $resolved;
+            }
+        }
+
+        $locator = $this->ghLocator ?? new GhLocator([]);
+
+        return ['github' => (new CheckGitHubEnvironment($locator, $this->ghTimeout))->run($cwd)];
+    }
+
+    /**
+     * GET /api/github/repos — danh sách repository GitHub của tài khoản đang đăng nhập.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubRepos(): array
+    {
+        $this->request->requireMethod('GET');
+
+        return [
+            'repos' => (new ListGitHubRepositories($this->ghRunner()))->run(
+                $this->request->queryInt('limit', 30),
+            ),
+        ];
+    }
+
+    /**
+     * POST /api/github/clone — clone repository từ GitHub về thư mục được phép.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubClone(): array
+    {
+        $this->request->requireMethod('POST');
+        $repo = $this->request->bodyString('repo') ?? '';
+        $parentRaw = $this->request->bodyString('parentDir') ?? '';
+        if ($parentRaw === '') {
+            throw new HttpException('Cần chọn thư mục đích để clone repository.');
+        }
+
+        $parentDir = $this->guard->resolve($parentRaw);
+        $cloned = (new CloneGitHubRepository($this->ghRunner()))->run(
+            $repo,
+            $parentDir,
+            $this->request->bodyString('folderName'),
+        );
+        $cloned['path'] = $this->guard->resolve($cloned['path']);
+
+        return ['clone' => $cloned];
+    }
+
+    /**
+     * POST /api/github/publish — tạo repo trên GitHub từ repo local hiện tại.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubPublish(): array
+    {
+        $this->request->requireMethod('POST');
+        $repo = $this->repository();
+
+        $body = $this->request->json();
+        $push = array_key_exists('push', $body) ? $this->request->bodyBool('push') : true;
+
+        return [
+            'publish' => (new PublishGitHubRepository($this->ghRunner()))->run(
+                $repo->path,
+                $this->request->bodyString('name') ?? '',
+                $this->request->bodyString('visibility') ?? 'private',
+                $push,
+            ),
+        ];
+    }
+
+    /**
+     * /api/remote/sync — GET: liệt kê remote & nhánh; POST: chạy fetch / pull / push.
+     *
+     * @return array<string, mixed>
+     */
+    public function remoteSync(): array
+    {
+        $this->request->requireMethod('GET', 'POST');
+        $service = new SyncRemoteRepository($this->repository());
+
+        if ($this->request->method() === 'GET') {
+            return ['remote' => $service->info()];
+        }
+
+        return [
+            'sync' => $service->sync(
+                $this->request->bodyString('action') ?? '',
+                $this->request->bodyString('remote') ?? 'origin',
+                $this->request->bodyString('branch'),
+                $this->request->bodyBool('setUpstream'),
+            ),
+        ];
+    }
+
+    private function ghRunner(): GhRunner
+    {
+        $locator = $this->ghLocator ?? new GhLocator([]);
+
+        return new GhRunner($locator->locate(), $this->ghTimeout);
     }
 
     // Lấy thư mục người dùng đang chọn (không chọn thì dùng thư mục chạy máy chủ),

@@ -39,5 +39,6 @@ declare(strict_types=1);
   <script src="files/browse-files.js" defer></script>
   <script src="files/read-file.js" defer></script>
   <script src="files/restore-files.js" defer></script>
+  <script src="github/github-panel.js" defer></script>
 </body>
 </html>
