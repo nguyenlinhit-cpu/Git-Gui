@@ -67,6 +67,9 @@ final class ApiController
         '/api/github/login' => 'githubLogin',
         '/api/github/logout' => 'githubLogout',
         '/api/github/repos' => 'githubRepos',
+        '/api/github/push-status' => 'githubPushStatus',
+        '/api/github/push-preview' => 'githubPushPreview',
+        '/api/github/push' => 'githubPush',
         '/api/github/create' => 'githubCreate',
         '/api/github/repo-options' => 'githubRepoOptions',
         '/api/github/repo' => 'githubRepo',
@@ -541,6 +544,31 @@ final class ApiController
         $service = $this->githubRepos ?? new ListGitHubRepositories();
 
         return ['repos' => $service->run()];
+    }
+
+    public function githubPushStatus(): array
+    {
+        $this->request->requireMethod('GET');
+        $repository = $this->repository();
+        $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', false);
+        return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'])];
+    }
+
+    public function githubPushPreview(): array
+    {
+        $this->request->requireMethod('POST');
+        $repository = $this->repository();
+        $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', true);
+        return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], $this->request->bodyString('branch'), true, $target['env'])];
+    }
+
+    public function githubPush(): array
+    {
+        $this->request->requireMethod('POST');
+        $repository = $this->repository();
+        $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', true);
+        return ['push' => (new \App\Git\Push\PushCommits($repository))->run($target['url'], $target['remote'],
+            $this->request->bodyString('branch') ?? '', $this->request->bodyString('head') ?? '', $this->request->bodyString('target') ?? '', $target['env'])];
     }
 
     public function githubCreate(): array

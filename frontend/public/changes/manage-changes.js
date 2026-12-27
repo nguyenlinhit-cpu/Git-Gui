@@ -81,6 +81,7 @@ async function loadCommitState() {
     const q = '?cwd=' + encodeURIComponent(repoCwd);
     const [{ status }, { identity }] = await Promise.all([api('/api/status' + q), api('/api/identity' + q)]);
     if (seq !== statusSeq) return;
+    if (typeof refreshGitHubPushStatus === 'function') refreshGitHubPushStatus();
     showIdentity(identity);
 
     const staged = status.staged ?? [];

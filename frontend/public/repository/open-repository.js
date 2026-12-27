@@ -1,6 +1,7 @@
 'use strict';
 
 function resetRepoViews() {
+    if (typeof resetGitHubPush === 'function') resetGitHubPush();
     $('restore-scope').value = 'file';
     $('restore-hash').value = '';
     $('restore-file').value = '';

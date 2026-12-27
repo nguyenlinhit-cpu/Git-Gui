@@ -145,7 +145,7 @@
               <button id="github-logout-btn" class="btn btn-danger" type="button" style="width:100%;">Đăng xuất</button>
             </div>
             <div id="github-repo-actions" class="gh-form" hidden>
-              <button id="github-push-btn" class="btn btn-primary" type="button" disabled title="Chưa có chức năng Push">Push</button>
+              <button id="github-push-btn" class="btn btn-primary" type="button" disabled title="Chưa có commit để push">Push</button>
               <button id="github-branch-btn" class="btn" type="button" disabled title="Chưa có chức năng Branch">Branch</button>
               <button id="github-issue-btn" class="btn" type="button" disabled title="Chưa có chức năng Issue">Issue</button>
               <button id="github-manage-btn" class="btn" type="button" disabled title="Chưa có chức năng Manage">Manage</button>
@@ -248,6 +248,7 @@
       </section>
 
       <section id="view-github" class="view-pane is-hidden">
+        <?php require __DIR__ . '/github-push.php'; ?>
         <?php require __DIR__ . '/github-create.php'; ?>
         <div id="gh-repos-panel">
           <div class="gh-repos-header">

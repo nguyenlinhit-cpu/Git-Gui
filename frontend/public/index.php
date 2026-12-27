@@ -41,5 +41,6 @@ declare(strict_types=1);
   <script src="files/restore-files.js" defer></script>
   <script src="github/manage-github.js" defer></script>
   <script src="github/create-repository.js" defer></script>
+  <script src="github/push-commits.js" defer></script>
 </body>
 </html>
