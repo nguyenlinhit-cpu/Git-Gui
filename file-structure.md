@@ -41,7 +41,8 @@ Git-Gui/
 │       ├── repository/           # mở repo, chọn thư mục và danh tính
 │       ├── changes/              # trạng thái, stage và commit
 │       ├── history/              # lịch sử commit và so sánh
-│       └── files/                # cây tệp, mã nguồn, blame và khôi phục
+│       ├── files/                # cây tệp, mã nguồn, blame và khôi phục
+│       └── analysis/             # giao diện Codebase Constellation (phẳng, không thư mục con)
 ├── .github/workflows/tests.yml   # CI: ubuntu + windows, PHP 8.2/8.3
 ├── .dockerignore
 ├── .gitignore

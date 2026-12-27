@@ -88,15 +88,38 @@ const mainTabBtns = document.querySelectorAll('[data-main-tab]');
 const sidebarEl = document.querySelector('.sidebar');
 const mainTabsBar = document.querySelector('.main-tabs');
 let lastMainTab = 'code';
+let analysisFrameLoaded = false;
+let lastAnalysisDir = null;
 
 function syncAnalysisState() {
     const emptyEl = $('analysis-empty');
-    const readyEl = $('analysis-ready');
-    const pathEl = $('analysis-repo-path');
-    const hasRepo = repoCwd !== null;
-    if (emptyEl) emptyEl.hidden = hasRepo;
-    if (readyEl) readyEl.hidden = !hasRepo;
-    if (pathEl) pathEl.textContent = repoCwd ?? '—';
+    const frame = $('analysis-frame');
+    if (repoCwd === null) {
+        if (emptyEl) emptyEl.hidden = false;
+        if (frame) frame.hidden = true;
+    }
+}
+
+function openAnalysisView(forceScan = false) {
+    const emptyEl = $('analysis-empty');
+    const frame = $('analysis-frame');
+    if (repoCwd === null) {
+        syncAnalysisState();
+        return;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+    if (!frame) return;
+    frame.hidden = false;
+    if (!analysisFrameLoaded) {
+        analysisFrameLoaded = true;
+        lastAnalysisDir = repoCwd;
+        frame.src = `analysis/index.html?dir=${encodeURIComponent(repoCwd)}`;
+        return;
+    }
+    if (forceScan || lastAnalysisDir !== repoCwd) {
+        lastAnalysisDir = repoCwd;
+        frame.contentWindow?.postMessage({ type: 'analysis:scan', dir: repoCwd }, window.location.origin);
+    }
 }
 
 function switchSideTab(name) {
@@ -106,6 +129,7 @@ function switchSideTab(name) {
     $('side-explorer').classList.toggle('is-hidden', name !== 'explorer');
     $('side-changes').classList.toggle('is-hidden', name !== 'changes');
     $('side-history').classList.toggle('is-hidden', name !== 'history');
+    $('side-upcoming').classList.toggle('is-hidden', name !== 'upcoming');
 
     if (mainTabsBar) mainTabsBar.classList.toggle('is-hidden', isAnalysis);
     $('view-analysis').classList.toggle('is-hidden', !isAnalysis);
@@ -113,7 +137,7 @@ function switchSideTab(name) {
         $('view-code').classList.add('is-hidden');
         $('view-diff').classList.add('is-hidden');
         $('view-restore').classList.add('is-hidden');
-        syncAnalysisState();
+        openAnalysisView(false);
         return;
     }
 

@@ -139,6 +139,11 @@ final class CodebaseAnalysisTest extends TestCase
         self::assertSame('sample', $analyzed['graph']['projectName']);
         self::assertSame(2, $analyzed['graph']['stats']['totalFiles']);
 
+        $exported = $this->controller(new Request(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/api/analysis/export'], [], $payload), $guard)
+            ->analysisExport();
+        self::assertStringContainsString('sample', $exported['singleHtml']);
+        self::assertStringContainsString('ConstellationGraph', $exported['files']['diagram.js']);
+
         // Invalid payload -> 400
         foreach (['/api/analysis/analyze' => 'analysisAnalyze', '/api/analysis/export' => 'analysisExport'] as $uri => $action) {
             try {

@@ -4,6 +4,7 @@
       <button class="act-btn" data-side-tab="changes" title="Changes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7"/><path d="M18 10.5c0 4-3 5-9.5 6"/></svg><span id="badge-changes" class="act-badge" hidden>0</span></button>
       <button class="act-btn" data-side-tab="history" title="History"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></button>
       <button class="act-btn" type="button" data-side-tab="analysis" title="Phân tích Codebase"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><line x1="8.2" y1="7.2" x2="10.8" y2="15.8"/><line x1="15.8" y1="7.2" x2="13.2" y2="15.8"/><line x1="8.5" y1="6" x2="15.5" y2="6"/></svg></button>
+      <button class="act-btn" type="button" data-side-tab="upcoming" title="Chức năng tiếp theo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><line x1="17.5" y1="14" x2="17.5" y2="21"/><line x1="14" y1="17.5" x2="21" y2="17.5"/></svg></button>
       <span class="act-spacer"></span>
       <button class="act-btn" type="button" onclick="document.getElementById('repo-modal').showModal()" title="Tài khoản / Repo">👤</button>
     </nav>
@@ -73,6 +74,15 @@
           <ul id="log-list" class="log-list"></ul>
           <div id="log-empty" class="muted" hidden>Chưa có commit.</div>
           <button id="log-more" class="btn" type="button" hidden>Tải thêm</button>
+        </div>
+      </section>
+
+      <section id="side-upcoming" class="side-section is-hidden">
+        <div class="side-head">
+          <span class="side-title">TIẾP THEO</span>
+        </div>
+        <div class="side-body">
+          <div id="upcoming-placeholder" class="muted">Khu vực chờ chức năng tiếp theo.</div>
         </div>
       </section>
     </aside>
@@ -153,7 +163,7 @@
       </section>
 
       <section id="view-analysis" class="view-pane view-pane-analysis is-hidden">
-        <div id="analysis-empty" class="empty-state">
+        <div id="analysis-empty" class="empty-state" hidden>
           <div class="empty-card">
             <div class="empty-ico">📂</div>
             <h3>Chưa mở repository</h3>
@@ -163,14 +173,7 @@
             </div>
           </div>
         </div>
-        <div id="analysis-ready" class="empty-state" hidden>
-          <div class="empty-card">
-            <div class="empty-ico">🧩</div>
-            <h3>Phân tích Codebase</h3>
-            <p class="muted">Repo hiện tại: <code id="analysis-repo-path">—</code></p>
-            <p class="muted">Khu vực chờ giao diện frontend (API backend đã sẵn sàng tại <code>/api/analysis/*</code>).</p>
-          </div>
-        </div>
+        <iframe id="analysis-frame" class="analysis-frame" title="Codebase Constellation"></iframe>
       </section>
 
     </main>

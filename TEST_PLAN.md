@@ -71,7 +71,29 @@ Tài liệu này dùng cho tester để kiểm tra toàn bộ chức năng, trư
 - [ ] Chọn tệp **không tồn tại ở commit đích** → yêu cầu phải bị từ chối.
 - [ ] Xác nhận khôi phục trên tệp sạch → tệp được khôi phục đúng nội dung ở commit đích.
 
-## 11. Mẫu báo lỗi (Bug Report)
+## 11. Phân tích Codebase (`/api/analysis/scan`, `/api/analysis/demo`, `/api/analysis/analyze`, `/api/analysis/export`)
+- [ ] Bấm biểu tượng thứ 4 dưới **History** (*Phân tích Codebase*) → cột sidebar và thanh tab chính của Git GUI tự ẩn, sơ đồ bung toàn bộ chiều ngang vùng làm việc.
+- [ ] Khi đã mở một repo Git → mặc định tự động quét và vẽ sơ đồ của repo hiện tại (không tự mở dự án mẫu).
+- [ ] Khi chưa mở repo nào → hiển thị thẻ nhắc *"Chưa mở repository"* kèm nút **Mở thư mục…**; chọn mở một repo hợp lệ sẽ tự động quét và vẽ sơ đồ.
+- [ ] Đổi sang repo khác từ thanh chọn repo phía trên → sơ đồ tự cập nhật theo repo mới.
+- [ ] Trên sơ đồ Canvas: phóng to/thu nhỏ bằng cuộn chuột, kéo nền trống để pan, bấm **Vừa màn hình**, bấm/kéo **Minimap** để di chuyển khung nhìn.
+- [ ] Khi đang thu nhỏ toàn bộ repo lớn, bấm trực tiếp vào node tệp, node API, bảng DB, tâm folder hoặc vùng bao (hull) của folder → chọn được đúng đối tượng và mở bảng **Inspector** bên phải (không bị trượt vùng bấm hoặc nhầm rung chuột nhẹ thành kéo).
+- [ ] Double-click vào folder (tâm hoặc vùng bao) → camera phóng tới cụm folder đó; kéo node hoặc folder di chuyển được cụm tương ứng.
+- [ ] Trong cây thư mục bên trái: bấm folder → thu gọn/mở rộng, phóng tới cụm và mở Inspector của folder; bấm tệp → chọn node và hiển thị mã nguồn cùng huy hiệu dòng liên kết.
+- [ ] Lọc theo chip ngôn ngữ, ô tìm kiếm theo tên/đường dẫn, và các ô bật/tắt (liên kết code, đường nối folder, viền dự án gốc, hiện toàn bộ tên file) → sơ đồ cập nhật tức thì.
+- [ ] Bấm nút **Mẫu** → tải thành công dự án mẫu từ `GET /api/analysis/demo`.
+- [ ] Thử sửa mã trực tiếp trong Inspector (`Lưu (Ctrl+S)`), tạo/đổi tên/xóa tệp hoặc thư mục tạm, hoặc kéo thả thư mục từ máy → gọi `POST /api/analysis/analyze` và tính lại liên kết chính xác.
+- [ ] Menu **Xuất**:
+  - [ ] **Xuất ảnh PNG** → tải được ảnh chụp sơ đồ hiện tại.
+  - [ ] **Xuất 1 file HTML** → mở trực tiếp file tải về (qua `file://` không cần server) vẫn xem và bấm vào node/Inspector được.
+  - [ ] **Xuất bộ HTML + CSS + JS** → tạo/tải đủ 3 tệp `index.html`, `styles.css`, `diagram.js`.
+- [ ] Bảo mật & kiểm tra lỗi:
+  - [ ] Quét đường dẫn ngoài `GIT_GUI_ALLOWED_ROOTS` (qua ô quét hoặc `GET /api/analysis/scan?dir=...`) → bị chặn với thông báo lỗi rõ ràng.
+  - [ ] Gọi `GET /api/analysis/scan` thiếu `dir`, hoặc `POST /api/analysis/analyze` / `/export` thiếu mảng `files` → trả mã `400`; `POST` sai `Content-Type` → trả mã `415`.
+- [ ] Chuyển qua lại giữa tab **Phân tích Codebase** và **Explorer / Changes / History** → sidebar và các tab Code/So sánh/Khôi phục hiện lại bình thường, không vỡ bố cục hay xung đột CSS.
+- [ ] Chạy bộ test backend (`vendor/bin/phpunit`) → toàn bộ 45 test (306 assertion) đều qua.
+
+## 12. Mẫu báo lỗi (Bug Report)
 Mỗi lỗi phát hiện, vui lòng ghi theo mẫu:
 - **Tiêu đề**: Mô tả ngắn gọn lỗi
 - **Môi trường**: OS / cách chạy (XAMPP, PHP, Docker) / trình duyệt

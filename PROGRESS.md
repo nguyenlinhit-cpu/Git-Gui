@@ -2,6 +2,10 @@
 
 ## Đã xong
 
+- Thêm biểu tượng thứ 5 (`upcoming` / `#side-upcoming`) ngay bên dưới biểu tượng Phân tích Codebase trên thanh điều hướng để chờ tính năng tiếp theo.
+
+- Khôi phục đầy đủ giao diện frontend phân tích codebase (`frontend/public/analysis/`, 19 tệp phẳng, 0 thư mục con) cùng tích hợp iframe toàn chiều ngang trong Git GUI (mặc định tự quét repo đang mở, nhắc mở repo khi chưa có, kèm sửa vùng bấm node/folder và `ResizeObserver`).
+
 - Gỡ phần frontend `frontend/public/analysis/` và giữ sẵn khung chờ ở tab Phân tích Codebase bên dưới History để nhóm frontend triển khai giao diện nối với 4 API backend (`/api/analysis/{demo,scan,analyze,export}`). Ghi báo cáo phần backend vào `plase5/report.vy.md`.
 
 - Xóa thư mục `analyis_codebase/` gốc bên ngoài sau khi xác nhận không còn tham chiếu; 45 test PHPUnit (303 assertion) vẫn qua.
