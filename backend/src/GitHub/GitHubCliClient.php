@@ -185,6 +185,96 @@ final class GitHubCliClient
         ];
     }
 
+    /**
+     * Lấy danh sách repository thuộc tài khoản đã đăng nhập bằng `gh api`.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function fetchUserRepos(int $perPage = 100): array
+    {
+        $limit = max(1, min(100, $perPage));
+        $res = $this->runGh(['api', "user/repos?affiliation=owner&sort=updated&direction=desc&per_page={$limit}"]);
+        if ($res['exitCode'] !== 0) {
+            $detail = trim($res['stderr']) !== '' ? trim($res['stderr']) : 'Không thể gọi GitHub CLI để lấy danh sách repository.';
+            throw new GitHubException('Không tải được danh sách repository: ' . $detail, 502);
+        }
+        $decoded = json_decode($res['stdout'], true);
+        if (!is_array($decoded) || !array_is_list($decoded)) {
+            throw new GitHubException('Phản hồi danh sách repository từ GitHub CLI không hợp lệ.', 502);
+        }
+
+        return array_values(array_filter($decoded, 'is_array'));
+    }
+
+    /**
+     * Gọi một endpoint GET trên GitHub API qua `gh api`.
+     *
+     * @return array<mixed>
+     */
+    public function apiGetJson(string $endpoint): array
+    {
+        $cleanEndpoint = ltrim($endpoint, '/');
+        $res = $this->runGh(['api', $cleanEndpoint]);
+        if ($res['exitCode'] !== 0) {
+            $stderr = trim($res['stderr']);
+            if (stripos($stderr, '404') !== false || stripos($stderr, 'Not Found') !== false) {
+                throw new GitHubException('Không tìm thấy repository hoặc tệp trên GitHub.', 404);
+            }
+            if (stripos($stderr, '401') !== false || stripos($stderr, 'Bad credentials') !== false) {
+                throw new GitHubException('Phiên GitHub đã hết hạn. Hãy đăng nhập lại.', 401);
+            }
+            throw new GitHubException('Không tải được dữ liệu từ GitHub CLI' . ($stderr !== '' ? ': ' . $stderr : '.'), 502);
+        }
+
+        $decoded = json_decode($res['stdout'], true);
+        if (!is_array($decoded)) {
+            throw new GitHubException('Phản hồi JSON từ GitHub CLI không hợp lệ.', 502);
+        }
+
+        return $decoded;
+    }
+
+    /**
+     * Đọc OAuth token nội bộ từ GitHub CLI để phục vụ git clone / tải ZIP repo private (không trả ra frontend).
+     */
+    public function readAuthToken(): ?string
+    {
+        if ($this->binary === null) {
+            return null;
+        }
+        $res = $this->runGh(['auth', 'token', '--hostname', 'github.com']);
+        if ($res['exitCode'] !== 0) {
+            return null;
+        }
+        $token = trim($res['stdout']);
+
+        return $token !== '' ? $token : null;
+    }
+
+    /**
+     * Tải dữ liệu nhị phân (ví dụ zipball của nhánh) qua `gh api`.
+     */
+    public function apiGetRaw(string $endpoint): string
+    {
+        $cleanEndpoint = ltrim($endpoint, '/');
+        $res = $this->runGh(['api', $cleanEndpoint]);
+        if ($res['exitCode'] !== 0) {
+            $stderr = trim($res['stderr']);
+            if (stripos($stderr, '404') !== false || stripos($stderr, 'Not Found') !== false) {
+                throw new GitHubException('Không tìm thấy nhánh hoặc tệp nén trên GitHub.', 404);
+            }
+            if (stripos($stderr, '401') !== false || stripos($stderr, 'Bad credentials') !== false) {
+                throw new GitHubException('Phiên GitHub đã hết hạn. Hãy đăng nhập lại.', 401);
+            }
+            throw new GitHubException('Không tải được tệp ZIP từ GitHub CLI' . ($stderr !== '' ? ': ' . $stderr : '.'), 502);
+        }
+        if ($res['stdout'] === '') {
+            throw new GitHubException('Tệp ZIP trả về từ GitHub bị rỗng.', 502);
+        }
+
+        return $res['stdout'];
+    }
+
     private function tryFetchPrimaryEmail(): ?string
     {
         $res = $this->runGh(['api', 'user/emails']);

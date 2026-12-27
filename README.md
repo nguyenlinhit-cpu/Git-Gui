@@ -101,6 +101,7 @@ Mở http://localhost:8000 (hoặc đổi cổng bằng `PORT=8765`). Trên tran
 - `HOST_UID`/`HOST_GID`: container chạy bằng user của bạn, nên file git tạo ra (`.git`, commit…) thuộc về bạn chứ không phải root. Không đặt thì mặc định `1000:1000`.
 - Tên/email git (mục **Danh tính git**) và phiên đăng nhập GitHub (`/config/.config/git-gui/`) lưu trong volume `git-config`, không mất khi tạo lại container.
 - Đăng nhập GitHub qua trình duyệt dùng sẵn `gh` bên trong container (không cần đặt `GITHUB_CLIENT_ID`; nếu muốn dùng OAuth App riêng thì truyền thêm `GITHUB_CLIENT_ID=...`).
+- Trong tab GitHub, bấm **Tạo repo** để mở form tạo repository ngay trong ứng dụng. Owner là tài khoản đang đăng nhập; hỗ trợ Public/Private, README, mẫu `.gitignore`, license và SHA-1/SHA-256 (Preview). Bấm **Create repository** sẽ tạo repo thật và mở trang chi tiết. Phiên đăng nhập cần quyền tạo repository (`public_repo` hoặc `repo` với token classic); nếu bị từ chối, cấp quyền phù hợp rồi đăng nhập lại. Tham số theo [GitHub REST API](https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user).
 - Muốn đổi repo: `docker compose down` rồi chạy lại lệnh trên với `REPO_PATH` khác.
 
 Lệnh hay dùng:

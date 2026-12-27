@@ -52,6 +52,17 @@ final class GitHubSessionStore
         ];
     }
 
+    public function loadToken(): ?string
+    {
+        $data = $this->readJson($this->filePath);
+        if ($data === null || !is_string($data['token'] ?? null)) {
+            return null;
+        }
+        $token = trim($data['token']);
+
+        return $token !== '' ? $token : null;
+    }
+
     /**
      * @param array{login: string, name: string, email: ?string, avatarUrl: string, profileUrl: string} $user
      */

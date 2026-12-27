@@ -24,6 +24,8 @@ use App\Git\Setup\InitializeRepository;
 use App\Git\WorkingTree\ReadWorkingTreeStatus;
 use App\Git\WorkingTree\StageChanges;
 use App\GitHub\AuthenticateGitHub;
+use App\GitHub\ListGitHubRepositories;
+use App\GitHub\ReadGitHubRepository;
 use App\Machine\Directories\DirectoryBrowser;
 use App\Machine\Directories\DirectoryException;
 use App\Machine\Directories\PathGuard;
@@ -64,6 +66,13 @@ final class ApiController
         '/api/github/status' => 'githubStatus',
         '/api/github/login' => 'githubLogin',
         '/api/github/logout' => 'githubLogout',
+        '/api/github/repos' => 'githubRepos',
+        '/api/github/create' => 'githubCreate',
+        '/api/github/repo-options' => 'githubRepoOptions',
+        '/api/github/repo' => 'githubRepo',
+        '/api/github/file' => 'githubFile',
+        '/api/github/clone' => 'githubClone',
+        '/api/github/zip' => 'githubZip',
         '/api/github/device/start' => 'githubDeviceStart',
         '/api/github/device/poll' => 'githubDevicePoll',
         '/api/github/device/cancel' => 'githubDeviceCancel',
@@ -84,6 +93,9 @@ final class ApiController
         private readonly GitRunner $runner,
         private readonly string $defaultCwd,
         private readonly ?AuthenticateGitHub $github = null,
+        private readonly ?ListGitHubRepositories $githubRepos = null,
+        private readonly ?ReadGitHubRepository $githubRepoReader = null,
+        private readonly ?\App\GitHub\CreateGitHubRepository $githubRepoCreator = null,
     ) {
     }
 
@@ -516,6 +528,161 @@ final class ApiController
         $this->request->requireMethod('POST');
 
         return $this->githubAuth()->cancelDeviceLogin();
+    }
+
+    /**
+     * GET /api/github/repos — liệt kê các repository thuộc tài khoản GitHub đang đăng nhập.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubRepos(): array
+    {
+        $this->request->requireMethod('GET');
+        $service = $this->githubRepos ?? new ListGitHubRepositories();
+
+        return ['repos' => $service->run()];
+    }
+
+    public function githubCreate(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['repository' => ($this->githubRepoCreator ?? new \App\GitHub\CreateGitHubRepository())->run(
+            $this->request->bodyString('name') ?? '',
+            $this->request->bodyString('description') ?? '',
+            $this->request->bodyBool('private'),
+            $this->request->bodyBool('readme'),
+            $this->request->bodyString('gitignore') ?? '',
+            $this->request->bodyString('license') ?? '',
+            $this->request->bodyString('hash') ?? 'sha1',
+        )];
+    }
+
+    public function githubRepoOptions(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\GetGitHubRepositoryOptions())->run();
+    }
+
+    /**
+     * GET /api/github/repo?owner=...&repo=...&ref=...&path=... — xem trang chi tiết repository GitHub.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubRepo(): array
+    {
+        $this->request->requireMethod('GET');
+        $reader = $this->githubRepoReader ?? new ReadGitHubRepository();
+
+        return $reader->readOverview(
+            $this->request->query('owner') ?? '',
+            $this->request->query('repo') ?? '',
+            $this->request->query('ref'),
+            $this->request->query('path') ?? '',
+        );
+    }
+
+    /**
+     * GET /api/github/file?owner=...&repo=...&path=...&ref=... — đọc nội dung một tệp trong repository GitHub.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubFile(): array
+    {
+        $this->request->requireMethod('GET');
+        $reader = $this->githubRepoReader ?? new ReadGitHubRepository();
+
+        return ['file' => $reader->readFile(
+            $this->request->query('owner') ?? '',
+            $this->request->query('repo') ?? '',
+            $this->request->query('path') ?? '',
+            $this->request->query('ref'),
+        )];
+    }
+
+    /**
+     * POST /api/github/clone — tự động git clone nhánh đang xem vào thư mục Downloads (hoặc targetDir nếu chỉ định).
+     *
+     * @return array<string, mixed>
+     */
+    public function githubClone(): array
+    {
+        $this->request->requireMethod('POST');
+        set_time_limit(0);
+        $requestedDir = $this->request->bodyString('targetDir');
+        $targetParent = $requestedDir !== null && trim($requestedDir) !== ''
+            ? $this->guard->resolve($requestedDir)
+            : $this->resolveDownloadsDirectory();
+        $reader = $this->githubRepoReader ?? new ReadGitHubRepository();
+
+        return ['clone' => $reader->cloneBranch(
+            $this->runner,
+            $this->request->bodyString('owner') ?? '',
+            $this->request->bodyString('repo') ?? '',
+            $this->request->bodyString('ref'),
+            $targetParent,
+        )];
+    }
+
+    /**
+     * Tìm (hoặc tự tạo) thư mục Downloads trong vùng được PathGuard cho phép để lưu repo clone.
+     */
+    private function resolveDownloadsDirectory(): string
+    {
+        $candidates = [];
+        $xdgDownload = getenv('XDG_DOWNLOAD_DIR');
+        if (is_string($xdgDownload) && trim($xdgDownload) !== '') {
+            $candidates[] = trim($xdgDownload);
+        }
+        $home = getenv('HOME') ?: getenv('USERPROFILE') ?: '';
+        if (is_string($home) && trim($home) !== '') {
+            $candidates[] = rtrim($home, '/\\') . DIRECTORY_SEPARATOR . 'Downloads';
+        }
+        $candidates[] = rtrim($this->defaultCwd, '/\\') . DIRECTORY_SEPARATOR . 'Downloads';
+
+        foreach ($candidates as $dir) {
+            if (is_dir($dir)) {
+                try {
+                    return $this->guard->resolve($dir);
+                } catch (DirectoryException) {
+                    continue;
+                }
+            }
+            $parent = dirname($dir);
+            if ($parent !== '' && is_dir($parent)) {
+                try {
+                    $resolvedParent = $this->guard->resolve($parent);
+                    $target = $resolvedParent . DIRECTORY_SEPARATOR . basename($dir);
+                    if (!is_dir($target)) {
+                        @mkdir($target, 0755, true);
+                    }
+                    if (is_dir($target)) {
+                        return $this->guard->resolve($target);
+                    }
+                } catch (DirectoryException) {
+                    continue;
+                }
+            }
+        }
+
+        return $this->guard->resolve($this->defaultCwd);
+    }
+
+    /**
+     * GET /api/github/zip?owner=...&repo=...&ref=... — tải tệp ZIP của nhánh đang xem (`<repo>-<nhánh>.zip`).
+     *
+     * @return array<string, mixed>
+     */
+    public function githubZip(): array
+    {
+        $this->request->requireMethod('GET');
+        set_time_limit(0);
+        $reader = $this->githubRepoReader ?? new ReadGitHubRepository();
+
+        return ['__binary' => $reader->downloadZip(
+            $this->request->query('owner') ?? '',
+            $this->request->query('repo') ?? '',
+            $this->request->query('ref'),
+        )];
     }
 
     private function githubAuth(): AuthenticateGitHub

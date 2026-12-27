@@ -125,26 +125,29 @@ function openAnalysisView(forceScan = false) {
 function switchSideTab(name) {
     sideTabBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.sideTab === name));
     const isAnalysis = name === 'analysis';
+    const isGitHub = name === 'github';
     if (sidebarEl) sidebarEl.classList.toggle('is-hidden', isAnalysis);
     $('side-explorer').classList.toggle('is-hidden', name !== 'explorer');
     $('side-changes').classList.toggle('is-hidden', name !== 'changes');
     $('side-history').classList.toggle('is-hidden', name !== 'history');
-    $('side-github').classList.toggle('is-hidden', name !== 'github');
+    $('side-github').classList.toggle('is-hidden', !isGitHub);
 
-    if (mainTabsBar) mainTabsBar.classList.toggle('is-hidden', isAnalysis);
+    if (mainTabsBar) mainTabsBar.classList.toggle('is-hidden', isAnalysis || isGitHub);
     $('view-analysis').classList.toggle('is-hidden', !isAnalysis);
-    if (isAnalysis) {
+    $('view-github').classList.toggle('is-hidden', !isGitHub);
+    if (isAnalysis || isGitHub) {
         $('view-code').classList.add('is-hidden');
         $('view-diff').classList.add('is-hidden');
         $('view-restore').classList.add('is-hidden');
-        openAnalysisView(false);
+        if (isAnalysis) {
+            openAnalysisView(false);
+        } else if (typeof loadGitHubStatus === 'function') {
+            loadGitHubStatus(true).catch((e) => showMsg($('github-error'), e.message, true));
+        }
         return;
     }
 
     switchMainTab(lastMainTab);
-    if (name === 'github' && typeof loadGitHubStatus === 'function') {
-        loadGitHubStatus().catch((e) => showMsg($('github-error'), e.message, true));
-    }
     if (repoCwd === null) return;
     if (name === 'history' && !logLoadedOnce) loadLog(true).catch((e) => showMsg($('log-error'), e.message, true));
     if (name === 'explorer' && !explorerLoadedOnce) loadExplorerList().catch((e) => showMsg($('explorer-error'), e.message, true));
@@ -155,6 +158,7 @@ function switchMainTab(name) {
     if (sidebarEl) sidebarEl.classList.remove('is-hidden');
     if (mainTabsBar) mainTabsBar.classList.remove('is-hidden');
     $('view-analysis').classList.add('is-hidden');
+    $('view-github').classList.add('is-hidden');
     mainTabBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.mainTab === name));
     $('view-code').classList.toggle('is-hidden', name !== 'code');
     $('view-diff').classList.toggle('is-hidden', name !== 'diff');

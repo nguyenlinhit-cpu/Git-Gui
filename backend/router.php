@@ -72,8 +72,23 @@ try {
         new AuthenticateGitHub(null, null, is_string($config['github_client_id'] ?? null) ? $config['github_client_id'] : null),
     );
 
-    // Gọi đúng hàm theo tên đã tra ở trên (vd. $controller->status()), rồi gửi kết quả kèm "ok: true".
-    JsonResponse::send(['ok' => true] + $controller->{$action}());
+    // Gọi đúng hàm theo tên đã tra ở trên (vd. $controller->status()).
+    $result = $controller->{$action}();
+    if (isset($result['__binary']) && is_array($result['__binary'])) {
+        $bin = $result['__binary'];
+        $body = is_string($bin['body'] ?? null) ? $bin['body'] : '';
+        $filename = is_string($bin['filename'] ?? null) && $bin['filename'] !== '' ? $bin['filename'] : 'archive.zip';
+        $asciiFallback = preg_replace('/[^A-Za-z0-9._()-]+/', '_', $filename) ?: 'archive.zip';
+        http_response_code(200);
+        header('Content-Type: ' . (is_string($bin['contentType'] ?? null) ? $bin['contentType'] : 'application/octet-stream'));
+        header('Content-Disposition: attachment; filename="' . $asciiFallback . '"; filename*=UTF-8\'\'' . rawurlencode($filename));
+        header('Content-Length: ' . strlen($body));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store');
+        echo $body;
+    } else {
+        JsonResponse::send(['ok' => true] + $result);
+    }
 } catch (HttpException $ex) {
     // Lỗi do yêu cầu sai (thiếu tham số, sai cách gọi, bị chặn vì không an toàn, ...).
     JsonResponse::send(['ok' => false, 'error' => $ex->getMessage()] + $ex->extra, $ex->status, $ex->headers);

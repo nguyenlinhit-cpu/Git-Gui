@@ -16,12 +16,14 @@ final class GitHubApiClient
 
     /** @var callable(string, list<string>, string, ?string): array{status: int, body: string} */
     private $transport;
+    private readonly bool $hasCustomTransport;
 
     /**
      * @param (callable(string, list<string>, string, ?string): array{status: int, body: string})|null $transport
      */
     public function __construct(?callable $transport = null)
     {
+        $this->hasCustomTransport = $transport !== null;
         $this->transport = $transport ?? $this->defaultTransport(...);
     }
 
@@ -169,6 +171,149 @@ final class GitHubApiClient
     }
 
     /**
+     * Lấy danh sách repository thuộc sở hữu tài khoản đã đăng nhập (sắp xếp theo cập nhật mới nhất).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function fetchUserRepos(string $token, int $perPage = 100): array
+    {
+        $limit = max(1, min(100, $perPage));
+        $headers = [
+            'Accept: application/vnd.github+json',
+            'Authorization: Bearer ' . $token,
+            'X-GitHub-Api-Version: 2022-11-28',
+            'User-Agent: Git-GUI-PHP',
+        ];
+        $url = self::API_BASE . "/user/repos?affiliation=owner&sort=updated&direction=desc&per_page={$limit}";
+        $response = ($this->transport)($url, $headers, 'GET', null);
+        $status = $response['status'];
+
+        if ($status === 401) {
+            throw new GitHubException('Phiên GitHub không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.', 401);
+        }
+        if ($status === 403) {
+            $data = $this->decodeJson($response['body']);
+            $detail = is_string($data['message'] ?? null) ? $data['message'] : 'Token không đủ quyền đọc danh sách repository.';
+            throw new GitHubException('GitHub từ chối đọc repository: ' . $detail, 403);
+        }
+        if ($status < 200 || $status >= 300) {
+            $data = $this->decodeJson($response['body']);
+            $detail = is_string($data['message'] ?? null) ? $data['message'] : "HTTP {$status}";
+            throw new GitHubException('Không tải được danh sách repository từ GitHub: ' . $detail, 502);
+        }
+
+        $decoded = json_decode($response['body'], true);
+        if (!is_array($decoded) || !array_is_list($decoded)) {
+            throw new GitHubException('Danh sách repository từ GitHub không hợp lệ.', 502);
+        }
+
+        return array_values(array_filter($decoded, 'is_array'));
+    }
+
+    /**
+     * Gọi một endpoint GET trên GitHub REST API (trả về dữ liệu JSON đã giải mã).
+     *
+     * @return array<mixed>
+     */
+    public function getJson(string $token, string $endpoint): array
+    {
+        $cleanEndpoint = ltrim($endpoint, '/');
+        $headers = [
+            'Accept: application/vnd.github+json',
+            'Authorization: Bearer ' . $token,
+            'X-GitHub-Api-Version: 2022-11-28',
+            'User-Agent: Git-GUI-PHP',
+        ];
+        $response = ($this->transport)(self::API_BASE . '/' . $cleanEndpoint, $headers, 'GET', null);
+        $status = $response['status'];
+        $decoded = json_decode($response['body'], true);
+
+        if ($status === 401) {
+            throw new GitHubException('Phiên GitHub không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.', 401);
+        }
+        if ($status === 403) {
+            $detail = is_array($decoded) && is_string($decoded['message'] ?? null) ? $decoded['message'] : 'Không có quyền truy cập tài nguyên này.';
+            throw new GitHubException('GitHub từ chối truy cập: ' . $detail, 403);
+        }
+        if ($status === 404) {
+            throw new GitHubException('Không tìm thấy repository hoặc tệp trên GitHub.', 404);
+        }
+        if ($status < 200 || $status >= 300) {
+            $detail = is_array($decoded) && is_string($decoded['message'] ?? null) ? $decoded['message'] : "HTTP {$status}";
+            throw new GitHubException('Lỗi khi đọc dữ liệu từ GitHub: ' . $detail, 502);
+        }
+        if (!is_array($decoded)) {
+            throw new GitHubException('Phản hồi JSON từ GitHub không hợp lệ.', 502);
+        }
+
+        return $decoded;
+    }
+
+    public function createRepository(string $token, array $payload): array
+    {
+        $response = ($this->transport)(self::API_BASE . '/user/repos', [
+            'Accept: application/vnd.github+json',
+            'Authorization: Bearer ' . $token,
+            'X-GitHub-Api-Version: 2026-03-10',
+            'User-Agent: Git-GUI-PHP',
+            'Content-Type: application/json',
+        ], 'POST', json_encode($payload, JSON_THROW_ON_ERROR));
+        $data = $this->decodeJson($response['body']);
+        if ($response['status'] !== 201) {
+            $detail = is_string($data['message'] ?? null) ? $data['message'] : 'HTTP ' . $response['status'];
+            foreach (is_array($data['errors'] ?? null) ? $data['errors'] : [] as $error) {
+                if (is_array($error) && is_string($error['message'] ?? null)) {
+                    $detail .= ' ' . $error['message'];
+                }
+            }
+            throw new GitHubException('Không tạo được repository: ' . $detail,
+                in_array($response['status'], [400, 401, 403, 404, 422], true) ? $response['status'] : 502);
+        }
+        if (!is_string($data['name'] ?? null) || !is_string($data['owner']['login'] ?? null)) {
+            throw new GitHubException('GitHub đã nhận yêu cầu nhưng phản hồi thiếu thông tin repo. Hãy tải lại danh sách trước khi thử lại.', 502);
+        }
+        return ['name' => $data['name'], 'owner' => $data['owner']['login']];
+    }
+
+    /**
+     * Tải tệp nhị phân (zipball) từ GitHub REST API, tự theo chuyển hướng (302 -> codeload.github.com).
+     */
+    public function downloadBinary(string $token, string $endpoint): string
+    {
+        $cleanEndpoint = ltrim($endpoint, '/');
+        $url = self::API_BASE . '/' . $cleanEndpoint;
+        $headers = [
+            'Accept: application/vnd.github+json',
+            'Authorization: Bearer ' . $token,
+            'X-GitHub-Api-Version: 2022-11-28',
+            'User-Agent: Git-GUI-PHP',
+        ];
+
+        $response = $this->hasCustomTransport
+            ? ($this->transport)($url, $headers, 'GET', null)
+            : $this->defaultTransport($url, $headers, 'GET', null, true, 120);
+        $status = $response['status'];
+
+        if ($status === 401) {
+            throw new GitHubException('Phiên GitHub không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.', 401);
+        }
+        if ($status === 403) {
+            throw new GitHubException('GitHub từ chối tải tệp ZIP (thiếu quyền hoặc vượt giới hạn).', 403);
+        }
+        if ($status === 404) {
+            throw new GitHubException('Không tìm thấy nhánh hoặc tệp ZIP trên GitHub.', 404);
+        }
+        if ($status < 200 || $status >= 300) {
+            throw new GitHubException("Không tải được tệp ZIP từ GitHub (HTTP {$status}).", 502);
+        }
+        if ($response['body'] === '') {
+            throw new GitHubException('Tệp ZIP trả về từ GitHub bị rỗng.', 502);
+        }
+
+        return $response['body'];
+    }
+
+    /**
      * @param list<string> $headers
      */
     private function tryFetchPrimaryEmail(array $headers): ?string
@@ -206,8 +351,14 @@ final class GitHubApiClient
      * @param list<string> $headers
      * @return array{status: int, body: string}
      */
-    private function defaultTransport(string $url, array $headers, string $method = 'GET', ?string $body = null): array
-    {
+    private function defaultTransport(
+        string $url,
+        array $headers,
+        string $method = 'GET',
+        ?string $body = null,
+        bool $followRedirects = false,
+        int $timeout = self::TIMEOUT_SECONDS,
+    ): array {
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             if ($ch === false) {
@@ -216,9 +367,10 @@ final class GitHubApiClient
             $opts = [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_HTTPHEADER => $headers,
-                CURLOPT_TIMEOUT => self::TIMEOUT_SECONDS,
+                CURLOPT_TIMEOUT => $timeout,
                 CURLOPT_CONNECTTIMEOUT => self::TIMEOUT_SECONDS,
-                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_FOLLOWLOCATION => $followRedirects,
+                CURLOPT_MAXREDIRS => $followRedirects ? 5 : 0,
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
                 CURLOPT_CUSTOMREQUEST => $method,
@@ -242,9 +394,10 @@ final class GitHubApiClient
         $httpOpts = [
             'method' => $method,
             'header' => implode("\r\n", $headers) . "\r\n",
-            'timeout' => self::TIMEOUT_SECONDS,
+            'timeout' => $timeout,
             'ignore_errors' => true,
-            'follow_location' => 0,
+            'follow_location' => $followRedirects ? 1 : 0,
+            'max_redirects' => $followRedirects ? 5 : 1,
         ];
         if ($method === 'POST') {
             $httpOpts['content'] = $body ?? '';
