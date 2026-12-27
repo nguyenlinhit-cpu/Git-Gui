@@ -11,7 +11,7 @@ final class ReadPushPreview
 {
     public function __construct(private readonly GitRepository $repository) {}
 
-    public function run(string $url, string $remote, ?string $branch = null, bool $refresh = false, array $env = []): array
+    public function run(string $url, string $remote, ?string $branch = null, bool $refresh = false, array $env = [], bool $selection = false): array
     {
         $repo = $this->repository;
         $repo->requireRoot();
@@ -37,6 +37,11 @@ final class ReadPushPreview
             if ($result->isSuccess()) $target = trim($result->stdout);
         }
         $range = $target === '' ? $head : $target . '..' . $head;
+        if ($selection) {
+            return ['source' => $source, 'branch' => $branch, 'head' => $head, 'target' => $target,
+                'commits' => [], 'diverged' => false, 'fresh' => $refresh]
+                + (new ReadSelectedFilesPreview($repo))->run($head, $target);
+        }
         $raw = $repo->runOrFail(['log', '--format=%H%x00%B%x00', '-z', $range])->stdout;
         $parts = explode("\0", $raw);
         $commits = [];

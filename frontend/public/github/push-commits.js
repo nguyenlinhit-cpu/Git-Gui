@@ -4,6 +4,38 @@ let ghPushSeq = 0;
 let ghPushStatusSeq = 0;
 let ghPushSnapshot = null;
 let ghPushBusy = false;
+let ghPushFileScope = 'all';
+
+function selectedGitHubPushFiles() {
+    if (!ghPushSnapshot) return [];
+    if (ghPushFileScope === 'all') return ghPushSnapshot.files;
+    if (ghPushFileScope === 'single') return ghPushSnapshot.files.filter(path => path === $('gh-push-single').value);
+    return [...$('gh-push-tree').querySelectorAll('input[data-path]:checked')].map(input => input.dataset.path);
+}
+
+function updateGitHubPushSelection() {
+    const files = selectedGitHubPushFiles();
+    $('gh-push-single-wrap').hidden = ghPushFileScope !== 'single';
+    $('gh-push-tree').hidden = ghPushFileScope !== 'multiple';
+    $('gh-push-selection-count').textContent = `Đã chọn ${files.length} / ${ghPushSnapshot?.files.length || 0} tệp`;
+    const conflict = files.some(path => ghPushSnapshot?.conflicts?.includes(path));
+    $('gh-push-send').disabled = ghPushBusy || !ghPushSnapshot?.canPush || !files.length || conflict;
+    if (conflict) $('gh-push-selection-count').textContent += ' · Có tệp đã thay đổi trên remote; hãy đồng bộ hoặc bỏ chọn tệp đó.';
+}
+
+$('gh-push-file-modes').querySelectorAll('[data-push-file-scope]').forEach(button => {
+    button.addEventListener('click', () => {
+        if (ghPushBusy) return;
+        ghPushFileScope = button.dataset.pushFileScope;
+        $('gh-push-file-modes').querySelectorAll('[data-push-file-scope]').forEach(item => {
+            item.classList.toggle('active', item === button);
+            item.setAttribute('aria-pressed', String(item === button));
+        });
+        updateGitHubPushSelection();
+    });
+});
+$('gh-push-single').addEventListener('change', updateGitHubPushSelection);
+$('gh-push-tree').addEventListener('change', updateGitHubPushSelection);
 
 function resetGitHubPush() {
     ghPushSeq++;
@@ -11,6 +43,7 @@ function resetGitHubPush() {
     ghPushSnapshot = null;
     $('github-push-btn').disabled = true;
     $('gh-push-send').disabled = true;
+    updateGitHubPushSelection();
 }
 
 async function refreshGitHubPushStatus() {
@@ -28,7 +61,7 @@ async function refreshGitHubPushStatus() {
         if (seq !== ghPushStatusSeq || cwd !== repoCwd || active !== ghActiveRepo) return;
         button.disabled = !preview.canPush || ghPushBusy;
         button.title = preview.diverged ? 'Nhánh đích có commit mới; hãy đồng bộ lịch sử.'
-            : preview.canPush ? `${preview.commits.length} commit chưa push (theo dữ liệu remote trên máy).` : 'Không có commit mới để push.';
+            : preview.canPush ? `${preview.files.length} tệp chưa gửi (theo dữ liệu remote trên máy).` : 'Không có tệp mới để gửi.';
     } catch (error) {
         if (seq === ghPushStatusSeq) button.title = error.message;
     }
@@ -43,6 +76,9 @@ async function loadGitHubPushPreview() {
     $('gh-push-send').disabled = true;
     $('gh-push-preview').disabled = true;
     $('gh-push-summary').textContent = 'Đang kiểm tra nhánh đích…';
+    $('gh-push-tree').replaceChildren();
+    $('gh-push-single').replaceChildren();
+    updateGitHubPushSelection();
     $('gh-push-messages').value = '';
     $('gh-push-files').textContent = '';
     hideMsg($('gh-push-error'));
@@ -53,13 +89,15 @@ async function loadGitHubPushPreview() {
         });
         if (seq !== ghPushSeq || cwd !== repoCwd || active !== ghActiveRepo) return;
         ghPushSnapshot = {cwd, owner: active.owner, repo: active.repo, ...preview};
-        $('gh-push-summary').textContent = `${active.owner}/${active.repo}: ${preview.source} → ${preview.branch} · ${preview.commits.length} commit`;
-        $('gh-push-messages').value = preview.commits.find(commit => commit.hash === preview.head)?.message || '';
+        $('gh-push-summary').textContent = `${active.owner}/${active.repo}: ${preview.source} → ${preview.branch} · ${preview.files.length} tệp có thể chọn`;
+        $('gh-push-messages').value = preview.latestMessage ?? preview.commits.find(commit => commit.hash === preview.head)?.message ?? '';
         $('gh-push-files').textContent = preview.files.join('\n');
-        $('gh-push-files-summary').textContent = `${preview.files.length} tệp trong các commit sẽ gửi`;
-        $('gh-push-send').disabled = !preview.canPush;
+        $('gh-push-files-summary').textContent = `${preview.files.length} tệp thay đổi đã commit trên máy`;
+        $('gh-push-single').replaceChildren(...preview.files.map(path => new Option(path, path)));
+        $('gh-push-tree').replaceChildren(renderRestoreTree(buildFileTree(preview.files)));
+        updateGitHubPushSelection();
         if (preview.diverged) showMsg($('gh-push-error'), 'Nhánh đích có commit mới. Hãy đồng bộ lịch sử ở repo trên máy trước khi push.', true);
-        else if (!preview.canPush) $('gh-push-summary').textContent += ' · Không có commit mới để push.';
+        else if (!preview.canPush) $('gh-push-summary').textContent += ' · Không có tệp mới để gửi.';
     } catch (error) {
         if (seq === ghPushSeq) {
             $('gh-push-summary').textContent = 'Chưa tải được bản xem trước.';
@@ -115,21 +153,24 @@ $('gh-push-form').addEventListener('submit', async event => {
         || ghActiveRepo.owner !== ghPushSnapshot.owner || ghActiveRepo.repo !== ghPushSnapshot.repo
         || $('gh-push-branch').value.trim() !== ghPushSnapshot.branch) return;
     const snapshot = ghPushSnapshot;
+    const files = selectedGitHubPushFiles();
+    if (!files.length || files.some(path => snapshot.conflicts?.includes(path))) return;
     const seq = ++ghPushSeq;
     ghPushBusy = true;
     $('gh-push-send').disabled = true;
     $('gh-push-preview').disabled = true;
     $('gh-push-branch').disabled = true;
     $('gh-push-messages').disabled = true;
+    $('gh-push-files-controls').disabled = true;
     $('gh-push-send').textContent = 'Đang push…';
     hideMsg($('gh-push-error'));
     try {
         const {push} = await api('/api/github/push', {cwd: snapshot.cwd, owner: snapshot.owner, repo: snapshot.repo,
-            branch: snapshot.branch, head: snapshot.head, target: snapshot.target, message: $('gh-push-messages').value});
+            branch: snapshot.branch, head: snapshot.head, target: snapshot.target, message: $('gh-push-messages').value, files});
         setStatus('ok', `Đã push lên ${snapshot.owner}/${snapshot.repo}, nhánh ${push.branch}.`);
         if (seq === ghPushSeq) {
             showMsg($('gh-push-result'), 'Push thành công.' + (push.warning ? ' ' + push.warning : ''));
-            $('gh-push-summary').textContent = 'Các commit đã được gửi lên GitHub.';
+            $('gh-push-summary').textContent = `Đã gửi ${files.length} tệp được chọn. Commit trên máy được giữ nguyên.`;
             ghPushSnapshot = null;
         }
     } catch (error) {
@@ -143,6 +184,7 @@ $('gh-push-form').addEventListener('submit', async event => {
         $('gh-push-preview').disabled = false;
         $('gh-push-branch').disabled = false;
         $('gh-push-messages').disabled = false;
+        $('gh-push-files-controls').disabled = false;
         refreshGitHubPushStatus();
     }
 });
