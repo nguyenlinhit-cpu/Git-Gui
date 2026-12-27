@@ -44,5 +44,6 @@ declare(strict_types=1);
   <script src="github/repository-documents.js" defer></script>
   <script src="github/create-repository.js" defer></script>
   <script src="github/push-commits.js" defer></script>
+  <script src="github/manage-branches.js" defer></script>
 </body>
 </html>

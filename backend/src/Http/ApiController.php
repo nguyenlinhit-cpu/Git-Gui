@@ -67,6 +67,11 @@ final class ApiController
         '/api/github/login' => 'githubLogin',
         '/api/github/logout' => 'githubLogout',
         '/api/github/repos' => 'githubRepos',
+        '/api/github/branches' => 'githubBranches',
+        '/api/github/branches/create' => 'githubCreateBranch',
+        '/api/github/branches/merge' => 'githubMergeBranches',
+        '/api/github/branches/rename' => 'githubRenameBranch',
+        '/api/github/branches/delete' => 'githubDeleteBranch',
         '/api/github/push-status' => 'githubPushStatus',
         '/api/github/push-preview' => 'githubPushPreview',
         '/api/github/push' => 'githubPush',
@@ -99,6 +104,7 @@ final class ApiController
         private readonly ?ListGitHubRepositories $githubRepos = null,
         private readonly ?ReadGitHubRepository $githubRepoReader = null,
         private readonly ?\App\GitHub\CreateGitHubRepository $githubRepoCreator = null,
+        private readonly ?\App\GitHub\Branches\BranchRepository $githubBranchRepository = null,
     ) {
     }
 
@@ -552,6 +558,44 @@ final class ApiController
         $repository = $this->repository();
         $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', false);
         return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], $this->request->query('branch'), selection: true)];
+    }
+
+    public function githubBranches(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Branches\ListBranches($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCreateBranch(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\CreateBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '',
+            $this->request->bodyString('name') ?? '', $this->request->bodyString('source') ?? '')];
+    }
+
+    public function githubMergeBranches(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\MergeBranches($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '',
+            $this->request->bodyString('source') ?? '', $this->request->bodyString('target') ?? '')];
+    }
+
+    public function githubRenameBranch(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\RenameBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '',
+            $this->request->bodyString('name') ?? '', $this->request->bodyString('newName') ?? '')];
+    }
+
+    public function githubDeleteBranch(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\DeleteBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '')];
     }
 
     public function githubPushPreview(): array

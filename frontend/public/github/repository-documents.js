@@ -3,6 +3,14 @@
 let ghDocumentContext = null;
 
 function renderGitHubDocuments(data) {
+    if (!$('gh-doc-readme-tab') || !$('gh-doc-license-tab')) {
+        ghDocumentContext = null;
+        $('gh-detail-readme-card').hidden = Boolean(data.path) || !data.readme?.content;
+        $('gh-detail-readme-body').textContent = data.readme?.content || '';
+        const title = $('gh-detail-readme-title');
+        if (title) title.textContent = data.readme?.name || 'README.md';
+        return;
+    }
     const license = (data.entries || []).find(entry => entry.type === 'file'
         && /^(licen[cs]e|copying|unlicense)([._-].+)?$/i.test(entry.name));
     const hasReadme = Boolean(data.readme?.content);
@@ -49,6 +57,7 @@ async function selectGitHubDocument(kind) {
 
 for (const name of ['readme', 'license']) {
     const tab = $('gh-doc-' + name + '-tab');
+    if (!tab) continue;
     tab.addEventListener('click', () => selectGitHubDocument(name));
     tab.addEventListener('keydown', event => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
