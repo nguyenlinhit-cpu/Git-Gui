@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Trang chi tiết khi bấm issue theo ảnh: tiêu đề/số issue, trạng thái thực, New issue/chỉnh sửa, khung tác giả–nội dung, avatar có dự phòng, timeline giao việc/đóng/mở lại/label/bình luận với Load more/thử lại. Thêm ô Add a comment Markdown Write/Preview/thanh định dạng/Ctrl+Enter, chặn gửi lặp, giữ draft khi lỗi/đóng mở issue và bỏ phản hồi cũ khi chuyển trang. Thêm `GET /api/github/issues/activity` và `POST /api/github/issues/comment` qua service `Issues/Discussion`, kiểm tra input/quyền archived/locked/loại bỏ PR; vẫn dùng iframe sandbox và sanitize Markdown. Backend xác định `isOwner` theo login chủ repo, sidebar chỉ hiện cho chủ repo (không hiện cho tác giả/cộng tác viên/admin khác); metadata sửa qua form cũ, participants theo lịch sử đã tải, công cụ Fields/Relationships/Development/Notifications/quản trị nâng cao mở GitHub; không có Projects/Milestone. 199 test PHPUnit (1158 assertion), tám bộ frontend, cú pháp PHP/JS và render HTML qua. Firefox thật với API giả lập kiểm tra sidebar chủ repo/người khác, timeline load-more/retry, comment thành công/lỗi/gửi lặp, Preview cách ly script, đóng/mở giữ draft, menu metadata và bố cục hẹp đều qua. Chưa ghi issue/bình luận GitHub thật, thử WebView hay build lại gói desktop/Docker.
+
 - Thêm nút **Status** bên trái Title trong form tạo issue theo ảnh: icon trạng thái, menu Draft/Backlog/Todo/In progress/In review, dấu tích lựa chọn, mặc định Backlog; dùng chung cơ chế đóng menu bằng Escape/bấm ngoài và giữ lựa chọn khi gửi lỗi. Đọc `planning-statuses` của repo, giải thích khi chưa hỗ trợ/thiếu quyền; validate quyền và giá trị ở backend rồi gửi `status` qua API tạo issue. Không gửi status khi API không hỗ trợ, không đổi form sửa/đóng/mở issue. Cập nhật README; tám bộ frontend, 187 test PHPUnit (1034 assertion), cú pháp PHP/JS và render HTML qua. Chưa thử GitHub thật, kiểm tra trực quan WebView hoặc build lại gói desktop/Docker.
 
 - Chỉnh form tạo/sửa issue theo ảnh tham chiếu: sidebar chỉ có Assignees, Labels và Type, không thêm Projects/Milestone. Menu popup có tìm kiếm, chọn nhiều assignee/label, màu và mô tả label, chọn một Type kèm mô tả; hiển thị lựa chọn, tự đóng menu khác, focus tìm kiếm, Escape/bấm ngoài đóng. Giữ luồng API, quyền và draft hiện có; bố cục tối, textarea lớn, nút Create xanh và giao diện hẹp. Tám bộ kiểm thử frontend, 184 test PHPUnit (989 assertion), cú pháp JS/PHP và render HTML đều qua. Chưa kiểm tra trực quan trên trình duyệt/WebView, chưa tạo issue trên GitHub thật hoặc build lại gói desktop/Docker.
@@ -115,6 +117,8 @@
 Không có mục đang làm.
 
 ## Tiếp theo
+
+Kiểm tra trang chi tiết issue/bình luận với GitHub thật và WebView; kiểm tra quyền của tài khoản owner và cộng tác viên trên repo đích.
 
 Thử chạy gói desktop và kiểm tra WebView, Git và hộp thoại chọn thư mục trong phiên đồ họa Linux. Phiên kiểm thử hiện tại không khởi tạo được GTK. Smoke test HTTP vẫn cần môi trường cho phép mở cổng localhost.
 

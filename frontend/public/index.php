@@ -48,6 +48,7 @@ declare(strict_types=1);
   <script src="github/manage-branches.js" defer></script>
   <script src="github/issues/markdown.js" defer></script>
   <script src="github/issues/issue-view.js" defer></script>
+  <script src="github/issues/issue-detail.js" defer></script>
   <script src="github/issues/issue-editor.js" defer></script>
   <script src="github/labels/manage-labels.js" defer></script>
 </body>

@@ -20,6 +20,11 @@ final class IssueControllerTest extends TestCase
     }
     public function testIssueAndLabelRoutesAndControllers(): void
     {
+        self::assertSame('githubIssueActivity', ApiController::ROUTES['/api/github/issues/activity']);
+        self::assertSame('githubCreateIssueComment', ApiController::ROUTES['/api/github/issues/comment']);
+        self::assertSame([], $this->controller('GET', [], ['number' => '1'])->githubIssueActivity()['items']);
+        self::assertFalse($this->controller('GET', [], ['number' => '1', 'isOwner' => 'true'])->githubIssue()['issue']['isOwner']);
+        self::assertSame(1, $this->controller('POST', ['number' => 1, 'body' => 'Comment'])->githubCreateIssueComment()['comment']['id']);
         self::assertSame('githubIssues', ApiController::ROUTES['/api/github/issues']);
         self::assertCount(1, $this->controller('GET')->githubIssues()['items']);
         self::assertSame('viewer', $this->controller('GET')->githubIssueOptions()['viewer']);
@@ -35,12 +40,16 @@ final class IssueControllerTest extends TestCase
     }
     public function testMutationsRejectGetAndInvalidNumberTypes(): void
     {
-        foreach (['githubCreateIssue', 'githubUpdateIssue', 'githubIssuePreview', 'githubCreateLabel', 'githubUpdateLabel', 'githubDeleteLabel'] as $action) {
+        foreach (['githubCreateIssue', 'githubUpdateIssue', 'githubCreateIssueComment', 'githubIssuePreview', 'githubCreateLabel', 'githubUpdateLabel', 'githubDeleteLabel'] as $action) {
             try {$this->controller('GET')->$action();self::fail('GET mutation accepted');}
             catch (HttpException $error) {self::assertSame(405, $error->status);}
         }
         try {$this->controller('POST', ['number' => '1', 'state' => 'closed'])->githubUpdateIssue();self::fail('Invalid number type');}
         catch (HttpException $error) {self::assertSame(400, $error->status);}
+        foreach ([['number' => '1', 'body' => 'Comment'], ['number' => 1, 'body' => []]] as $input) {
+            try {$this->controller('POST', $input)->githubCreateIssueComment();self::fail('Invalid comment input accepted');}
+            catch (HttpException $error) {self::assertSame(400, $error->status);}
+        }
         self::assertSame([], $this->writes);
     }
 }

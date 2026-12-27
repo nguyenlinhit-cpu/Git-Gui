@@ -16,10 +16,11 @@ class Element {
     focus(){this.focused=true;}
 }
 const elements=new Map();const $=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
-let writes=[];let fail=false;let resolveList;
+let writes=[];let fail=false;let resolveList;let activityFail=false;let resolveActivity;let resolveComment;
+let activities=[{event:'assigned',author:'viewer',assignee:'viewer',createdAt:'2026-12-28T01:00:00Z'},{event:'closed',author:'viewer',createdAt:'2026-12-28T02:00:00Z'},{event:'reopened',author:'viewer',createdAt:'2026-12-28T03:00:00Z'},{event:'commented',author:'other',body:'**Comment**',createdAt:'2026-12-28T04:00:00Z'}];
 const options={labels:[{name:'bug',color:'d73a4a',description:'Bug',archived:false}],assignees:['viewer'],types:[{name:'Bug'}],statuses:['Draft','Backlog','Todo','In progress','In review'],statusesSupported:true,typesSupported:true,labelsReady:true,assigneesReady:true,canConfigure:true,canCreate:true,canManageLabels:true,viewer:'viewer',warnings:[]};
 let labels=[...options.labels];
-let issue={number:1,title:'Existing',body:'Original',state:'open',author:'viewer',comments:0,labels:[],assignees:[],type:null,canEdit:true,url:'https://github.com/owner/repo/issues/1'};
+let issue={isOwner:false,authorIsOwner:false,canComment:true,createdAt:'2026-12-28T00:00:00Z',number:1,title:'Existing',body:'Original',state:'open',author:'viewer',comments:0,labels:[],assignees:[],type:null,canEdit:true,url:'https://github.com/owner/repo/issues/1'};
 const context=vm.createContext({$,URLSearchParams,Event:function(){},document:{createElement:()=>new Element(),addEventListener(){}},
     Option:function(text,value){this.textContent=text;this.value=value;},
     ghAuthenticated:true,ghActiveRepo:{owner:'owner',repo:'repo',branch:'main'},
@@ -27,6 +28,7 @@ const context=vm.createContext({$,URLSearchParams,Event:function(){},document:{c
     loadIssueMarkdown:async()=>{},resetGitHubBranches(){},resetGitHubPush(){},openGitHubRepo(){},setStatus(){},
     hideMsg(el){el.hidden=true;el.textContent='';},showMsg(el,text){el.hidden=false;el.textContent=text;},
     async api(url,body){
+        if(url.startsWith('/api/github/issues/activity?')){if(resolveActivity)return new Promise(resolve=>{resolveActivity.resolve=resolve;});if(activityFail)throw Error('Timeline refused');return {items:activities,page:1,hasNext:false};}
         if(url.startsWith('/api/github/issues/options'))return options;
         if(url.startsWith('/api/github/issues?')){
             if(resolveList)return new Promise(resolve=>{resolveList.resolve=resolve;});
@@ -36,6 +38,7 @@ const context=vm.createContext({$,URLSearchParams,Event:function(){},document:{c
         if(url.startsWith('/api/github/labels?'))return {labels,canWrite:true};
         writes.push({url,body});if(fail)throw Error('Server refused');
         if(url==='/api/github/issues/create'){issue={...issue,...body,number:2,title:body.title,body:body.body,labels:body.labels.map(name=>options.labels.find(label=>label.name===name)),assignees:body.assignees};return {issue};}
+        if(url==='/api/github/issues/comment'){if(resolveComment)return new Promise(resolve=>{resolveComment.resolve=resolve;});activities.push({event:'commented',author:'viewer',body:body.body,createdAt:'2026-12-28T05:00:00Z'});issue.comments++;return {comment:{id:9}};}
         if(url==='/api/github/issues/update'){issue={...issue,...body};return {issue};}
         if(url==='/api/github/labels/create'){const label={...body,archived:false};labels.push(label);options.labels=[...labels];return {label};}
         if(url==='/api/github/labels/update'){labels=labels.filter(label=>label.name!==body.original);labels.push({...body});options.labels=[...labels];return {label:body};}
@@ -43,7 +46,7 @@ const context=vm.createContext({$,URLSearchParams,Event:function(){},document:{c
         throw Error('Unexpected request '+url);
     },
 });
-for(const file of ['issue-view','issue-editor'])vm.runInContext(fs.readFileSync('frontend/public/github/issues/'+file+'.js','utf8'),context);
+for(const file of ['issue-view','issue-detail','issue-editor'])vm.runInContext(fs.readFileSync('frontend/public/github/issues/'+file+'.js','utf8'),context);
 vm.runInContext(fs.readFileSync('frontend/public/github/labels/manage-labels.js','utf8'),context);
 const event={preventDefault(){}};const tick=()=>new Promise(setImmediate);const run=code=>vm.runInContext(code,context);
 (async()=>{
@@ -69,8 +72,25 @@ const event={preventDefault(){}};const tick=()=>new Promise(setImmediate);const 
     options.canConfigure=true;run('renderIssueEditorChoices()');assert.equal($('gh-issue-submit').disabled,false);
     fail=false;const before=writes.length;$('gh-issue-editor-form').submit(event);$('gh-issue-editor-form').submit(event);await tick();assert.equal(writes.length,before+1);assert.equal($('gh-issue-detail-pane').hidden,false);
     assert.equal(writes.at(-1).body.status,'In progress');assert.equal(writes.at(-1).body.type,'Bug');assert.deepEqual(Array.from(writes.at(-1).body.labels),['bug']);assert.deepEqual(Array.from(writes.at(-1).body.assignees),['viewer']);
+    await tick();assert.equal($('gh-issue-detail-sidebar').hidden,true);assert.match($('gh-issue-detail-columns').className,/without-sidebar/);
+    assert.equal($('gh-issue-activity').children.length,4);assert.equal($('gh-issue-detail-participants').children.length,2);
+    issue.isOwner=true;run('renderIssueDetail(ghIssueContext.issue)');await tick();assert.equal($('gh-issue-detail-sidebar').hidden,false);
+    assert.equal($('gh-issue-detail-labels-edit').disabled,false);run('ghIssueContext.busy=true;syncIssueCommentControls()');assert.equal($('gh-issue-detail-labels-edit').disabled,true);run('ghIssueContext.busy=false;syncIssueCommentControls()');assert.equal($('gh-issue-detail-labels-edit').disabled,false);
+    let stopped=false;$('gh-issue-detail-labels-edit').click({stopPropagation(){stopped=true;}});assert.equal(stopped,true);assert.equal($('gh-issue-labels-menu').open,true);$('gh-issue-cancel').click();
+    issue.isOwner=false;run('renderIssueDetail(ghIssueContext.issue)');await tick();assert.equal($('gh-issue-detail-sidebar').hidden,true);
+    $('gh-issue-comment-input').value='  ';$('gh-issue-comment-input').input();assert.equal($('gh-issue-comment-submit').disabled,true);
+    $('gh-issue-comment-input').value='**New comment**';$('gh-issue-comment-input').input();assert.equal($('gh-issue-comment-submit').disabled,false);
+    $('gh-issue-comment-preview-tab').click();assert.equal($('gh-issue-comment-preview-panel').hidden,false);assert.equal($('gh-issue-comment-write-panel').hidden,true);
+    $('gh-issue-comment-write-tab').click();assert.equal($('gh-issue-comment-write-panel').hidden,false);
+    fail=true;await $('gh-issue-comment-form').submit(event);assert.equal($('gh-issue-comment-input').value,'**New comment**');assert.match($('gh-issue-comment-error').textContent,/Server refused/);
+    fail=false;const commentsBefore=writes.length;const commenting=$('gh-issue-comment-form').submit(event);$('gh-issue-comment-form').submit(event);await commenting;
+    assert.equal(writes.length,commentsBefore+1);assert.equal(writes.at(-1).body.number,2);assert.equal(writes.at(-1).body.body,'**New comment**');assert.equal($('gh-issue-comment-input').value,'');assert.equal($('gh-issue-activity').children.length,5);
+    activityFail=true;await run('loadIssueActivity(true)');assert.match($('gh-issue-activity-status').textContent,/Timeline refused/);assert.equal($('gh-issue-activity-retry').hidden,false);
+    activityFail=false;await $('gh-issue-activity-retry').click();assert.equal($('gh-issue-activity-retry').hidden,true);
+    issue.canComment=false;run('syncIssueCommentControls()');assert.equal($('gh-issue-comment-input').disabled,true);const lockedBefore=writes.length;await $('gh-issue-comment-form').submit(event);assert.equal(writes.length,lockedBefore);issue.canComment=true;
+    $('gh-issue-comment-input').value='Draft stays on state change';$('gh-issue-comment-input').input();
     await $('gh-issue-state-toggle').click();assert.equal($('gh-issue-detail-state').textContent,'✓ Closed');
-    await $('gh-issue-state-toggle').click();assert.equal($('gh-issue-detail-state').textContent,'◉ Open');
+    await $('gh-issue-state-toggle').click();assert.equal($('gh-issue-detail-state').textContent,'◉ Open');assert.equal($('gh-issue-comment-input').value,'Draft stays on state change');
     $('gh-issue-edit').click();assert.equal($('gh-issue-status-menu').hidden,true);$('gh-issue-body-input').value='Edited';$('gh-issue-editor-form').submit(event);await tick();assert.equal(issue.body,'Edited');
     $('gh-labels-nav').click();await tick();assert.equal($('gh-label-list-pane').hidden,false);
     $('gh-label-new').click();assert.equal($('gh-label-editor').open,true);$('gh-label-name').value='new-label';$('gh-label-color').value='aabbcc';
@@ -78,6 +98,10 @@ const event={preventDefault(){}};const tick=()=>new Promise(setImmediate);const 
     run("saveGitHubLabel({...ghIssueContext.labels[1],archived:true},'new-label',false)");await tick();assert.equal(labels.find(label=>label.name==='new-label').archived,true);
     run("confirmDeleteLabel(ghIssueContext.labels.find(label=>label.name==='bug'))");const cancelCount=writes.length;$('gh-label-delete-cancel').click();assert.equal(writes.length,cancelCount);
     run("confirmDeleteLabel(ghIssueContext.labels.find(label=>label.name==='bug'))");await $('gh-label-delete-form').submit(event);assert.equal(labels.some(label=>label.name==='bug'),false);
+    run('renderIssueDetail(ghIssueContext.issue)');await tick();
+    resolveActivity={};const pendingActivity=run('loadIssueActivity(true)');run('showIssuePane("list")');resolveActivity.resolve({items:[{event:'closed',author:'stale'}],hasNext:false});await pendingActivity;assert.equal($('gh-issue-activity').children.length,0);resolveActivity=null;
+    run('renderIssueDetail(ghIssueContext.issue)');await tick();$('gh-issue-comment-input').value='Pending comment';resolveComment={};const pendingComment=$('gh-issue-comment-form').submit(event);
+    run('showIssuePane("list")');resolveComment.resolve({comment:{id:10}});await pendingComment;assert.equal($('gh-issue-detail-pane').hidden,true);resolveComment=null;
     resolveList={};const pending=run('loadIssueList()');run('resetGitHubIssues()');resolveList.resolve({items:[],counts:{},canCreate:true,hasNext:false});await pending;assert.equal($('gh-issues-panel').hidden,true);
-    console.log('PASS: Issue navigation, draft retention, metadata, duplicate submit, edit, close/reopen, label create/archive/delete/cancel and stale response');
+    console.log('PASS: Issue navigation, draft retention, metadata, duplicate submit, edit, close/reopen, label create/archive/delete/cancel, owner-only sidebar, activity retry, comments, preview, permissions and stale responses');
 })().catch(error=>{console.error(error);process.exitCode=1;});

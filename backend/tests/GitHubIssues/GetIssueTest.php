@@ -17,6 +17,31 @@ final class GetIssueTest extends TestCase
         self::assertFalse($service->run('owner', 'repo', 2)['canEdit']);
         self::assertStringNotContainsString('test-token', json_encode($service->run('owner', 'repo', 1)));
     }
+    public function testSidebarOnlyBelongsToRepositoryOwnerNotAuthorOrAdmin(): void
+    {
+        $service = new GetIssue($this->repository);
+        self::assertFalse($service->run('owner', 'repo', 1)['isOwner']);
+        $this->metadata['permissions']['admin'] = true;
+        self::assertFalse($service->run('owner', 'repo', 1)['isOwner']);
+        $this->store->save('test-token', ['login' => 'OwNeR', 'name' => 'Owner', 'email' => null, 'avatarUrl' => '', 'profileUrl' => ''], '2026-12-28');
+        self::assertTrue($service->run('owner', 'repo', 1)['isOwner']);
+        self::assertFalse($service->run('owner', 'repo', 1)['authorIsOwner']);
+        $this->issues[1]['user']['login'] = 'owner';
+        self::assertTrue($service->run('owner', 'repo', 1)['authorIsOwner']);
+    }
+    public function testCommentPermissionAndPlanningStatus(): void
+    {
+        $service = new GetIssue($this->repository);
+        $this->issues[1]['status'] = ['name' => 'In progress'];
+        self::assertSame('In progress', $service->run('owner', 'repo', 1)['planningStatus']);
+        self::assertTrue($service->run('owner', 'repo', 1)['canComment']);
+        $this->issues[1]['locked'] = true;$this->metadata['permissions']['push'] = false;
+        self::assertFalse($service->run('owner', 'repo', 1)['canComment']);
+        $this->metadata['permissions']['push'] = true;
+        self::assertTrue($service->run('owner', 'repo', 1)['canComment']);
+        $this->metadata['archived'] = true;
+        self::assertFalse($service->run('owner', 'repo', 1)['canComment']);
+    }
     public function testPullRequestsCannotBeEditedAsIssues(): void
     {
         $this->issues[1]['pull_request'] = ['url' => 'PR'];

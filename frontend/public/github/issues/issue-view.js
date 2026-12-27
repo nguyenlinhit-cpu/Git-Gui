@@ -40,6 +40,7 @@ async function loadIssueOptions() {
         $('gh-issue-type-filter').value = data.types.some(item => item.name === type) ? type : '';
         $('gh-issue-type-filter').hidden = !data.typesSupported;
         renderIssueEditorChoices();
+        if(context.pane==='detail')syncIssueCommentControls();
     } catch (error) {
         if (context !== ghIssueContext || seq !== context.optionsSeq) return;
         $('gh-issue-options-status').textContent = error.message;
@@ -111,8 +112,15 @@ function renderIssueDetail(issue) {
     if (!context) return;
     context.issue = issue;
     showIssuePane('detail');
-    $('gh-issue-detail-title').textContent = `${issue.title} #${issue.number}`;
-    $('gh-issue-detail-state').textContent = issue.state === 'open' ? '◉ Open' : '✓ Closed';
+    $('gh-issue-detail-columns').hidden=false;
+    $('gh-issue-detail-loading').hidden=true;
+    $('gh-issue-detail-retry').hidden=true;
+    $('gh-issue-detail-state').hidden=false;
+    $('gh-issue-detail-meta').hidden=false;
+    $('gh-issue-detail-title').textContent = issue.title;
+    const number=document.createElement('span');number.className='muted';number.textContent=' #'+issue.number;
+    $('gh-issue-detail-title').appendChild(number);
+    $('gh-issue-detail-state').textContent = issue.state === 'open' ? '◉ '+(issue.planningStatus||'Open') : '✓ '+(issue.planningStatus||'Closed');
     $('gh-issue-detail-state').className = 'gh-issue-state ' + issue.state;
     $('gh-issue-detail-meta').textContent = `${issue.author} · ${issue.comments} bình luận`;
     $('gh-issue-detail-assignees').textContent = issue.assignees.join(', ') || 'No one';
@@ -124,6 +132,7 @@ function renderIssueDetail(issue) {
     $('gh-issue-edit').disabled = context.busy || !issue.canEdit;
     $('gh-issue-state-toggle').disabled = context.busy || !issue.canEdit;
     $('gh-issue-state-toggle').textContent = issue.state === 'open' ? 'Close issue' : 'Reopen issue';
+    renderIssueDiscussion(issue);
     loadIssueMarkdown(context, issue.body || '_No description provided._', $('gh-issue-detail-frame'), $('gh-issue-detail-status'));
 }
 
@@ -133,6 +142,16 @@ async function openIssueDetail(number) {
     const seq = ++context.detailSeq;
     showIssuePane('detail');
     context.issue = null;
+    context.detailNumber=number;
+    context.activitySeq=(context.activitySeq||0)+1;
+    $('gh-issue-detail-columns').hidden=true;
+    $('gh-issue-detail-sidebar').hidden=true;
+    $('gh-issue-detail-loading').hidden=false;
+    $('gh-issue-detail-loading').textContent='Đang tải issue…';
+    $('gh-issue-detail-retry').hidden=true;
+    $('gh-issue-detail-state').hidden=true;
+    $('gh-issue-detail-meta').hidden=true;
+    $('gh-issue-comment-submit').disabled=true;
     $('gh-issue-detail-title').textContent = `Issue #${number}`;
     $('gh-issue-edit').disabled = true;
     $('gh-issue-state-toggle').disabled = true;
@@ -144,7 +163,8 @@ async function openIssueDetail(number) {
         if (context === ghIssueContext && seq === context.detailSeq) renderIssueDetail(issue);
     } catch (error) {
         if (context === ghIssueContext && seq === context.detailSeq) {
-            $('gh-issue-detail-status').textContent = '';
+            $('gh-issue-detail-loading').textContent='Không tải được issue.';
+            $('gh-issue-detail-retry').hidden=false;
             showMsg($('gh-issues-error'), error.message, true);
         }
     }
@@ -200,13 +220,15 @@ $('gh-issue-edit').addEventListener('click', () => {if (ghIssueContext?.issue?.c
 $('gh-issue-state-toggle').addEventListener('click', async () => {
     const context = ghIssueContext;
     const current = context?.issue;
+    const seq=context?.detailSeq;
     if (!current?.canEdit || context.busy) return;
     context.busy=true;
+    syncIssueCommentControls();
     $('gh-issue-state-toggle').disabled=true;
     $('gh-issue-edit').disabled=true;
     try {
         const {issue}=await api('/api/github/issues/update',{owner:context.owner,repo:context.repo,number:current.number,state:current.state==='open'?'closed':'open'});
-        if(context===ghIssueContext)renderIssueDetail(issue);
-    } catch(error) {if(context===ghIssueContext)showMsg($('gh-issues-error'),error.message,true);}
-    finally {context.busy=false;if(context===ghIssueContext&&context.issue){$('gh-issue-state-toggle').disabled=!context.issue.canEdit;$('gh-issue-edit').disabled=!context.issue.canEdit;}}
+        if(context===ghIssueContext&&seq===context.detailSeq&&context.pane==='detail'&&context.issue?.number===current.number)renderIssueDetail(issue);
+    } catch(error) {if(context===ghIssueContext&&seq===context.detailSeq&&context.pane==='detail')showMsg($('gh-issues-error'),error.message,true);}
+    finally {context.busy=false;if(context===ghIssueContext&&context.issue){$('gh-issue-state-toggle').disabled=!context.issue.canEdit;$('gh-issue-edit').disabled=!context.issue.canEdit;syncIssueCommentControls();}}
 });

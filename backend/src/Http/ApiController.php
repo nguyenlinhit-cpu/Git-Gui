@@ -72,6 +72,8 @@ final class ApiController
         '/api/github/issues/options' => 'githubIssueOptions',
         '/api/github/issues/create' => 'githubCreateIssue',
         '/api/github/issues/update' => 'githubUpdateIssue',
+        '/api/github/issues/activity' => 'githubIssueActivity',
+        '/api/github/issues/comment' => 'githubCreateIssueComment',
         '/api/github/issues/preview' => 'githubIssuePreview',
         '/api/github/labels' => 'githubLabels',
         '/api/github/labels/create' => 'githubCreateLabel',
@@ -614,6 +616,24 @@ final class ApiController
         if (!is_int($number) || $number < 1) throw new HttpException('Số issue phải là số nguyên dương.');
         return ['issue' => (new \App\GitHub\Issues\UpdateIssue($this->issueRepository()))->run($this->request->bodyString('owner') ?? '',
             $this->request->bodyString('repo') ?? '', $number, $this->request->json())];
+    }
+
+    public function githubIssueActivity(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Issues\Discussion\GetIssueActivity($this->issueRepository()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '',
+            $this->request->queryIntOrNull('number') ?? 0, $this->request->queryIntOrNull('page') ?? 1);
+    }
+
+    public function githubCreateIssueComment(): array
+    {
+        $this->request->requireMethod('POST');
+        $number = $this->request->json()['number'] ?? null;
+        if (!is_int($number) || $number < 1) throw new HttpException('Số issue phải là số nguyên dương.');
+        return ['comment' => (new \App\GitHub\Issues\Discussion\CreateIssueComment($this->issueRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '',
+            $number, $this->request->bodyString('body') ?? '')];
     }
 
     public function githubIssuePreview(): array

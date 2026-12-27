@@ -48,3 +48,12 @@ async function loadIssueMarkdown(context, text, frame, status) {
         if (context === ghIssueContext && frame.dataset.request === token) status.textContent = error.message;
     }
 }
+
+function formatIssueText(input,format) {
+    if(input.disabled)return;
+    const start=input.selectionStart;const end=input.selectionEnd;const selected=input.value.slice(start,end)||'text';
+    const pairs={bold:['**','**'],italic:['_','_'],code:['`','`'],link:['[','](https://)']};
+    const prefix={heading:'### ',quote:'> ',list:'- ',task:'- [ ] '};
+    const replacement=pairs[format]?pairs[format][0]+selected+pairs[format][1]:selected.split('\n').map(line=>(prefix[format]||'')+line).join('\n');
+    input.setRangeText(replacement,start,end,'select');input.focus();input.dispatchEvent(new Event('input',{bubbles:true}));
+}

@@ -26,7 +26,13 @@ final class IssueRepository
     {
         if (!is_int($issue['number'] ?? null) || !is_string($issue['title'] ?? null)) throw new GitHubException('GitHub trả về issue không hợp lệ.', 502);
         $author = is_string($issue['user']['login'] ?? null) ? $issue['user']['login'] : '';
-        return ['number' => $issue['number'], 'title' => $issue['title'], 'body' => is_string($issue['body'] ?? null) ? $issue['body'] : '',
+        $owner = $scope['metadata']['owner']['login'] ?? $scope['owner'];
+        $isOwner = $scope['viewer'] !== '' && strcasecmp($scope['viewer'], $owner) === 0;
+        return ['isOwner' => $isOwner, 'authorIsOwner' => $author !== '' && strcasecmp($author, $owner) === 0,
+            'canComment' => $scope['viewer'] !== '' && empty($scope['metadata']['archived']) && (empty($issue['locked']) || $scope['canWrite']),
+            'locked' => !empty($issue['locked']),
+            'planningStatus' => is_string($issue['status'] ?? null) ? $issue['status'] : (is_string($issue['status']['name'] ?? null) ? $issue['status']['name'] : null),
+            'number' => $issue['number'], 'title' => $issue['title'], 'body' => is_string($issue['body'] ?? null) ? $issue['body'] : '',
             'state' => ($issue['state'] ?? '') === 'closed' ? 'closed' : 'open', 'stateReason' => $issue['state_reason'] ?? null,
             'author' => $author, 'createdAt' => $issue['created_at'] ?? '', 'updatedAt' => $issue['updated_at'] ?? '',
             'url' => is_string($issue['html_url'] ?? null) ? $issue['html_url'] : '', 'comments' => (int) ($issue['comments'] ?? 0),

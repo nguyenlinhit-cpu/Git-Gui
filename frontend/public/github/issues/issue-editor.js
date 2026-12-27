@@ -195,12 +195,7 @@ for(const id of ['gh-issue-write-tab','gh-issue-preview-tab'])$(id).addEventList
     event.preventDefault();const preview=id==='gh-issue-write-tab';setIssueEditorTab(preview);$(preview?'gh-issue-preview-tab':'gh-issue-write-tab').focus();
 });
 $('gh-issue-format-tools').querySelectorAll('[data-issue-format]').forEach(button=>button.addEventListener('click',()=>{
-    const input=$('gh-issue-body-input');const start=input.selectionStart;const end=input.selectionEnd;const selected=input.value.slice(start,end)||'text';
-    const format=button.dataset.issueFormat;
-    const pairs={bold:['**','**'],italic:['_','_'],code:['`','`'],link:['[','](https://)']};
-    const prefix={heading:'### ',quote:'> ',list:'- ',task:'- [ ] '};
-    const replacement=pairs[format]?pairs[format][0]+selected+pairs[format][1]:selected.split('\n').map(line=>(prefix[format]||'')+line).join('\n');
-    input.setRangeText(replacement,start,end,'select');input.focus();input.dispatchEvent(new Event('input',{bubbles:true}));
+    formatIssueText($('gh-issue-body-input'),button.dataset.issueFormat);
 }));
 $('gh-issue-body-input').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();if(!$('gh-issue-submit').disabled)$('gh-issue-editor-form').requestSubmit();}});
 $('gh-issue-cancel').addEventListener('click',()=>{
