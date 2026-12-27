@@ -66,6 +66,7 @@ final class ApiController
         '/api/github/status' => 'githubStatus',
         '/api/github/login' => 'githubLogin',
         '/api/github/logout' => 'githubLogout',
+        '/api/github/commits' => 'githubCommits',
         '/api/github/repos' => 'githubRepos',
         '/api/github/issues' => 'githubIssues',
         '/api/github/issue' => 'githubIssue',
@@ -572,6 +573,14 @@ final class ApiController
         $repository = $this->repository();
         $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', false);
         return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], $this->request->query('branch'), selection: true)];
+    }
+
+    public function githubCommits(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\History\ListCommits($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', $this->request->query('ref') ?? '',
+            $this->request->query('path') ?? '', $this->request->queryIntOrNull('page') ?? 1);
     }
 
     private function issueRepository(): \App\GitHub\Issues\IssueRepository

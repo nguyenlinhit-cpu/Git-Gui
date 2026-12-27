@@ -413,6 +413,7 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
     $('gh-push-panel').hidden = true;
     if (typeof resetGitHubPush === 'function') resetGitHubPush();
     ghActiveRepo = null;
+    $('gh-commit-history').disabled=true;
     $('github-account-actions').hidden = true;
     $('github-repo-actions').hidden = false;
     $('gh-create-panel').hidden = true;
@@ -438,6 +439,7 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
         const data = await api('/api/github/repo?' + params);
         if (seq !== ghDetailSeq) return;
 
+        $('gh-commit-history').disabled=false;
         const info = data.repository;
         ghActiveRepo = {
             owner: info.owner,

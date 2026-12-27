@@ -333,6 +333,7 @@
                   <div class="gh-commit-right muted">
                     <code id="gh-commit-sha"></code>
                     <span id="gh-commit-date"></span>
+                    <button id="gh-commit-history" class="row-act" type="button" aria-haspopup="dialog" disabled>◷ History</button>
                   </div>
                 </div>
                 <div id="gh-detail-loading" class="gh-entries-empty muted" hidden>Đang tải nội dung repository…</div>
@@ -403,3 +404,12 @@
         </div>
       </div>
 </div>
+
+<dialog id="gh-history-dialog" aria-labelledby="gh-history-title">
+  <div class="gh-history-heading"><h3 id="gh-history-title">History</h3><button id="gh-history-close" class="btn" type="button">Đóng</button></div>
+  <p id="gh-history-context" class="muted"></p>
+  <p id="gh-history-status" class="muted" role="status"></p>
+  <p id="gh-history-error" class="msg-error" role="alert" hidden></p>
+  <ol id="gh-history-list" class="gh-history-list"></ol>
+  <div class="gh-history-actions"><button id="gh-history-retry" class="btn" type="button" hidden>↻ Thử lại</button><button id="gh-history-more" class="btn" type="button" hidden>Tải thêm</button></div>
+</dialog>
