@@ -2,6 +2,20 @@
 
 ## Đã xong
 
+- Gỡ phần frontend `frontend/public/analysis/` và giữ sẵn khung chờ ở tab Phân tích Codebase bên dưới History để nhóm frontend triển khai giao diện nối với 4 API backend (`/api/analysis/{demo,scan,analyze,export}`). Ghi báo cáo phần backend vào `plase5/report.vy.md`.
+
+- Xóa thư mục `analyis_codebase/` gốc bên ngoài sau khi xác nhận không còn tham chiếu; 45 test PHPUnit (303 assertion) vẫn qua.
+
+- Gỡ sidebar trung gian `#side-analysis` và ẩn `.sidebar` khi mở tab Phân tích Codebase để sơ đồ Codebase Constellation dùng toàn bộ chiều ngang không gian làm việc.
+
+- Tab Phân tích Codebase mặc định tự quét repo đang mở; khi chưa mở repo nào sẽ hiển thị màn hình nhắc mở repository kèm nút **Mở thư mục…** thay vì tự tải dự án mẫu.
+
+- Sửa lỗi khó/không bấm được vào node và folder trên sơ đồ Codebase Constellation khi thu nhỏ (vùng bấm trước đây co về ~4px ở `zoom = 0.18`, ngưỡng rung chuột 3px bị hiểu nhầm thành kéo, và kích thước canvas trong iframe chưa có `ResizeObserver`). Đổi hit-test sang hệ tọa độ màn hình (16px cho node, 22px cho folder hub), hỗ trợ bấm trực tiếp vào vùng bao (hull) của folder, tăng ngưỡng kéo lên 6px, đồng bộ kích thước canvas tự động và mở Inspector khi bấm folder ở cây thư mục. Kiểm tra giả lập Node.js ở `zoom = 0.18` và 45 test PHPUnit (303 assertion) đều qua.
+
+- Tích hợp `analyis_codebase` (Codebase Constellation) vào mục chức năng bên dưới History, tách riêng backend phẳng (`backend/src/CodebaseAnalysis/`, 15 tệp, không thư mục con) và frontend phẳng (`frontend/public/analysis/`, 19 tệp, không thư mục con), giữ nguyên thư mục gốc `analyis_codebase/`. Nối 4 API `/api/analysis/{demo,scan,analyze,export}` vào `ApiController` (dùng chung `PathGuard`, hỗ trợ payload 32 MB riêng cho `analyze`/`export` và tái dùng `fetch` của cửa sổ cha cho phiên desktop). Kiểm tra cấu trúc phẳng, cú pháp PHP/JS/ESM và 45 test PHPUnit (303 assertion) đều qua.
+
+- Thêm nút và khung sidebar chờ chức năng tiếp theo (`upcoming` / `#side-upcoming`) ngay bên dưới History trong thanh điều hướng và sidebar.
+
 - Sửa ô chọn nền trắng trong dark mode WebView bằng color-scheme theo theme và giao diện select tùy chỉnh màu nền, chữ, mũi tên.
 
 - Bổ sung Zenity vào gói desktop và thêm thư mục công cụ đi kèm vào PATH của backend. Bản desktop có thể tìm trình chọn thư mục khi mở ngoài nix develop.

@@ -83,8 +83,14 @@ Copy-Item -Force $exeSource (Join-Path $root "git-gui-desktop.exe")
 # Copy full PHP directory so DLLs and extensions work standalone on Windows.
 Copy-Tree -Source $phpDir -Dest (Join-Path $root "runtime\php")
 $phpIni = Join-Path $root "runtime\php\php.ini"
+$iniUtf8NoBom = [System.Text.UTF8Encoding]::new($false)
 if (-not (Test-Path $phpIni)) {
-    "; Runtime PHP cua Git GUI" | Set-Content -Encoding UTF8 $phpIni
+    [System.IO.File]::WriteAllText($phpIni, "; Runtime PHP cua Git GUI`r`n", $iniUtf8NoBom)
+}
+$iniContent = [System.IO.File]::ReadAllText($phpIni, $iniUtf8NoBom)
+if (-not $iniContent.Contains("; Git GUI analysis limits")) {
+    $iniPatch = "`r`n; Git GUI analysis limits`r`n[PHP]`r`npost_max_size = 40M`r`nupload_max_filesize = 40M`r`nmemory_limit = 256M`r`nmax_execution_time = 60`r`n"
+    [System.IO.File]::WriteAllText($phpIni, $iniContent + $iniPatch, $iniUtf8NoBom)
 }
 
 # Copy Portable Git (cmd, etc, ucrt64/mingw64, usr\bin, usr\ssl)

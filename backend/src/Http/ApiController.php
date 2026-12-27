@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\CodebaseAnalysis\AnalyzeCodebaseService;
+use App\CodebaseAnalysis\BuildWebExportService;
+use App\CodebaseAnalysis\GetDemoCodebaseService;
+use App\CodebaseAnalysis\ScanDirectoryService;
 use App\Git\Blame\BlameLine;
 use App\Git\Blame\ReadLineAuthors;
 use App\Git\Commit\CreateCommit;
@@ -52,6 +56,10 @@ final class ApiController
         '/api/log' => 'log',
         '/api/diff' => 'diff',
         '/api/blame' => 'blame',
+        '/api/analysis/demo' => 'analysisDemo',
+        '/api/analysis/scan' => 'analysisScan',
+        '/api/analysis/analyze' => 'analysisAnalyze',
+        '/api/analysis/export' => 'analysisExport',
     ];
 
     /**
@@ -328,6 +336,101 @@ final class ApiController
         );
 
         return [];
+    }
+
+    /**
+     * GET /api/analysis/demo — đồ thị dự án mẫu cho Codebase Constellation.
+     *
+     * @return array<string, mixed>
+     */
+    public function analysisDemo(): array
+    {
+        $this->request->requireMethod('GET');
+        $files = (new GetDemoCodebaseService())->getFiles();
+
+        return ['graph' => (new AnalyzeCodebaseService())->analyze($files, 'demo-php-web')];
+    }
+
+    /**
+     * GET /api/analysis/scan?dir=... — quét và phân tích một thư mục trong vùng được phép.
+     *
+     * @return array<string, mixed>
+     */
+    public function analysisScan(): array
+    {
+        $this->request->requireMethod('GET');
+        $dir = $this->request->query('dir') ?? $this->request->query('cwd');
+        if ($dir === null) {
+            throw new HttpException('Thiếu tham số dir.', 400);
+        }
+
+        $resolved = $this->guard->resolve($dir);
+        $scanned = (new ScanDirectoryService())->scan($resolved);
+        $graph = (new AnalyzeCodebaseService())->analyze(
+            $scanned['files'],
+            $scanned['projectName'],
+            $scanned['folders'],
+        );
+
+        return [
+            'projectName' => $scanned['projectName'],
+            'rootDir' => $scanned['rootDir'],
+            'extraFolders' => $scanned['folders'],
+            'truncated' => $scanned['truncated'],
+            'graph' => $graph,
+        ];
+    }
+
+    /**
+     * POST /api/analysis/analyze — phân tích danh sách tệp gửi từ giao diện.
+     *
+     * @return array<string, mixed>
+     */
+    public function analysisAnalyze(): array
+    {
+        $this->request->requireMethod('POST');
+        [$files, $projectName, $extraFolders] = $this->analysisPayload();
+
+        return ['graph' => (new AnalyzeCodebaseService())->analyze($files, $projectName, $extraFolders)];
+    }
+
+    /**
+     * POST /api/analysis/export — xuất gói sơ đồ chạy offline (HTML đơn và bộ HTML+CSS+JS).
+     *
+     * @return array<string, mixed>
+     */
+    public function analysisExport(): array
+    {
+        $this->request->requireMethod('POST');
+        [$files, $projectName, $extraFolders] = $this->analysisPayload();
+        $graph = (new AnalyzeCodebaseService())->analyze($files, $projectName, $extraFolders);
+
+        return (new BuildWebExportService())->build($graph);
+    }
+
+    /**
+     * @return array{0: list<array<string, mixed>>, 1: string, 2: list<string>}
+     */
+    private function analysisPayload(): array
+    {
+        $body = $this->request->json(Request::MAX_ANALYSIS_BODY);
+        if (!isset($body['files']) || !is_array($body['files']) || !array_is_list($body['files'])) {
+            throw new HttpException('Thiếu danh sách files hợp lệ.', 400);
+        }
+
+        $projectName = isset($body['projectName']) && is_string($body['projectName']) && $body['projectName'] !== ''
+            ? $body['projectName']
+            : 'project';
+        $extraFolders = [];
+        if (isset($body['extraFolders']) && is_array($body['extraFolders'])) {
+            foreach ($body['extraFolders'] as $folder) {
+                if (is_string($folder)) {
+                    $extraFolders[] = $folder;
+                }
+            }
+        }
+
+        return [$body['files'], $projectName, $extraFolders];
     }
 
     // Lấy thư mục người dùng đang chọn (không chọn thì dùng thư mục chạy máy chủ),

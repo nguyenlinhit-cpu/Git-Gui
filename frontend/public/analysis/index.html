@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Codebase Constellation — Sơ đồ Kiến trúc Thư mục</title>
+  <link rel="stylesheet" href="./base.css" />
+  <link rel="stylesheet" href="./explorer.css" />
+  <link rel="stylesheet" href="./inspector.css" />
+  <link rel="stylesheet" href="./overlays.css" />
+</head>
+<body>
+  <canvas id="graphCanvas"></canvas>
+
+  <header class="topbar">
+    <div class="brand">
+      <i class="brand-diamond"></i>
+      <span>Constellation</span>
+    </div>
+
+    <input id="searchInput" class="search-input" type="search" placeholder="Tìm file hoặc folder..." autocomplete="off" />
+
+    <label class="btn btn-primary" for="folderPicker" title="Chọn thư mục project trên máy">Mở thư mục</label>
+    <input id="folderPicker" type="file" webkitdirectory directory multiple hidden />
+
+    <button id="btnDemo" class="btn" title="Tải lại project mẫu">Mẫu</button>
+    <button id="btnFit" class="btn" title="Căn giữa toàn bộ sơ đồ">Vừa màn hình</button>
+
+    <div id="exportMenu" class="export-menu">
+      <button id="btnExportMenu" class="btn" type="button" title="Xuất sơ đồ">Xuất ▾</button>
+      <div class="export-dropdown">
+        <button id="btnExportHtml" class="export-opt" type="button">
+          <span>Xuất 1 file HTML</span>
+          <small>Tự chạy offline, đầy đủ code &amp; tương tác</small>
+        </button>
+        <button id="btnExportWebFiles" class="export-opt" type="button">
+          <span>Xuất bộ HTML + CSS + JS</span>
+          <small>index.html · styles.css · diagram.js</small>
+        </button>
+        <button id="btnExportPng" class="export-opt" type="button">
+          <span>Xuất ảnh PNG</span>
+          <small>Ảnh chụp khung sơ đồ hiện tại</small>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-head">
+      <div id="projectTitle" class="project-title">constellation</div>
+      <button id="btnHideSidebar" class="btn btn-ghost">Hide</button>
+    </div>
+
+    <div class="sidebar-body">
+      <div>
+        <div class="section-label"><span>QUÉT ĐƯỜNG DẪN LOCAL</span></div>
+        <form id="scanForm" class="path-row">
+          <input id="pathInput" class="path-input" type="text" placeholder="/path/to/project" />
+          <button type="submit" class="btn">Quét</button>
+        </form>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-cell"><div id="statFolders" class="stat-val">0</div><div class="stat-key">Folder</div></div>
+        <div class="stat-cell"><div id="statFiles" class="stat-val">0</div><div class="stat-key">File</div></div>
+        <div class="stat-cell"><div id="statLinks" class="stat-val">0</div><div class="stat-key">Liên kết</div></div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>NGÔN NGỮ</span></div>
+        <div id="langFilters" class="lang-list"></div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>HIỂN THỊ</span></div>
+        <div class="toggle-list">
+          <label class="toggle-item"><span>Liên kết code (import/use)</span><input id="chkDeps" type="checkbox" checked /></label>
+          <label class="toggle-item"><span>Đường nối cấu trúc folder</span><input id="chkStructure" type="checkbox" checked /></label>
+          <label class="toggle-item"><span>Viền bọc dự án gốc</span><input id="chkRootHull" type="checkbox" checked /></label>
+          <label class="toggle-item"><span>Hiện toàn bộ tên file</span><input id="chkAllLabels" type="checkbox" /></label>
+        </div>
+        <div class="dir-legend" style="margin-top:8px;">
+          <span class="dir-legend-item dir-out">➔ Gọi đi</span>
+          <span class="dir-legend-item dir-in">➔ Được gọi</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">
+          <span>THƯ MỤC</span>
+          <div class="explorer-toolbar">
+            <button id="btnNewRootFile" class="icon-btn" type="button" title="Tạo file mới">+</button>
+            <button id="btnNewRootFolder" class="icon-btn" type="button" title="Tạo thư mục mới">⊞</button>
+            <button id="btnExpandAll" class="icon-btn" type="button" title="Mở rộng tất cả">▾</button>
+            <button id="btnCollapseAll" class="icon-btn" type="button" title="Thu gọn tất cả">▸</button>
+            <button id="btnResetFocus" class="icon-btn" type="button" title="Xem toàn bộ sơ đồ">◎</button>
+          </div>
+        </div>
+        <div id="folderList" class="folder-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <button id="btnShowSidebar" class="btn sidebar-reveal">Hiện bảng</button>
+
+  <aside id="inspector" class="inspector">
+    <div class="inspector-head">
+      <div id="inspTitle" class="inspector-title"></div>
+      <button id="btnCloseInsp" class="btn btn-ghost">✕</button>
+    </div>
+    <div id="inspPath" class="inspector-path"></div>
+    <div id="inspMeta" class="stats-grid"></div>
+    <div class="inspector-scroll">
+      <div id="inspCodeWrap"></div>
+      <div id="inspDeps"></div>
+    </div>
+  </aside>
+
+  <div class="minimap-wrap" title="Click hoặc kéo để di chuyển bản đồ">
+    <canvas id="minimapCanvas"></canvas>
+  </div>
+
+  <div id="dropOverlay" class="drop-overlay">Thả thư mục project vào đây để vẽ sơ đồ</div>
+  <div id="toast" class="toast"></div>
+  <div class="horizon-bar"></div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

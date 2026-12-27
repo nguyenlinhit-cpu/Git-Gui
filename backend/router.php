@@ -38,14 +38,18 @@ $projectRoot = dirname(__DIR__);
 // Nạp "autoload": nhờ nó, khi code nhắc tới một class (vd. GitRunner) thì PHP tự tìm và mở đúng file.
 require $projectRoot . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
 
-// Bước 1: gói thông tin yêu cầu của trình duyệt vào một đối tượng Request cho dễ dùng.
-$request = Request::fromGlobals();
-// Tra bảng ROUTES: địa chỉ "/api/status" -> hàm "status", ... Không có trong bảng thì $action = null.
-$action = ApiController::ROUTES[$request->path() ?? ''] ?? null;
+// Bước 1: tra bảng ROUTES trước để chọn giới hạn body phù hợp (API phân tích codebase nhận payload lớn hơn).
+$rawPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+$pathKey = is_string($rawPath) ? $rawPath : '';
+$action = ApiController::ROUTES[$pathKey] ?? null;
 if ($action === null) {
     // Bước 2: không phải API -> trả false để máy chủ PHP tự gửi file giao diện (html, js) cho trình duyệt.
     return false;
 }
+$maxBody = in_array($pathKey, ['/api/analysis/analyze', '/api/analysis/export'], true)
+    ? Request::MAX_ANALYSIS_BODY
+    : Request::MAX_BODY;
+$request = Request::fromGlobals($maxBody);
 
 // Đọc file cấu hình (đường dẫn git, thời gian chờ, các thư mục được phép, ...).
 $config = require __DIR__ . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'app.php';
