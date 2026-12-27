@@ -43,4 +43,7 @@ return [
     // Chỉ nhận yêu cầu gửi tới các "tên máy" này (tức là chính máy bạn).
     // Mục đích: một trang web lạ trên Internet không thể lén điều khiển ứng dụng (kiểu tấn công "DNS rebinding").
     'allowed_hosts' => ['localhost', '127.0.0.1', '[::1]'],
+
+    // Client ID của GitHub OAuth App (đã bật Device Flow) để đăng nhập bằng trình duyệt giống GitHub CLI.
+    'github_client_id' => getenv('GITHUB_CLIENT_ID') ?: null,
 ];

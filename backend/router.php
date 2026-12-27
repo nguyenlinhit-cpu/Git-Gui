@@ -25,6 +25,8 @@ declare(strict_types=1);
 use App\Git\GitException;
 use App\Git\GitLocator;
 use App\Git\GitRunner;
+use App\GitHub\AuthenticateGitHub;
+use App\GitHub\GitHubException;
 use App\Http\ApiController;
 use App\Http\HttpException;
 use App\Http\JsonResponse;
@@ -67,6 +69,7 @@ try {
         $locator,
         new GitRunner($locator->locate(), (int) $config['git_timeout']),
         getcwd() ?: $projectRoot,
+        new AuthenticateGitHub(null, null, is_string($config['github_client_id'] ?? null) ? $config['github_client_id'] : null),
     );
 
     // Gọi đúng hàm theo tên đã tra ở trên (vd. $controller->status()), rồi gửi kết quả kèm "ok: true".
@@ -74,6 +77,8 @@ try {
 } catch (HttpException $ex) {
     // Lỗi do yêu cầu sai (thiếu tham số, sai cách gọi, bị chặn vì không an toàn, ...).
     JsonResponse::send(['ok' => false, 'error' => $ex->getMessage()] + $ex->extra, $ex->status, $ex->headers);
+} catch (GitHubException $ex) {
+    JsonResponse::send(['ok' => false, 'error' => $ex->getMessage()], $ex->status);
 } catch (GitException | DirectoryException $ex) {
     // Giữ cùng định dạng lỗi cho thao tác thư mục và lệnh Git.
     // Riêng /api/check: lỗi ở đây nghĩa là máy không có git -> lỗi phía máy chủ (mã 500).

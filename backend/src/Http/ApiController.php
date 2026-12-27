@@ -23,6 +23,7 @@ use App\Git\RepositoryFiles\RestoreRepositoryFiles;
 use App\Git\Setup\InitializeRepository;
 use App\Git\WorkingTree\ReadWorkingTreeStatus;
 use App\Git\WorkingTree\StageChanges;
+use App\GitHub\AuthenticateGitHub;
 use App\Machine\Directories\DirectoryBrowser;
 use App\Machine\Directories\DirectoryException;
 use App\Machine\Directories\PathGuard;
@@ -60,6 +61,12 @@ final class ApiController
         '/api/analysis/scan' => 'analysisScan',
         '/api/analysis/analyze' => 'analysisAnalyze',
         '/api/analysis/export' => 'analysisExport',
+        '/api/github/status' => 'githubStatus',
+        '/api/github/login' => 'githubLogin',
+        '/api/github/logout' => 'githubLogout',
+        '/api/github/device/start' => 'githubDeviceStart',
+        '/api/github/device/poll' => 'githubDevicePoll',
+        '/api/github/device/cancel' => 'githubDeviceCancel',
     ];
 
     /**
@@ -76,6 +83,7 @@ final class ApiController
         private readonly GitLocator $locator,
         private readonly GitRunner $runner,
         private readonly string $defaultCwd,
+        private readonly ?AuthenticateGitHub $github = null,
     ) {
     }
 
@@ -431,6 +439,88 @@ final class ApiController
         }
 
         return [$body['files'], $projectName, $extraFolders];
+    }
+
+    /**
+     * GET /api/github/status — kiểm tra trạng thái đăng nhập GitHub hiện tại.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubStatus(): array
+    {
+        $this->request->requireMethod('GET');
+
+        return ['github' => $this->githubAuth()->status()];
+    }
+
+    /**
+     * POST /api/github/login — đăng nhập GitHub bằng Personal Access Token.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubLogin(): array
+    {
+        $this->request->requireMethod('POST');
+        $token = $this->request->bodyString('token') ?? '';
+        $syncIdentity = $this->request->bodyBool('syncIdentity');
+        $identity = $syncIdentity ? new ConfigureGitIdentity($this->runner) : null;
+
+        return ['github' => $this->githubAuth()->login($token, $syncIdentity, $identity)];
+    }
+
+    /**
+     * POST /api/github/logout — đăng xuất GitHub và xóa phiên lưu cục bộ.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubLogout(): array
+    {
+        $this->request->requireMethod('POST');
+
+        return ['github' => $this->githubAuth()->logout()];
+    }
+
+    /**
+     * POST /api/github/device/start — bắt đầu đăng nhập trình duyệt (GitHub OAuth Device Flow).
+     *
+     * @return array<string, mixed>
+     */
+    public function githubDeviceStart(): array
+    {
+        $this->request->requireMethod('POST');
+        $clientId = $this->request->bodyString('clientId');
+        $syncIdentity = $this->request->bodyBool('syncIdentity');
+
+        return ['device' => $this->githubAuth()->startDeviceLogin($clientId, $syncIdentity)];
+    }
+
+    /**
+     * POST /api/github/device/poll — kiểm tra người dùng đã xác nhận trên trình duyệt chưa.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubDevicePoll(): array
+    {
+        $this->request->requireMethod('POST');
+
+        return $this->githubAuth()->pollDeviceLogin(new ConfigureGitIdentity($this->runner));
+    }
+
+    /**
+     * POST /api/github/device/cancel — hủy phiên chờ xác nhận trình duyệt.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubDeviceCancel(): array
+    {
+        $this->request->requireMethod('POST');
+
+        return $this->githubAuth()->cancelDeviceLogin();
+    }
+
+    private function githubAuth(): AuthenticateGitHub
+    {
+        return $this->github ?? new AuthenticateGitHub();
     }
 
     // Lấy thư mục người dùng đang chọn (không chọn thì dùng thư mục chạy máy chủ),

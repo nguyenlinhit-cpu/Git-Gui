@@ -4,7 +4,7 @@
       <button class="act-btn" data-side-tab="changes" title="Changes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7"/><path d="M18 10.5c0 4-3 5-9.5 6"/></svg><span id="badge-changes" class="act-badge" hidden>0</span></button>
       <button class="act-btn" data-side-tab="history" title="History"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></button>
       <button class="act-btn" type="button" data-side-tab="analysis" title="Phân tích Codebase"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><line x1="8.2" y1="7.2" x2="10.8" y2="15.8"/><line x1="15.8" y1="7.2" x2="13.2" y2="15.8"/><line x1="8.5" y1="6" x2="15.5" y2="6"/></svg></button>
-      <button class="act-btn" type="button" data-side-tab="upcoming" title="Chức năng tiếp theo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><line x1="17.5" y1="14" x2="17.5" y2="21"/><line x1="14" y1="17.5" x2="21" y2="17.5"/></svg></button>
+      <button class="act-btn" type="button" data-side-tab="github" title="GitHub"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg><span id="badge-github" class="gh-dot" hidden></span></button>
       <span class="act-spacer"></span>
       <button class="act-btn" type="button" onclick="document.getElementById('repo-modal').showModal()" title="Tài khoản / Repo">👤</button>
     </nav>
@@ -77,12 +77,73 @@
         </div>
       </section>
 
-      <section id="side-upcoming" class="side-section is-hidden">
+      <section id="side-github" class="side-section is-hidden">
         <div class="side-head">
-          <span class="side-title">TIẾP THEO</span>
+          <span class="side-title">GITHUB</span>
+          <button id="github-refresh" class="row-act" type="button" title="Làm mới trạng thái">↻</button>
         </div>
         <div class="side-body">
-          <div id="upcoming-placeholder" class="muted">Khu vực chờ chức năng tiếp theo.</div>
+          <div id="github-logged-out">
+            <p class="muted gh-intro">Đăng nhập GitHub qua trình duyệt giống GitHub CLI (nhận mã một lần và xác nhận trên <code>github.com/login/device</code>).</p>
+
+            <form id="github-device-form" class="gh-form">
+              <div id="github-client-id-wrap" class="gh-form">
+                <label for="github-client-id" class="muted">GitHub OAuth Client ID</label>
+                <input id="github-client-id" class="filter-input" type="text" autocomplete="off" spellcheck="false" placeholder="Ov23li... (hoặc đặt biến GITHUB_CLIENT_ID)">
+                <div class="muted gh-hint">Tạo miễn phí tại <code>github.com/settings/developers</code> → OAuth Apps → bật <strong>Enable Device Flow</strong>.</div>
+              </div>
+              <label class="gh-check">
+                <input id="github-sync-identity" type="checkbox" checked>
+                <span>Đồng bộ tên &amp; email sang Git config</span>
+              </label>
+              <button id="github-device-start-btn" class="btn btn-primary" type="submit">Đăng nhập bằng trình duyệt</button>
+              <button id="github-edit-client-btn" class="btn" type="button" hidden>Đổi OAuth Client ID</button>
+            </form>
+
+            <div id="github-device-box" class="gh-device-box" hidden>
+              <div class="muted">1. Sao chép mã xác nhận một lần:</div>
+              <div class="gh-code-row">
+                <code id="github-device-code" class="gh-device-code">----</code>
+                <button id="github-copy-code" class="btn" type="button">Chép mã</button>
+              </div>
+              <div class="muted">2. Mở trình duyệt và nhập mã trên GitHub:</div>
+              <a id="github-device-link" class="btn btn-primary gh-open-browser" href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">Mở trình duyệt GitHub ↗</a>
+              <div id="github-device-status" class="muted gh-meta-time">Đang chờ xác nhận trên trình duyệt…</div>
+              <button id="github-device-cancel" class="btn" type="button" style="width:100%;">Hủy đăng nhập</button>
+            </div>
+
+            <details class="gh-pat-details">
+              <summary class="muted">Hoặc đăng nhập bằng Token (PAT)</summary>
+              <form id="github-login-form" class="gh-form" style="margin-top:8px;">
+                <label for="github-token" class="muted">Personal Access Token</label>
+                <div class="gh-token-row">
+                  <input id="github-token" class="filter-input" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_... hoặc github_pat_...">
+                  <button id="github-toggle-token" class="btn" type="button" title="Hiện/ẩn token">Hiện</button>
+                </div>
+                <button id="github-login-btn" class="btn" type="submit">Đăng nhập bằng Token</button>
+              </form>
+            </details>
+          </div>
+
+          <div id="github-logged-in" hidden>
+            <div class="gh-card">
+              <img id="github-avatar" class="gh-avatar" alt="Avatar GitHub" hidden>
+              <div class="gh-profile-meta">
+                <div class="gh-name-row">
+                  <strong id="github-name"></strong>
+                  <span class="gh-status-pill">Đã đăng nhập</span>
+                </div>
+                <div id="github-login" class="muted"></div>
+                <div id="github-email" class="muted"></div>
+                <a id="github-profile-link" class="gh-link" target="_blank" rel="noopener noreferrer"></a>
+              </div>
+            </div>
+            <div id="github-logged-at" class="muted gh-meta-time"></div>
+            <button id="github-logout-btn" class="btn btn-danger" type="button" style="width:100%;">Đăng xuất</button>
+          </div>
+
+          <div id="github-result" class="msg-ok" hidden></div>
+          <div id="github-error" class="msg-error" hidden></div>
         </div>
       </section>
     </aside>

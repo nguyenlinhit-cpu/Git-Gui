@@ -2,6 +2,12 @@
 
 ## Đã xong
 
+- Tích hợp trực tiếp GitHub CLI (`gh auth login --web` qua `backend/src/GitHub/GitHubCliClient.php`) làm phương thức đăng nhập trình duyệt mặc định: bấm **Đăng nhập bằng trình duyệt** sẽ nhận ngay mã 8 ký tự và mở `github.com/login/device` mà không cần tạo OAuth App / Client ID, tự lưu phiên cách ly trong `~/.config/git-gui/gh` và hỗ trợ đăng xuất sạch. Vẫn giữ OAuth Device Flow (`GITHUB_CLIENT_ID`) và PAT làm phương án dự phòng khi máy không có `gh`.
+
+- Chuyển chức năng đăng nhập GitHub sang luồng đăng nhập trình duyệt (GitHub OAuth Device Flow giống GitHub CLI: xin mã xác nhận một lần, mở `github.com/login/device`, tự động poll trạng thái, hỗ trợ `GITHUB_CLIENT_ID` hoặc nhập Client ID lưu cục bộ ngoài repo, giữ thêm tùy chọn PAT dự phòng và nút Đăng xuất).
+
+- Thêm chức năng đăng nhập và đăng xuất GitHub (Personal Access Token) vào đúng vị trí biểu tượng thứ 5 dưới Phân tích Codebase (`backend/src/GitHub/`, 3 API `/api/github/{status,login,logout}`, lưu phiên ngoài repo với quyền `0600` không trả lại token về frontend, tùy chọn đồng bộ `user.name`/`user.email` sang Git config, và giao diện trong `#side-github` + `frontend/public/github/manage-github.js`).
+
 - Thêm biểu tượng thứ 5 (`upcoming` / `#side-upcoming`) ngay bên dưới biểu tượng Phân tích Codebase trên thanh điều hướng để chờ tính năng tiếp theo.
 
 - Khôi phục đầy đủ giao diện frontend phân tích codebase (`frontend/public/analysis/`, 19 tệp phẳng, 0 thư mục con) cùng tích hợp iframe toàn chiều ngang trong Git GUI (mặc định tự quét repo đang mở, nhắc mở repo khi chưa có, kèm sửa vùng bấm node/folder và `ResizeObserver`).

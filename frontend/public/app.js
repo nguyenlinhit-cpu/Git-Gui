@@ -129,7 +129,7 @@ function switchSideTab(name) {
     $('side-explorer').classList.toggle('is-hidden', name !== 'explorer');
     $('side-changes').classList.toggle('is-hidden', name !== 'changes');
     $('side-history').classList.toggle('is-hidden', name !== 'history');
-    $('side-upcoming').classList.toggle('is-hidden', name !== 'upcoming');
+    $('side-github').classList.toggle('is-hidden', name !== 'github');
 
     if (mainTabsBar) mainTabsBar.classList.toggle('is-hidden', isAnalysis);
     $('view-analysis').classList.toggle('is-hidden', !isAnalysis);
@@ -142,6 +142,9 @@ function switchSideTab(name) {
     }
 
     switchMainTab(lastMainTab);
+    if (name === 'github' && typeof loadGitHubStatus === 'function') {
+        loadGitHubStatus().catch((e) => showMsg($('github-error'), e.message, true));
+    }
     if (repoCwd === null) return;
     if (name === 'history' && !logLoadedOnce) loadLog(true).catch((e) => showMsg($('log-error'), e.message, true));
     if (name === 'explorer' && !explorerLoadedOnce) loadExplorerList().catch((e) => showMsg($('explorer-error'), e.message, true));
@@ -188,4 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('check-error')) showMsg($('check-error'), e.message, true);
     });
     loadIdentity().catch((e) => showMsg($("identity-error"), e.message, true));
+    if (typeof loadGitHubStatus === 'function') {
+        loadGitHubStatus().catch(() => {});
+    }
 });
