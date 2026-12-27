@@ -217,7 +217,7 @@ $('gh-issue-prev').addEventListener('click', () => {if (ghIssueContext?.page > 1
 $('gh-issue-next').addEventListener('click', () => {if (ghIssueContext) {ghIssueContext.page++;loadIssueList();}});
 $('gh-issue-detail-back').addEventListener('click', () => {if(ghIssueContext?.busy)return;showIssuePane('list');loadIssueList();});
 $('gh-issue-edit').addEventListener('click', () => {if (ghIssueContext?.issue?.canEdit) openIssueEditor(ghIssueContext.issue);});
-$('gh-issue-state-toggle').addEventListener('click', async () => {
+async function updateCurrentIssueState(changes) {
     const context = ghIssueContext;
     const current = context?.issue;
     const seq=context?.detailSeq;
@@ -227,8 +227,19 @@ $('gh-issue-state-toggle').addEventListener('click', async () => {
     $('gh-issue-state-toggle').disabled=true;
     $('gh-issue-edit').disabled=true;
     try {
-        const {issue}=await api('/api/github/issues/update',{owner:context.owner,repo:context.repo,number:current.number,state:current.state==='open'?'closed':'open'});
+        const {issue}=await api('/api/github/issues/update',{owner:context.owner,repo:context.repo,number:current.number,...changes});
         if(context===ghIssueContext&&seq===context.detailSeq&&context.pane==='detail'&&context.issue?.number===current.number)renderIssueDetail(issue);
     } catch(error) {if(context===ghIssueContext&&seq===context.detailSeq&&context.pane==='detail')showMsg($('gh-issues-error'),error.message,true);}
     finally {context.busy=false;if(context===ghIssueContext&&context.issue){$('gh-issue-state-toggle').disabled=!context.issue.canEdit;$('gh-issue-edit').disabled=!context.issue.canEdit;syncIssueCommentControls();}}
+}
+$('gh-issue-state-toggle').addEventListener('click',()=>{
+    const context=ghIssueContext;
+    const issue=context?.issue;
+    if(!issue)return;
+    if(issue.state==='closed')return updateCurrentIssueState({state:'open'});
+    if(issue.isOwner===true) {
+        const status=context.closeStatus||'Done';
+        return updateCurrentIssueState(context.options?.statusesSupported?{status}:{state:'closed',state_reason:status==='Not planned'?'not_planned':'completed'});
+    }
+    return updateCurrentIssueState({state:'closed'});
 });

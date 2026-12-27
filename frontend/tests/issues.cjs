@@ -39,7 +39,7 @@ const context=vm.createContext({$,URLSearchParams,Event:function(){},document:{c
         writes.push({url,body});if(fail)throw Error('Server refused');
         if(url==='/api/github/issues/create'){issue={...issue,...body,number:2,title:body.title,body:body.body,labels:body.labels.map(name=>options.labels.find(label=>label.name===name)),assignees:body.assignees};return {issue};}
         if(url==='/api/github/issues/comment'){if(resolveComment)return new Promise(resolve=>{resolveComment.resolve=resolve;});activities.push({event:'commented',author:'viewer',body:body.body,createdAt:'2026-12-28T05:00:00Z'});issue.comments++;return {comment:{id:9}};}
-        if(url==='/api/github/issues/update'){issue={...issue,...body};return {issue};}
+        if(url==='/api/github/issues/update'){issue={...issue,...body};if(body.status){issue.planningStatus=body.status;issue.state=['Done','Not planned','Duplicate'].includes(body.status)?'closed':'open';issue.stateReason=body.status==='Not planned'?'not_planned':body.status==='Duplicate'?'duplicate':issue.state==='closed'?'completed':'reopened';}else if(body.state){issue.planningStatus=null;issue.stateReason=body.state_reason||null;}return {issue};}
         if(url==='/api/github/labels/create'){const label={...body,archived:false};labels.push(label);options.labels=[...labels];return {label};}
         if(url==='/api/github/labels/update'){labels=labels.filter(label=>label.name!==body.original);labels.push({...body});options.labels=[...labels];return {label:body};}
         if(url==='/api/github/labels/delete'){labels=labels.filter(label=>label.name!==body.name);options.labels=[...labels];return {label:{name:body.name}};}
@@ -77,7 +77,16 @@ const event={preventDefault(){}};const tick=()=>new Promise(setImmediate);const 
     issue.isOwner=true;run('renderIssueDetail(ghIssueContext.issue)');await tick();assert.equal($('gh-issue-detail-sidebar').hidden,false);
     assert.equal($('gh-issue-detail-labels-edit').disabled,false);run('ghIssueContext.busy=true;syncIssueCommentControls()');assert.equal($('gh-issue-detail-labels-edit').disabled,true);run('ghIssueContext.busy=false;syncIssueCommentControls()');assert.equal($('gh-issue-detail-labels-edit').disabled,false);
     let stopped=false;$('gh-issue-detail-labels-edit').click({stopPropagation(){stopped=true;}});assert.equal(stopped,true);assert.equal($('gh-issue-labels-menu').open,true);$('gh-issue-cancel').click();
+    issue.planningStatus='Backlog';run('renderIssueDetail(ghIssueContext.issue)');await tick();assert.equal($('gh-issue-close-menu').hidden,false);assert.equal($('gh-issue-close-open-choices').children[1].disabled,true);
+    await $('gh-issue-close-open-choices').children[2].click();assert.equal(writes.at(-1).body.status,'Todo');assert.equal($('gh-issue-detail-state').textContent,'◉ Todo');
+    const beforeReason=writes.length;$('gh-issue-close-closed-choices').children[1].click();assert.equal(writes.length,beforeReason);assert.equal($('gh-issue-state-toggle').textContent,'Close as not planned');
+    await $('gh-issue-state-toggle').click();assert.equal(writes.at(-1).body.status,'Not planned');assert.equal($('gh-issue-detail-state').textContent,'✓ Not planned');
+    $('gh-issue-close-closed-choices').children[2].click();assert.equal($('gh-issue-duplicate-wrap').hidden,false);$('gh-issue-duplicate-number').value='2';const beforeDuplicate=writes.length;$('gh-issue-duplicate-confirm').click();assert.equal(writes.length,beforeDuplicate);assert.equal($('gh-issue-duplicate-error').hidden,false);
+    $('gh-issue-duplicate-number').value='1';await $('gh-issue-duplicate-confirm').click();assert.equal(writes.at(-1).body.status,'Duplicate');assert.equal(writes.at(-1).body.duplicateNumber,1);assert.equal($('gh-issue-detail-state').textContent,'✓ Duplicate');
+    fail=true;await $('gh-issue-close-open-choices').children[0].click();assert.match($('gh-issues-error').textContent,/Server refused/);assert.equal($('gh-issue-detail-state').textContent,'✓ Duplicate');fail=false;
+    await $('gh-issue-close-open-choices').children[2].click();issue.planningStatus=null;
     issue.isOwner=false;run('renderIssueDetail(ghIssueContext.issue)');await tick();assert.equal($('gh-issue-detail-sidebar').hidden,true);
+    assert.equal($('gh-issue-close-menu').hidden,true);
     $('gh-issue-comment-input').value='  ';$('gh-issue-comment-input').input();assert.equal($('gh-issue-comment-submit').disabled,true);
     $('gh-issue-comment-input').value='**New comment**';$('gh-issue-comment-input').input();assert.equal($('gh-issue-comment-submit').disabled,false);
     $('gh-issue-comment-preview-tab').click();assert.equal($('gh-issue-comment-preview-panel').hidden,false);assert.equal($('gh-issue-comment-write-panel').hidden,true);

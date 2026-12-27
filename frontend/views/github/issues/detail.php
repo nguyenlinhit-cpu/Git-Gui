@@ -42,7 +42,7 @@
         <p id="gh-issue-comment-permission" class="muted" role="status"></p>
         <p id="gh-issue-comment-error" class="msg-error" role="alert" hidden></p>
         <p id="gh-issue-comment-result" class="msg-ok" role="status" hidden></p>
-        <div class="gh-issue-editor-actions"><button id="gh-issue-state-toggle" class="btn" type="button" disabled>Close issue</button><button id="gh-issue-comment-submit" class="btn btn-commit" type="submit" disabled>Comment</button></div>
+        <div class="gh-issue-editor-actions"><div class="gh-issue-close-control"><button id="gh-issue-state-toggle" class="btn" type="button" disabled>Close issue</button><details id="gh-issue-close-menu" hidden><summary id="gh-issue-close-trigger" class="btn" aria-label="Chọn trạng thái issue" title="Chọn trạng thái issue">▾</summary><div class="gh-issue-close-popup"><div id="gh-issue-close-open-choices"></div><h4>Close issue as</h4><div id="gh-issue-close-closed-choices"></div><div id="gh-issue-duplicate-wrap" hidden><label for="gh-issue-duplicate-number">Issue gốc #</label><input id="gh-issue-duplicate-number" type="number" min="1" step="1" placeholder="Số issue gốc"><button id="gh-issue-duplicate-confirm" class="btn" type="button">Close as duplicate</button><p id="gh-issue-duplicate-error" role="alert" class="msg-error" hidden></p></div><p id="gh-issue-close-help" class="muted" role="status"></p></div></details></div><button id="gh-issue-comment-submit" class="btn btn-commit" type="submit" disabled>Comment</button></div>
       </form>
     </div>
     <aside id="gh-issue-detail-sidebar" class="gh-issue-sidebar" aria-label="Quản lý issue của chủ repo" hidden>

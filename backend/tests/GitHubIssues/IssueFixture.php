@@ -56,7 +56,7 @@ trait IssueFixture
             }
             if ($path === '/markdown') return ['status' => 200, 'body' => '<p><strong>Preview</strong></p>'];
             $suffix = substr($path, strlen('/repos/owner/repo/'));
-            if ($suffix === 'planning-statuses') return $this->statusesAvailable ? $this->response(array_map(static fn ($name) => ['name' => $name], ['Backlog', 'Todo', 'In progress', 'In review'])) : $this->response(['message' => 'Not found'], 404);
+            if ($suffix === 'planning-statuses') return $this->statusesAvailable ? $this->response(array_map(static fn ($name) => ['name' => $name], ['Backlog', 'Todo', 'In progress', 'In review', 'Done', 'Not planned', 'Duplicate'])) : $this->response(['message' => 'Not found'], 404);
             if (preg_match('~^issues/(\d+)/timeline$~', $suffix)) {
                 if ($this->timelineFailure) return $this->response(['message' => 'Timeline refused'], $this->timelineFailure);
                 return $this->response(array_is_list($this->timeline) ? array_slice($this->timeline, (((int) ($query['page'] ?? 1)) - 1) * 50, 50) : $this->timeline);
@@ -107,7 +107,7 @@ trait IssueFixture
     }
     private function issue(int $number, string $title, string $author, string $state = 'open'): array
     {
-        return ['number' => $number, 'title' => $title, 'body' => 'Description', 'state' => $state, 'user' => ['login' => $author],
+        return ['id' => 1000 + $number, 'number' => $number, 'title' => $title, 'body' => 'Description', 'state' => $state, 'user' => ['login' => $author],
             'labels' => [], 'assignees' => [], 'type' => null, 'comments' => 0, 'repository_url' => 'https://api.github.com/repos/owner/repo', 'html_url' => 'https://github.com/owner/repo/issues/' . $number];
     }
     private function applyIssue(array $item, array $payload): array
@@ -115,6 +115,7 @@ trait IssueFixture
         foreach (['title', 'body', 'state', 'state_reason'] as $field) if (array_key_exists($field, $payload)) $item[$field] = $payload[$field];
         if (array_key_exists('labels', $payload)) $item['labels'] = array_map(fn ($name) => $this->labels[$name], $payload['labels']);
         if (array_key_exists('assignees', $payload)) $item['assignees'] = array_map(static fn ($login) => ['login' => $login], $payload['assignees']);
+        if (array_key_exists('status', $payload)) $item['status'] = ['name' => $payload['status']];
         if (array_key_exists('type', $payload)) $item['type'] = $payload['type'] === null ? null : ['name' => $payload['type']];
         return $item;
     }

@@ -145,3 +145,19 @@
 .gh-issue-detail-navigation { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 #gh-issue-detail-pane :focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
 @media (max-width: 600px) { .gh-issue-detail-heading { flex-wrap: wrap; }#gh-issue-detail-title { font-size: 21px; }.gh-issue-activity { margin-left: 10px; padding-left: 18px; }.gh-issue-event-icon { left: -33px; }.gh-issue-conversation-header { font-size: 11px; } }
+
+.gh-issue-close-control { display: inline-flex; align-items: stretch; }
+.gh-issue-close-control:has(details:not([hidden])) > .btn { border-radius: 5px 0 0 5px; }
+#gh-issue-close-menu { position: relative; }
+#gh-issue-close-trigger { display: flex; align-items: center; list-style: none; height: 100%; border-left: 0; border-radius: 0 5px 5px 0; cursor: pointer; padding: 5px 8px; }
+#gh-issue-close-trigger::-webkit-details-marker { display: none; }
+#gh-issue-close-trigger[aria-disabled="true"] { opacity: .5; cursor: default; }
+.gh-issue-close-popup { position: absolute; right: 0; bottom: calc(100% + 5px); width: 210px; max-width: calc(100vw - 40px); padding: 6px 0; z-index: 25; background: #010409; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px #01040966; }
+.gh-issue-close-popup h4 { margin: 5px 0; padding: 10px 10px 4px; color: var(--muted); border-top: 1px solid var(--border); font-size: 11px; }
+.gh-issue-close-popup button[data-status] { display: flex; gap: 6px; align-items: center; width: 100%; padding: 6px 10px; border: 0; color: var(--text); background: transparent; font-size: 12px; cursor: pointer; text-align: left; }
+.gh-issue-close-popup button[data-status]:hover { background: #212830; }
+.gh-issue-close-popup button[data-status] > span:first-child { width: 13px; color: var(--muted); }
+.gh-issue-close-icon { font-size: 15px; width: 16px; }.gh-issue-close-icon.open { color: #3fb950; }.gh-issue-close-icon.closed { color: #a371f7; }
+#gh-issue-duplicate-wrap { padding: 10px; border-top: 1px solid var(--border); font-size: 12px; }
+#gh-issue-duplicate-number { display: block; width: 100%; margin: 8px 0; }
+#gh-issue-close-help { font-size: 11px; padding: 0 10px; margin: 5px 0; }#gh-issue-close-help:empty { display: none; }

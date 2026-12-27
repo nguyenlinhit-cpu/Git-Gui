@@ -20,6 +20,7 @@ function issueUserAvatar(login) {
 function syncIssueCommentControls() {
     const context=ghIssueContext;
     const issue=context?.issue;
+    renderIssueCloseMenu();
     const allowed=issue?.canComment===true&&!context.busy;
     $('gh-issue-comment-input').disabled=!allowed;
     $('gh-issue-comment-submit').disabled=!allowed||!$('gh-issue-comment-input').value.trim();
@@ -65,6 +66,7 @@ function renderIssueDiscussion(issue) {
         if(!link.hidden)link.href=issue.url;else link.removeAttribute('href');
     }
     if(context.commentNumber!==issue.number) {
+        context.closeStatus='Done';$('gh-issue-duplicate-number').value='';$('gh-issue-duplicate-wrap').hidden=true;
         context.commentNumber=issue.number;$('gh-issue-comment-input').value='';
         hideMsg($('gh-issue-comment-error'));hideMsg($('gh-issue-comment-result'));
         setIssueCommentTab(false);
@@ -203,4 +205,59 @@ $('gh-issue-comment-form').addEventListener('submit',async event=>{
             $('gh-issue-edit').disabled=!context.issue?.canEdit;$('gh-issue-state-toggle').disabled=!context.issue?.canEdit;
         }
     }
+});
+
+function renderIssueCloseMenu() {
+    const context=ghIssueContext;
+    const issue=context?.issue;
+    const menu=$('gh-issue-close-menu');
+    menu.hidden=issue?.isOwner!==true;
+    $('gh-issue-close-trigger').setAttribute('aria-disabled',String(context?.busy||!issue?.canEdit));
+    if(context?.busy||!issue?.canEdit||menu.hidden)menu.open=false;
+    if(!issue)return;
+    $('gh-issue-state-toggle').textContent=issue.state==='closed'?'Reopen issue':context.closeStatus==='Not planned'?'Close as not planned':'Close issue';
+    $('gh-issue-close-help').textContent=context.options?.statusesSupported?'':'Repository chưa hỗ trợ trạng thái mở chi tiết.';
+    const icons={'Draft':'◌','Backlog':'⊙','Todo':'◔','In progress':'◑','In review':'◉','Done':'✓','Not planned':'⊘','Duplicate':'⊘'};
+    for(const [group,names] of [['open',['Draft','Backlog','Todo','In progress','In review']],['closed',['Done','Not planned','Duplicate']]]) {
+        const list=$('gh-issue-close-'+group+'-choices');list.replaceChildren();
+        for(const status of names) {
+            const button=document.createElement('button');button.type='button';button.dataset.status=status;
+            const current=issue.planningStatus||(issue.state==='closed'?(issue.stateReason==='not_planned'?'Not planned':issue.stateReason==='duplicate'?'Duplicate':'Done'):'Backlog');
+            button.disabled=context.busy||!issue.canEdit||issue.isOwner!==true||(group==='open'&&(!context.options?.statusesSupported||!context.options.statuses.includes(status)||current===status));
+            const selected=group==='closed'&&(issue.state==='closed'?current===status:(context.closeStatus||'Done')===status);
+            button.setAttribute('aria-pressed',String(selected));
+            const check=document.createElement('span');check.textContent=selected?'✓':'';
+            const icon=document.createElement('span');icon.className='gh-issue-close-icon '+(group==='open'&&status!=='Draft'?'open':status==='Done'?'closed':'muted');icon.textContent=icons[status];
+            button.append(check,icon,status);
+            button.addEventListener('click',()=>{
+                if(button.disabled)return;
+                if(status==='Duplicate') {
+                    $('gh-issue-duplicate-wrap').hidden=false;hideMsg($('gh-issue-duplicate-error'));$('gh-issue-duplicate-number').focus();return;
+                }
+                menu.open=false;$('gh-issue-duplicate-wrap').hidden=true;
+                if(group==='open'||issue.state==='closed')return updateCurrentIssueState(context.options?.statusesSupported?{status}:{state:'closed',state_reason:status==='Not planned'?'not_planned':'completed'});
+                context.closeStatus=status;renderIssueCloseMenu();$('gh-issue-state-toggle').focus();
+            });
+            list.appendChild(button);
+        }
+    }
+}
+
+$('gh-issue-close-menu').addEventListener('toggle',()=>{
+    if(ghIssueContext?.busy||!ghIssueContext?.issue?.canEdit||ghIssueContext?.issue?.isOwner!==true)$('gh-issue-close-menu').open=false;
+});
+$('gh-issue-close-menu').addEventListener('keydown',event=>{
+    if(event.key==='Escape'){$('gh-issue-close-menu').open=false;$('gh-issue-close-trigger').focus();}
+});
+document.addEventListener('click',event=>{const menu=$('gh-issue-close-menu');if(menu.open&&!menu.contains(event.target))menu.open=false;});
+$('gh-issue-duplicate-confirm').addEventListener('click',()=>{
+    const context=ghIssueContext;
+    if(context?.busy||context?.issue?.isOwner!==true||!context.issue.canEdit)return;
+    const value=$('gh-issue-duplicate-number').value;
+    const number=Number(value);
+    if(!/^[0-9]+$/.test(value)||!Number.isSafeInteger(number)||number<1||number===context.issue.number) {
+        showMsg($('gh-issue-duplicate-error'),'Nhập số issue gốc hợp lệ, khác issue hiện tại.',true);return;
+    }
+    $('gh-issue-close-menu').open=false;
+    return updateCurrentIssueState({...(context.options?.statusesSupported?{status:'Duplicate'}:{state:'closed',state_reason:'duplicate'}),duplicateNumber:number});
 });
