@@ -69,6 +69,7 @@ function clearRepoPanelState() {
     $('commit-hint').textContent = '';
     if (typeof lastAnalysisDir !== 'undefined') lastAnalysisDir = null;
     if (typeof syncAnalysisState === 'function') syncAnalysisState();
+    if (typeof syncGitHubWorkspaceState === 'function') syncGitHubWorkspaceState();
 }
 
 async function loadCheck() {
@@ -89,7 +90,10 @@ async function loadCheck() {
     }
     if (seq !== repoSeq) return;
 
-    if (data.allowedRoots) $('roots').textContent = 'Thư mục được phép: ' + data.allowedRoots.join(', ');
+    if (data.allowedRoots) {
+        window.allowedRoots = data.allowedRoots;
+        $('roots').textContent = 'Thư mục được phép: ' + data.allowedRoots.join(', ');
+    }
     if (!data.ok) {
         clearRepoPanelState();
         $('workspace').classList.remove('is-hidden');
@@ -144,6 +148,7 @@ async function loadCheck() {
     if (activeSide === 'explorer' || explorerLoadedOnce) loadExplorerList().catch((e) => showMsg($('explorer-error'), e.message, true));
     if (activeSide === 'history' || logLoadedOnce) loadLog(true).catch((e) => showMsg($('log-error'), e.message, true));
     if (activeSide === 'analysis' && typeof openAnalysisView === 'function') openAnalysisView(false);
+    if (typeof syncGitHubWorkspaceState === 'function') syncGitHubWorkspaceState();
     setStatus('ok', `Đã mở repo: ${data.cwd}`);
 }
 

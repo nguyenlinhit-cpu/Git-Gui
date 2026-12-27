@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Mở rộng tab **GitHub** (`#side-github`, `manage-github.js`) và backend (`backend/src/GitHub/Repositories/`, `backend/src/Git/Remote/SyncRemoteRepository.php`) thêm 4 API `/api/github/repos`, `/api/github/clone`, `/api/github/publish`, `/api/remote/sync` để xem danh sách repo GitHub, clone repo về thư mục được phép, đăng repo local lên GitHub và chạy `fetch`/`pull`/`push` ngay trong app.
+
 - Đóng gói toàn bộ dự án (Git GUI + Phân tích Codebase + Đăng nhập/Đăng xuất GitHub qua `gh`) vào Docker image `git-gui:latest`. Cập nhật `Dockerfile` (cài `git`, `gh`, `ca-certificates`, cấu hình `post_max_size=40M`/`memory_limit=256M`, `HEALTHCHECK`, bỏ `zenity` không dùng trong container headless), `compose.yaml` (hỗ trợ `PORT`, `GITHUB_CLIENT_ID`, `GIT_GUI_ALLOWED_ROOTS`, lưu cả `gitconfig` và phiên GitHub vào volume `git-config`), `.dockerignore` và `README.md`. Đã build thành công `git-gui:latest`, chạy toàn bộ 52 test PHPUnit (365 assertion) với user `1000:1000` và smoke test HTTP thật (`/`, `/analysis/index.html`, `/api/check`, `/api/analysis/scan`, `/api/github/status` trả `cliAvailable: true`) bên trong container đều qua.
 
 - Tích hợp trực tiếp GitHub CLI (`gh auth login --web` qua `backend/src/GitHub/GitHubCliClient.php`) làm phương thức đăng nhập trình duyệt mặc định: bấm **Đăng nhập bằng trình duyệt** sẽ nhận ngay mã 8 ký tự và mở `github.com/login/device` mà không cần tạo OAuth App / Client ID, tự lưu phiên cách ly trong `~/.config/git-gui/gh` và hỗ trợ đăng xuất sạch. Vẫn giữ OAuth Device Flow (`GITHUB_CLIENT_ID`) và PAT làm phương án dự phòng khi máy không có `gh`.

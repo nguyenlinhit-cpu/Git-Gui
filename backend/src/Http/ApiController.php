@@ -18,12 +18,16 @@ use App\Git\GitRunner;
 use App\Git\History\LogEntry;
 use App\Git\History\ReadCommitHistory;
 use App\Git\Identity\ConfigureGitIdentity;
+use App\Git\Remote\SyncRemoteRepository;
 use App\Git\RepositoryFiles\BrowseRepositoryFiles;
 use App\Git\RepositoryFiles\RestoreRepositoryFiles;
 use App\Git\Setup\InitializeRepository;
 use App\Git\WorkingTree\ReadWorkingTreeStatus;
 use App\Git\WorkingTree\StageChanges;
 use App\GitHub\AuthenticateGitHub;
+use App\GitHub\Repositories\CloneGitHubRepository;
+use App\GitHub\Repositories\ListGitHubRepositories;
+use App\GitHub\Repositories\PublishGitHubRepository;
 use App\Machine\Directories\DirectoryBrowser;
 use App\Machine\Directories\DirectoryException;
 use App\Machine\Directories\PathGuard;
@@ -67,6 +71,10 @@ final class ApiController
         '/api/github/device/start' => 'githubDeviceStart',
         '/api/github/device/poll' => 'githubDevicePoll',
         '/api/github/device/cancel' => 'githubDeviceCancel',
+        '/api/github/repos' => 'githubRepos',
+        '/api/github/clone' => 'githubClone',
+        '/api/github/publish' => 'githubPublish',
+        '/api/remote/sync' => 'remoteSync',
     ];
 
     /**
@@ -516,6 +524,92 @@ final class ApiController
         $this->request->requireMethod('POST');
 
         return $this->githubAuth()->cancelDeviceLogin();
+    }
+
+    /**
+     * GET /api/github/repos — danh sách repository GitHub của tài khoản đã đăng nhập.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubRepos(): array
+    {
+        $this->request->requireMethod('GET');
+
+        return [
+            'repos' => (new ListGitHubRepositories())->run(
+                $this->request->queryInt('limit', 30),
+            ),
+        ];
+    }
+
+    /**
+     * POST /api/github/clone — clone repository GitHub về thư mục được phép.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubClone(): array
+    {
+        $this->request->requireMethod('POST');
+        $parentRaw = $this->request->bodyString('parentDir') ?? '';
+        if ($parentRaw === '') {
+            throw new HttpException('Cần chọn thư mục đích để clone repository.');
+        }
+
+        $parentDir = $this->guard->resolve($parentRaw);
+        $cloned = (new CloneGitHubRepository(null, null, $this->runner))->run(
+            $this->request->bodyString('repo') ?? '',
+            $parentDir,
+            $this->request->bodyString('folderName'),
+        );
+        $cloned['path'] = $this->guard->resolve($cloned['path']);
+
+        return ['clone' => $cloned];
+    }
+
+    /**
+     * POST /api/github/publish — tạo repository trên GitHub từ repo local hiện tại.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubPublish(): array
+    {
+        $this->request->requireMethod('POST');
+        $repo = $this->repository();
+        $body = $this->request->json();
+        $push = array_key_exists('push', $body) ? $this->request->bodyBool('push') : true;
+
+        return [
+            'publish' => (new PublishGitHubRepository())->run(
+                $repo,
+                $this->request->bodyString('name') ?? '',
+                $this->request->bodyString('visibility') ?? 'private',
+                $push,
+            ),
+        ];
+    }
+
+    /**
+     * /api/remote/sync — GET: liệt kê remote & nhánh; POST: chạy fetch / pull / push.
+     *
+     * @return array<string, mixed>
+     */
+    public function remoteSync(): array
+    {
+        $this->request->requireMethod('GET', 'POST');
+        $service = new SyncRemoteRepository($this->repository());
+
+        if ($this->request->method() === 'GET') {
+            return ['remote' => $service->info()];
+        }
+
+        return [
+            'sync' => $service->sync(
+                $this->request->bodyString('action') ?? '',
+                $this->request->bodyString('remote') ?? 'origin',
+                $this->request->bodyString('branch'),
+                $this->request->bodyBool('setUpstream'),
+            ),
+        ];
     }
 
     private function githubAuth(): AuthenticateGitHub

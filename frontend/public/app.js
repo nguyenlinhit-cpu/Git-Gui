@@ -165,6 +165,11 @@ function switchMainTab(name) {
 }
 
 $('analysis-choose-repo').addEventListener('click', () => $('browse-open')?.click());
+$('not-repo-github')?.addEventListener('click', () => {
+    $('not-repo-card').hidden = true;
+    $('workspace').classList.remove('is-hidden');
+    switchSideTab('github');
+});
 
 sideTabBtns.forEach((btn) => btn.addEventListener('click', () => switchSideTab(btn.dataset.sideTab)));
 mainTabBtns.forEach((btn) => btn.addEventListener('click', () => {
