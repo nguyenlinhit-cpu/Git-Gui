@@ -12,6 +12,8 @@ use App\GitHub\GitHubApiClient;
 use App\GitHub\GitHubCliClient;
 use App\GitHub\GitHubException;
 use App\GitHub\GitHubSessionStore;
+use App\GitHub\ListGitHubRepositories;
+use App\GitHub\ReadGitHubRepository;
 use App\Http\ApiController;
 use App\Http\HttpException;
 use App\Http\Request;
@@ -347,6 +349,411 @@ SH
         $afterLogout = $auth->logout();
         self::assertFalse($afterLogout['authenticated']);
         self::assertFileDoesNotExist($this->tmpDir . '/gh/hosts.yml');
+    }
+
+    public function testListGitHubRepositoriesSupportsTokenCliAndRequiresLogin(): void
+    {
+        $store = new GitHubSessionStore($this->sessionFile);
+        $client = new GitHubApiClient(static function (string $url): array {
+            if (str_contains($url, '/user/repos')) {
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        [
+                            'name' => 'git-gui',
+                            'full_name' => 'dev/git-gui',
+                            'description' => 'Local PHP Git GUI',
+                            'private' => false,
+                            'fork' => false,
+                            'language' => 'PHP',
+                            'default_branch' => 'main',
+                            'stargazers_count' => 12,
+                            'pushed_at' => '2026-12-27T10:00:00Z',
+                            'html_url' => 'https://github.com/dev/git-gui',
+                            'clone_url' => 'https://github.com/dev/git-gui.git',
+                        ],
+                        [
+                            'name' => 'secret-notes',
+                            'full_name' => 'dev/secret-notes',
+                            'description' => null,
+                            'private' => true,
+                            'fork' => false,
+                            'language' => null,
+                            'default_branch' => 'main',
+                            'stargazers_count' => 0,
+                            'updated_at' => '2026-12-26T08:00:00Z',
+                            'html_url' => 'https://github.com/dev/secret-notes',
+                            'clone_url' => 'https://github.com/dev/secret-notes.git',
+                        ],
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
+
+            return ['status' => 200, 'body' => '{"login":"dev","name":"Dev","email":"dev@example.com"}'];
+        });
+        $listService = new ListGitHubRepositories($client, $store, new GitHubCliClient('', $this->tmpDir));
+
+        // Chưa đăng nhập -> 401
+        try {
+            $listService->run();
+            self::fail('Phải báo 401 khi chưa đăng nhập.');
+        } catch (GitHubException $ex) {
+            self::assertSame(401, $ex->status);
+        }
+
+        // Đăng nhập bằng token -> liệt kê đúng danh sách repo
+        $store->save('ghp_valid_token', ['login' => 'dev', 'name' => 'Dev', 'email' => 'dev@example.com', 'avatarUrl' => '', 'profileUrl' => 'https://github.com/dev'], '2026-12-27T10:00:00Z');
+        $repos = $listService->run();
+        self::assertCount(2, $repos);
+        self::assertSame('git-gui', $repos[0]['name']);
+        self::assertFalse($repos[0]['private']);
+        self::assertSame('PHP', $repos[0]['language']);
+        self::assertSame(12, $repos[0]['stars']);
+        self::assertTrue($repos[1]['private']);
+
+        // Kiểm tra qua ApiController::githubRepos()
+        $guard = new PathGuard([$this->tmpDir]);
+        $ctrl = new ApiController(
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/api/github/repos'], []),
+            $guard,
+            new GitLocator([]),
+            new GitRunner('git', 5),
+            $this->tmpDir,
+            null,
+            $listService,
+        );
+        $apiResp = $ctrl->githubRepos();
+        self::assertCount(2, $apiResp['repos']);
+
+        // Sai method POST -> 405
+        try {
+            (new ApiController(
+                new Request(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/api/github/repos'], [], '{}'),
+                $guard,
+                new GitLocator([]),
+                new GitRunner('git', 5),
+                $this->tmpDir,
+                null,
+                $listService,
+            ))->githubRepos();
+            self::fail('POST /api/github/repos phải trả 405.');
+        } catch (HttpException $ex) {
+            self::assertSame(405, $ex->status);
+        }
+    }
+
+    public function testReadGitHubRepositoryOverviewFileAndValidation(): void
+    {
+        $store = new GitHubSessionStore($this->sessionFile);
+        $store->save('ghp_reader_token', ['login' => 'linh', 'name' => 'Linh', 'email' => null, 'avatarUrl' => '', 'profileUrl' => 'https://github.com/linh'], '2026-12-27T10:00:00Z');
+
+        $client = new GitHubApiClient(static function (string $url): array {
+            if (str_ends_with($url, '/repos/linh/Git-Gui')) {
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        'name' => 'Git-Gui',
+                        'full_name' => 'linh/Git-Gui',
+                        'description' => 'Công cụ Git GUI viết bằng PHP',
+                        'private' => false,
+                        'default_branch' => 'main',
+                        'stargazers_count' => 2,
+                        'subscribers_count' => 1,
+                        'forks_count' => 1,
+                        'license' => ['name' => 'MIT License', 'spdx_id' => 'MIT'],
+                        'owner' => ['login' => 'linh', 'avatar_url' => 'https://avatars.githubusercontent.com/u/1'],
+                        'html_url' => 'https://github.com/linh/Git-Gui',
+                        'clone_url' => 'https://github.com/linh/Git-Gui.git',
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
+            if (str_contains($url, '/contents/README.md')) {
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        'name' => 'README.md',
+                        'path' => 'README.md',
+                        'type' => 'file',
+                        'size' => 14,
+                        'encoding' => 'base64',
+                        'content' => base64_encode("# Git GUI\nHi!\n"),
+                        'html_url' => 'https://github.com/linh/Git-Gui/blob/main/README.md',
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
+            if (str_contains($url, '/contents?ref=')) {
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        ['name' => 'README.md', 'path' => 'README.md', 'type' => 'file', 'size' => 14],
+                        ['name' => 'backend', 'path' => 'backend', 'type' => 'dir', 'size' => 0],
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
+            if (str_contains($url, '/commits?sha=features')) {
+                return [
+                    'status' => 200,
+                    'body' => json_encode([[
+                        'sha' => 'bbbb111222333444',
+                        'commit' => ['message' => 'Thêm script Python', 'author' => ['name' => 'Linh', 'date' => '2026-12-27T09:00:00Z']],
+                        'author' => ['login' => 'linh', 'avatar_url' => 'https://avatars.githubusercontent.com/u/1'],
+                    ]], JSON_THROW_ON_ERROR),
+                ];
+            }
+            if (str_contains($url, '/git/trees/bbbb111222333444?recursive=1')) {
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        'tree' => [
+                            ['path' => 'app.py', 'type' => 'blob', 'size' => 600],
+                            ['path' => 'index.php', 'type' => 'blob', 'size' => 400],
+                            ['path' => 'vendor/lib.php', 'type' => 'blob', 'size' => 9000],
+                            ['path' => 'assets/lib.min.js', 'type' => 'blob', 'size' => 5000],
+                            ['path' => 'README.md', 'type' => 'blob', 'size' => 300],
+                        ],
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
+            if (str_contains($url, '/git/trees/cccc999888777666?recursive=1')) {
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        'tree' => [
+                            ['path' => 'src/main.zig', 'type' => 'blob', 'size' => 500],
+                            ['path' => 'build.zig.zon', 'type' => 'blob', 'size' => 100],
+                            ['path' => 'setup.iss', 'type' => 'blob', 'size' => 200],
+                            ['path' => 'run.bat', 'type' => 'blob', 'size' => 100],
+                            ['path' => 'Makefile', 'type' => 'blob', 'size' => 50],
+                            ['path' => 'views/home.blade.php', 'type' => 'blob', 'size' => 50],
+                        ],
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
+            if (str_contains($url, '/commits?')) {
+                return [
+                    'status' => 200,
+                    'body' => json_encode([[
+                        'sha' => 'a5105c61234567890',
+                        'commit' => ['message' => "Tái cấu trúc dự án\nChi tiết", 'author' => ['name' => 'Linh', 'date' => '2026-12-27T08:00:00Z']],
+                        'author' => ['login' => 'linh', 'avatar_url' => 'https://avatars.githubusercontent.com/u/1'],
+                    ]], JSON_THROW_ON_ERROR),
+                ];
+            }
+            if (str_contains($url, '/branches?')) {
+                return [
+                    'status' => 200,
+                    'body' => json_encode([
+                        ['name' => 'main', 'commit' => ['sha' => 'a5105c61234567890']],
+                        ['name' => 'features', 'commit' => ['sha' => 'bbbb111222333444']],
+                        ['name' => 'UX/UI-(-zig)', 'commit' => ['sha' => 'cccc999888777666']],
+                    ], JSON_THROW_ON_ERROR),
+                ];
+            }
+            if (str_contains($url, '/tags?')) {
+                return ['status' => 200, 'body' => '[{"name":"v1.0.0"}]'];
+            }
+            if (str_contains($url, '/contributors?')) {
+                return ['status' => 200, 'body' => '[{"login":"linh","avatar_url":"https://avatars.githubusercontent.com/u/1","contributions":15,"html_url":"https://github.com/linh"}]'];
+            }
+            if (str_ends_with($url, '/languages')) {
+                return ['status' => 200, 'body' => '{"PHP":800,"JavaScript":200}'];
+            }
+
+            return ['status' => 404, 'body' => '{"message":"Not Found"}'];
+        });
+
+        $reader = new ReadGitHubRepository($client, $store, new GitHubCliClient('', $this->tmpDir));
+        $guard = new PathGuard([$this->tmpDir]);
+
+        $overview = (new ApiController(
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/api/github/repo'], ['owner' => 'linh', 'repo' => 'Git-Gui']),
+            $guard,
+            new GitLocator([]),
+            new GitRunner('git', 5),
+            $this->tmpDir,
+            null,
+            null,
+            $reader,
+        ))->githubRepo();
+
+        self::assertSame('Git-Gui', $overview['repository']['name']);
+        self::assertSame('MIT License', $overview['repository']['license']);
+        self::assertSame('main', $overview['branch']);
+        self::assertSame(['main', 'features', 'UX/UI-(-zig)'], $overview['branches']);
+        self::assertSame(1, $overview['tagsCount']);
+        self::assertSame('a5105c6', $overview['latestCommit']['shortSha']);
+        // Thư mục được xếp trước tệp
+        self::assertSame('backend', $overview['entries'][0]['name']);
+        self::assertSame('dir', $overview['entries'][0]['type']);
+        self::assertSame('README.md', $overview['entries'][1]['name']);
+        self::assertSame("# Git GUI\nHi!\n", $overview['readme']['content']);
+        self::assertSame('PHP', $overview['languages'][0]['name']);
+        self::assertSame(80.0, $overview['languages'][0]['percent']);
+        self::assertSame('#4F5D95', $overview['languages'][0]['color']);
+
+        // Đổi sang nhánh features -> Languages tính riêng theo cây tệp nhánh features (bỏ qua vendor/ và .min.js)
+        $featureOverview = $reader->readOverview('linh', 'Git-Gui', 'features', '');
+        self::assertSame('features', $featureOverview['branch']);
+        self::assertCount(2, $featureOverview['languages']);
+        self::assertSame('Python', $featureOverview['languages'][0]['name']);
+        self::assertSame(60.0, $featureOverview['languages'][0]['percent']);
+        self::assertSame('#3572A5', $featureOverview['languages'][0]['color']);
+        self::assertSame('PHP', $featureOverview['languages'][1]['name']);
+        self::assertSame(40.0, $featureOverview['languages'][1]['percent']);
+
+        // Đổi sang nhánh có dấu `/` và các ngôn ngữ Linguist đầy đủ (.zig, .zig.zon, .iss, .bat, Makefile, .blade.php)
+        $zigOverview = $reader->readOverview('linh', 'Git-Gui', 'UX/UI-(-zig)', '');
+        self::assertSame('UX/UI-(-zig)', $zigOverview['branch']);
+        $zigByName = [];
+        foreach ($zigOverview['languages'] as $l) {
+            $zigByName[$l['name']] = $l;
+        }
+        self::assertSame(60.0, $zigByName['Zig']['percent']);
+        self::assertSame('#ec915c', $zigByName['Zig']['color']);
+        self::assertSame(20.0, $zigByName['Inno Setup']['percent']);
+        self::assertSame(10.0, $zigByName['Batchfile']['percent']);
+        self::assertSame(5.0, $zigByName['Makefile']['percent']);
+        self::assertSame(5.0, $zigByName['Blade']['percent']);
+
+        // Đọc tệp qua /api/github/file
+        $fileResp = (new ApiController(
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/api/github/file'], ['owner' => 'linh', 'repo' => 'Git-Gui', 'path' => 'README.md', 'ref' => 'main']),
+            $guard,
+            new GitLocator([]),
+            new GitRunner('git', 5),
+            $this->tmpDir,
+            null,
+            null,
+            $reader,
+        ))->githubFile();
+        self::assertFalse($fileResp['file']['isBinary']);
+        self::assertSame("# Git GUI\nHi!\n", $fileResp['file']['content']);
+
+        // Chặn path traversal / owner sai -> 400
+        try {
+            $reader->readFile('linh', 'Git-Gui', '../secret.txt', 'main');
+            self::fail('Phải chặn path traversal.');
+        } catch (GitHubException $ex) {
+            self::assertSame(400, $ex->status);
+        }
+    }
+
+    public function testDownloadZipAndCloneSpecificBranch(): void
+    {
+        $store = new GitHubSessionStore($this->tmpDir . '/github.json');
+        $store->save('ghp_valid_token_1234567890', [
+            'login' => 'linh',
+            'name' => 'Linh',
+            'email' => 'linh@example.com',
+            'avatarUrl' => '',
+            'profileUrl' => 'https://github.com/linh',
+        ], 'pat');
+
+        $capturedUrl = null;
+        $fakeZipBytes = "PK\x03\x04fake-zip-archive-bytes";
+        $client = new GitHubApiClient(static function (string $url) use (&$capturedUrl, $fakeZipBytes): array {
+            $capturedUrl = $url;
+            if (str_contains($url, '/repos/linh/Git-Gui/zipball/UX/UI-')) {
+                return ['status' => 200, 'body' => $fakeZipBytes];
+            }
+
+            return ['status' => 404, 'body' => '{"message":"Not Found"}'];
+        });
+
+        $reader = new ReadGitHubRepository($client, $store, new GitHubCliClient('', $this->tmpDir));
+        $guard = new PathGuard([$this->tmpDir]);
+        $runner = new GitRunner('git', 20);
+
+        // 1. Tải ZIP qua /api/github/zip -> tên tệp là <repo>-<nhánh>.zip (khử ký tự `/` an toàn)
+        $zipResp = (new ApiController(
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/api/github/zip'], [
+                'owner' => 'linh',
+                'repo' => 'Git-Gui',
+                'ref' => 'UX/UI-(-trí)',
+            ]),
+            $guard,
+            new GitLocator([]),
+            $runner,
+            $this->tmpDir,
+            null,
+            null,
+            $reader,
+        ))->githubZip();
+
+        self::assertArrayHasKey('__binary', $zipResp);
+        self::assertSame('application/zip', $zipResp['__binary']['contentType']);
+        self::assertSame('Git-Gui-UX-UI-(-trí).zip', $zipResp['__binary']['filename']);
+        self::assertSame($fakeZipBytes, $zipResp['__binary']['body']);
+        self::assertIsString($capturedUrl);
+        self::assertStringContainsString('/zipball/UX/', $capturedUrl);
+
+        // 2. Clone thực tế một nhánh cụ thể từ repo Git cục bộ giả lập remote
+        $remoteDir = $this->tmpDir . '/remote-origin';
+        mkdir($remoteDir, 0777, true);
+        self::assertTrue($runner->run(['init', '-b', 'main'], $remoteDir)->isSuccess());
+        self::assertTrue($runner->run(['config', 'user.name', 'Test'], $remoteDir)->isSuccess());
+        self::assertTrue($runner->run(['config', 'user.email', 'test@example.com'], $remoteDir)->isSuccess());
+        file_put_contents($remoteDir . '/main-only.txt', "main\n");
+        self::assertTrue($runner->run(['add', '.'], $remoteDir)->isSuccess());
+        self::assertTrue($runner->run(['commit', '-m', 'Initial main'], $remoteDir)->isSuccess());
+
+        self::assertTrue($runner->run(['checkout', '-b', 'features/clone-test'], $remoteDir)->isSuccess());
+        unlink($remoteDir . '/main-only.txt');
+        file_put_contents($remoteDir . '/feature.txt', "feature branch\n");
+        self::assertTrue($runner->run(['add', '-A'], $remoteDir)->isSuccess());
+        self::assertTrue($runner->run(['commit', '-m', 'Feature commit'], $remoteDir)->isSuccess());
+        self::assertTrue($runner->run(['checkout', 'main'], $remoteDir)->isSuccess());
+
+        $destParent = $this->tmpDir . '/clones';
+        mkdir($destParent, 0777, true);
+
+        $cloned = $reader->cloneBranch($runner, 'linh', 'Git-Gui', 'features/clone-test', $destParent, $remoteDir);
+        self::assertSame('Git-Gui-features-clone-test', $cloned['folderName']);
+        self::assertSame('features/clone-test', $cloned['branch']);
+        self::assertFileExists($cloned['path'] . '/feature.txt');
+        self::assertFileDoesNotExist($cloned['path'] . '/main-only.txt');
+        self::assertSame('features/clone-test', trim($runner->run(['branch', '--show-current'], $cloned['path'])->stdout));
+
+        // Clone trùng thư mục đích -> báo 409 để không ghi đè
+        try {
+            $reader->cloneBranch($runner, 'linh', 'Git-Gui', 'features/clone-test', $destParent, $remoteDir);
+            self::fail('Phải từ chối khi thư mục đích đã tồn tại.');
+        } catch (GitHubException $ex) {
+            self::assertSame(409, $ex->status);
+        }
+
+        // 3. Khi không truyền targetDir, POST /api/github/clone tự chọn/tạo thư mục Downloads
+        $prevXdgDownload = getenv('XDG_DOWNLOAD_DIR');
+        $fakeDownloads = $this->tmpDir . '/Downloads';
+        putenv('XDG_DOWNLOAD_DIR=' . $fakeDownloads);
+        try {
+            // Tạo sẵn thư mục đích trong Downloads để xác nhận endpoint trỏ đúng vào Downloads (409) mà không cần mạng GitHub
+            mkdir($fakeDownloads . '/Git-Gui-main', 0777, true);
+            $ctrl = new ApiController(
+                new Request(
+                    ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/api/github/clone'],
+                    [],
+                    json_encode(['owner' => 'linh', 'repo' => 'Git-Gui', 'ref' => 'main'], JSON_THROW_ON_ERROR),
+                ),
+                $guard,
+                new GitLocator([]),
+                $runner,
+                $this->tmpDir,
+                null,
+                null,
+                $reader,
+            );
+            try {
+                $ctrl->githubClone();
+                self::fail('Phải báo 409 vì thư mục đích trong Downloads đã tồn tại.');
+            } catch (GitHubException $ex) {
+                self::assertSame(409, $ex->status);
+                self::assertStringContainsString('Downloads', $ex->getMessage());
+                self::assertStringContainsString('Git-Gui-main', $ex->getMessage());
+            }
+        } finally {
+            putenv($prevXdgDownload === false ? 'XDG_DOWNLOAD_DIR' : 'XDG_DOWNLOAD_DIR=' . $prevXdgDownload);
+        }
     }
 
     private function controller(Request $request, PathGuard $guard, AuthenticateGitHub $auth): ApiController

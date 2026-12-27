@@ -29,11 +29,6 @@ final class GitHubCliClient
         return $this->binary !== null;
     }
 
-    public function isAuthenticated(): bool
-    {
-        return $this->isAvailable() && $this->hasHostsToken();
-    }
-
     /**
      * Khởi chạy `gh auth login --web` chạy nền và đọc mã xác nhận 1 lần (XXXX-XXXX).
      *
@@ -190,6 +185,96 @@ final class GitHubCliClient
         ];
     }
 
+    /**
+     * Lấy danh sách repository thuộc tài khoản đã đăng nhập bằng `gh api`.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function fetchUserRepos(int $perPage = 100): array
+    {
+        $limit = max(1, min(100, $perPage));
+        $res = $this->runGh(['api', "user/repos?affiliation=owner&sort=updated&direction=desc&per_page={$limit}"]);
+        if ($res['exitCode'] !== 0) {
+            $detail = trim($res['stderr']) !== '' ? trim($res['stderr']) : 'Không thể gọi GitHub CLI để lấy danh sách repository.';
+            throw new GitHubException('Không tải được danh sách repository: ' . $detail, 502);
+        }
+        $decoded = json_decode($res['stdout'], true);
+        if (!is_array($decoded) || !array_is_list($decoded)) {
+            throw new GitHubException('Phản hồi danh sách repository từ GitHub CLI không hợp lệ.', 502);
+        }
+
+        return array_values(array_filter($decoded, 'is_array'));
+    }
+
+    /**
+     * Gọi một endpoint GET trên GitHub API qua `gh api`.
+     *
+     * @return array<mixed>
+     */
+    public function apiGetJson(string $endpoint): array
+    {
+        $cleanEndpoint = ltrim($endpoint, '/');
+        $res = $this->runGh(['api', $cleanEndpoint]);
+        if ($res['exitCode'] !== 0) {
+            $stderr = trim($res['stderr']);
+            if (stripos($stderr, '404') !== false || stripos($stderr, 'Not Found') !== false) {
+                throw new GitHubException('Không tìm thấy repository hoặc tệp trên GitHub.', 404);
+            }
+            if (stripos($stderr, '401') !== false || stripos($stderr, 'Bad credentials') !== false) {
+                throw new GitHubException('Phiên GitHub đã hết hạn. Hãy đăng nhập lại.', 401);
+            }
+            throw new GitHubException('Không tải được dữ liệu từ GitHub CLI' . ($stderr !== '' ? ': ' . $stderr : '.'), 502);
+        }
+
+        $decoded = json_decode($res['stdout'], true);
+        if (!is_array($decoded)) {
+            throw new GitHubException('Phản hồi JSON từ GitHub CLI không hợp lệ.', 502);
+        }
+
+        return $decoded;
+    }
+
+    /**
+     * Đọc OAuth token nội bộ từ GitHub CLI để phục vụ git clone / tải ZIP repo private (không trả ra frontend).
+     */
+    public function readAuthToken(): ?string
+    {
+        if ($this->binary === null) {
+            return null;
+        }
+        $res = $this->runGh(['auth', 'token', '--hostname', 'github.com']);
+        if ($res['exitCode'] !== 0) {
+            return null;
+        }
+        $token = trim($res['stdout']);
+
+        return $token !== '' ? $token : null;
+    }
+
+    /**
+     * Tải dữ liệu nhị phân (ví dụ zipball của nhánh) qua `gh api`.
+     */
+    public function apiGetRaw(string $endpoint): string
+    {
+        $cleanEndpoint = ltrim($endpoint, '/');
+        $res = $this->runGh(['api', $cleanEndpoint]);
+        if ($res['exitCode'] !== 0) {
+            $stderr = trim($res['stderr']);
+            if (stripos($stderr, '404') !== false || stripos($stderr, 'Not Found') !== false) {
+                throw new GitHubException('Không tìm thấy nhánh hoặc tệp nén trên GitHub.', 404);
+            }
+            if (stripos($stderr, '401') !== false || stripos($stderr, 'Bad credentials') !== false) {
+                throw new GitHubException('Phiên GitHub đã hết hạn. Hãy đăng nhập lại.', 401);
+            }
+            throw new GitHubException('Không tải được tệp ZIP từ GitHub CLI' . ($stderr !== '' ? ': ' . $stderr : '.'), 502);
+        }
+        if ($res['stdout'] === '') {
+            throw new GitHubException('Tệp ZIP trả về từ GitHub bị rỗng.', 502);
+        }
+
+        return $res['stdout'];
+    }
+
     private function tryFetchPrimaryEmail(): ?string
     {
         $res = $this->runGh(['api', 'user/emails']);
@@ -262,134 +347,32 @@ final class GitHubCliClient
     }
 
     /**
-     * Chạy một lệnh `gh` trong thư mục chỉ định với cơ chế timeout và đọc an toàn trên Windows/Unix.
-     *
-     * @param list<string> $args
-     * @return array{exitCode: int, stdout: string, stderr: string}
-     */
-    public function run(array $args, ?string $cwd = null, int $timeout = 30, ?string $tokenOverride = null): array
-    {
-        if ($this->binary === null) {
-            return ['exitCode' => 127, 'stdout' => '', 'stderr' => 'gh not found'];
-        }
-        if ($cwd !== null && !is_dir($cwd)) {
-            throw new GitHubException("Thư mục làm việc không tồn tại: {$cwd}", 400);
-        }
-
-        $env = $this->ghEnv();
-        $env['LC_ALL'] = 'C';
-        $env['NO_COLOR'] = '1';
-        if ($tokenOverride !== null && $tokenOverride !== '') {
-            $env['GH_TOKEN'] = $tokenOverride;
-        }
-
-        $useTempFiles = DIRECTORY_SEPARATOR === '\\';
-        $outFile = $errFile = null;
-        if ($useTempFiles) {
-            $outFile = tempnam(sys_get_temp_dir(), 'gitgui_gh');
-            $errFile = tempnam(sys_get_temp_dir(), 'gitgui_gh');
-            if ($outFile === false || $errFile === false) {
-                if ($outFile !== false) {
-                    @unlink($outFile);
-                }
-                if ($errFile !== false) {
-                    @unlink($errFile);
-                }
-                throw new GitHubException('Không tạo được tệp tạm để chạy GitHub CLI.', 500);
-            }
-            $spec = [
-                0 => ['pipe', 'r'],
-                1 => ['file', $outFile, 'w'],
-                2 => ['file', $errFile, 'w'],
-            ];
-        } else {
-            $spec = [
-                0 => ['pipe', 'r'],
-                1 => ['pipe', 'w'],
-                2 => ['pipe', 'w'],
-            ];
-        }
-
-        $command = array_merge([$this->binary], array_values($args));
-        $proc = @proc_open($command, $spec, $pipes, $cwd, $env, ['bypass_shell' => true]);
-        if (!is_resource($proc)) {
-            if ($outFile !== null) {
-                @unlink($outFile);
-            }
-            if ($errFile !== null) {
-                @unlink($errFile);
-            }
-            return ['exitCode' => 1, 'stdout' => '', 'stderr' => 'Không chạy được gh'];
-        }
-
-        fclose($pipes[0]);
-        $stdout = '';
-        $stderr = '';
-        if (!$useTempFiles) {
-            stream_set_blocking($pipes[1], false);
-            stream_set_blocking($pipes[2], false);
-        }
-
-        $deadline = microtime(true) + max(1, $timeout);
-        $exitCode = -1;
-        while (true) {
-            if (!$useTempFiles) {
-                $stdout .= (string) fread($pipes[1], 8192);
-                $stderr .= (string) fread($pipes[2], 8192);
-            }
-            $status = proc_get_status($proc);
-            if (!$status['running']) {
-                $exitCode = $status['exitcode'];
-                break;
-            }
-            if (microtime(true) >= $deadline) {
-                proc_terminate($proc, 9);
-                if (!$useTempFiles) {
-                    fclose($pipes[1]);
-                    fclose($pipes[2]);
-                }
-                proc_close($proc);
-                if ($outFile !== null) {
-                    @unlink($outFile);
-                }
-                if ($errFile !== null) {
-                    @unlink($errFile);
-                }
-                throw new GitHubException("Lệnh GitHub CLI vượt quá thời gian chờ ({$timeout} giây).", 504);
-            }
-            usleep(10_000);
-        }
-
-        if ($useTempFiles) {
-            proc_close($proc);
-            $stdout = (string) @file_get_contents($outFile);
-            $stderr = (string) @file_get_contents($errFile);
-            @unlink($outFile);
-            @unlink($errFile);
-        } else {
-            stream_set_blocking($pipes[1], true);
-            stream_set_blocking($pipes[2], true);
-            $stdout .= (string) stream_get_contents($pipes[1]);
-            $stderr .= (string) stream_get_contents($pipes[2]);
-            fclose($pipes[1]);
-            fclose($pipes[2]);
-            proc_close($proc);
-        }
-
-        return [
-            'exitCode' => $exitCode,
-            'stdout' => str_replace("\r\n", "\n", $stdout),
-            'stderr' => str_replace("\r\n", "\n", $stderr),
-        ];
-    }
-
-    /**
      * @param list<string> $args
      * @return array{exitCode: int, stdout: string, stderr: string}
      */
     private function runGh(array $args): array
     {
-        return $this->run($args);
+        if ($this->binary === null) {
+            return ['exitCode' => 127, 'stdout' => '', 'stderr' => 'gh not found'];
+        }
+        $command = array_merge([$this->binary], $args);
+        $spec = [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ];
+        $proc = @proc_open($command, $spec, $pipes, null, $this->ghEnv());
+        if (!is_resource($proc)) {
+            return ['exitCode' => 1, 'stdout' => '', 'stderr' => 'Không chạy được gh'];
+        }
+        fclose($pipes[0]);
+        $stdout = (string) stream_get_contents($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exitCode = proc_close($proc);
+
+        return ['exitCode' => $exitCode, 'stdout' => $stdout, 'stderr' => $stderr];
     }
 
     private function isLoginProcessRunning(): bool

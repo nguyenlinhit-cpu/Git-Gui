@@ -35,6 +35,7 @@ final class CreateCommit
      * @param bool   $amend      true = sửa lại commit gần nhất thay vì tạo commit mới.
      * @param bool   $allowEmpty true = cho phép commit dù không có thay đổi nào.
      * @param bool   $all        true = tự add mọi file đã theo dõi có thay đổi rồi commit luôn.
+     * @param bool   $messageOnly true = amend nội dung, giữ nguyên cây tệp và các thay đổi đang stage.
      * @throws GitException
      */
     public function run(
@@ -42,6 +43,7 @@ final class CreateCommit
         bool $amend = false,
         bool $allowEmpty = false,
         bool $all = false,
+        bool $messageOnly = false,
     ): CommitResult {
         GitRepository::assertPath($message, 'Message commit');
 
@@ -53,6 +55,10 @@ final class CreateCommit
         (new ConfigureGitIdentity($this->repository->runner))->assertConfigured($this->repository->path);
 
         $args = ['commit', '-m', $message];
+        if ($messageOnly) {
+            if (!$amend) throw new GitException('Chỉ sửa nội dung cần dùng với amend.');
+            $args[] = '--only';
+        }
         if ($amend) {
             $args[] = '--amend';
         }

@@ -3,51 +3,7 @@
 const browser = $('browser');
 let browseCurrent = null;
 let browseParent = null;
-let customFolderCallback = null;
-
-async function pickFolderFor(start, triggerBtn, onChosen) {
-    const initial = start || '';
-    const originalText = triggerBtn ? triggerBtn.textContent : '';
-    if (triggerBtn) {
-        triggerBtn.disabled = true;
-        triggerBtn.textContent = 'Đang mở…';
-    }
-    try {
-        const res = await fetch('/api/pick-folder', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ start: initial }),
-        });
-        let data;
-        try {
-            data = await res.json();
-        } catch {
-            if (res.status === 200 || res.status === 404 || res.status === 405) {
-                customFolderCallback = onChosen;
-                await openWebBrowser(initial);
-                return;
-            }
-            throw new Error(`Phản hồi không hợp lệ từ server (HTTP ${res.status}).`);
-        }
-        if (data.ok) {
-            if (data.folder) onChosen(data.folder);
-            return;
-        }
-        if (data.unsupported || res.status === 404) {
-            customFolderCallback = onChosen;
-            await openWebBrowser(initial);
-            return;
-        }
-        setStatus('error', data.error || `Không chọn được thư mục (HTTP ${res.status}).`);
-    } catch (e) {
-        setStatus('error', e.message);
-    } finally {
-        if (triggerBtn) {
-            triggerBtn.disabled = false;
-            triggerBtn.textContent = originalText;
-        }
-    }
-}
+let browseCallback = null;
 
 async function browse(path) {
     hideMsg($('browse-error'));
@@ -83,7 +39,8 @@ async function browse(path) {
     }
 }
 
-async function openWebBrowser(start) {
+async function openWebBrowser(start, onChoose = null) {
+    browseCallback = onChoose;
     browser.showModal();
     try {
         await browse(start);
@@ -92,36 +49,113 @@ async function openWebBrowser(start) {
     }
 }
 
+/**
+ * Mở hộp thoại chọn thư mục (ưu tiên hộp thoại hệ điều hành, fallback sang trình duyệt thư mục web)
+ * và trả về đường dẫn đã chọn (hoặc null nếu người dùng hủy).
+ */
+async function pickDirectoryPath(start = '') {
+    try {
+        const res = await fetch('/api/pick-folder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ start }),
+        });
+        let data;
+        try {
+            data = await res.json();
+        } catch {
+            data = { ok: false, unsupported: true };
+        }
+        if (data.ok) {
+            return data.folder || null;
+        }
+        if (!data.unsupported && res.status !== 404 && res.status !== 405) {
+            throw new Error(data.error || `Không chọn được thư mục (HTTP ${res.status}).`);
+        }
+    } catch (e) {
+        if (e instanceof Error && e.message && !e.message.includes('Failed to fetch')) {
+            throw e;
+        }
+    }
+
+    return new Promise((resolve) => {
+        let settled = false;
+        const finish = (value) => {
+            if (settled) return;
+            settled = true;
+            browseCallback = null;
+            resolve(value);
+        };
+        const onClose = () => {
+            browser.removeEventListener('close', onClose);
+            finish(null);
+        };
+        browser.addEventListener('close', onClose);
+        openWebBrowser(start, (chosen) => {
+            browser.removeEventListener('close', onClose);
+            browser.close();
+            finish(chosen);
+        });
+    });
+}
+
 $('browse-open').addEventListener('click', async () => {
     const start = $('cwd').value.trim() || $('init').dataset.cwd || '';
+    const originalText = $('browse-open').textContent;
+    $('browse-open').disabled = true;
     $('check-submit').disabled = true;
+    $('browse-open').textContent = 'Đang mở hộp thoại…';
+
     try {
-        await pickFolderFor(start, $('browse-open'), async (folder) => {
-            $('cwd').value = folder;
-            hideMsg($('init-result'));
-            await loadCheck();
+        const res = await fetch('/api/pick-folder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ start }),
         });
+        let data;
+        try {
+            data = await res.json();
+        } catch {
+            if (res.status === 200 || res.status === 404 || res.status === 405) {
+                await openWebBrowser(start);
+                return;
+            }
+            throw new Error(`Phản hồi không hợp lệ từ server (HTTP ${res.status}).`);
+        }
+        if (data.ok) {
+            if (data.folder) {
+                $('cwd').value = data.folder;
+                hideMsg($('init-result'));
+                await loadCheck();
+            }
+            return;
+        }
+        if (data.unsupported || res.status === 404) {
+            await openWebBrowser(start);
+            return;
+        }
+        setStatus('error', data.error || `Không chọn được thư mục (HTTP ${res.status}).`);
+    } catch (e) {
+        setStatus('error', e.message);
     } finally {
+        $('browse-open').disabled = false;
         $('check-submit').disabled = false;
+        $('browse-open').textContent = originalText;
     }
 });
 
 $('browse-up').addEventListener('click', () => browse(browseParent).catch((e) => showMsg($('browse-error'), e.message, true)));
-$('browse-close').addEventListener('click', () => {
-    customFolderCallback = null;
-    browser.close();
-});
+$('browse-close').addEventListener('click', () => browser.close());
 $('browse-choose').addEventListener('click', () => {
     if (browseCurrent === null) return;
-    const chosen = browseCurrent;
-    const cb = customFolderCallback;
-    customFolderCallback = null;
-    browser.close();
-    if (cb) {
-        cb(chosen);
+    if (typeof browseCallback === 'function') {
+        const cb = browseCallback;
+        browseCallback = null;
+        cb(browseCurrent);
         return;
     }
-    $('cwd').value = chosen;
+    $('cwd').value = browseCurrent;
+    browser.close();
     hideMsg($('init-result'));
     loadCheck().catch((e) => {
         setStatus('error', e.message);

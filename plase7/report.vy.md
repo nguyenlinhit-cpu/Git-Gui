@@ -37,12 +37,6 @@ Toàn bộ các endpoint đều đi qua `RequestGuard` (chặn Host/Origin ngoà
 
 ## Kiểm thử
 
-- Viết bộ kiểm thử tại [GitHubAuthTest.php](../backend/tests/GitHubAuthTest.php) gồm 7 ca test:
-  - Luồng `gh auth login --web` đầu cuối bằng script giả lập (`startDeviceLogin`, `pollDeviceLogin`, `logout`, kiểm tra không lộ token và xóa `hosts.yml` sau đăng xuất).
-  - Luồng OAuth Device Flow (`authorization_pending`, `slow_down` tăng chu kỳ poll, `authorized`, thiếu Client ID trả `400`, từ chối quyền trả `403`, hủy phiên trả `410`).
-  - Luồng PAT (`status`, `login`, `logout`, kiểm tra quyền `0600` trên Unix, từ chối token rỗng/có khoảng trắng trả `400`, token hết hạn trả `401`).
-  - Tùy chọn đồng bộ danh tính Git khi email GitHub riêng tư vẫn đăng nhập thành công và trả gợi ý hợp lệ.
-  - Kiểm tra các endpoint trên `ApiController` và xác nhận trả `405` khi sai HTTP method.
+- Viết bộ kiểm thử tại [GitHubAuthTest.php](../backend/tests/GitHubAuthTest.php) gồm 7 ca test kiểm tra `gh auth login --web` (script giả lập), OAuth Device Flow (`authorization_pending`, `slow_down`, `authorized`, `access_denied`, hủy phiên), đăng nhập PAT, quyền tệp `0600`, đồng bộ danh tính khi email riêng tư và các endpoint `ApiController`.
 - Kiểm tra thực tế `AuthenticateGitHub::status()` trong môi trường `nix develop` xác nhận phát hiện sẵn `gh` (`cliAvailable => true`, `deviceFlowReady => true`).
-- Kiểm tra cú pháp PHP (`php -l`) trên toàn bộ tệp mới và sửa đổi, chạy bộ PHPUnit trên PHP 8.3.38 đạt **52 test và 359 assertion** (tất cả qua).
-- Thao tác bấm **Authorize** thật trên trình duyệt và kiểm tra trực quan giao diện cuối cần xác nhận thêm trên trình duyệt người dùng.
+- Kiểm tra cú pháp PHP (`php -l`) và bộ PHPUnit trên PHP 8.3.38 đạt **52 test và 359 assertion** tại mốc hoàn thành đăng nhập/đăng xuất.

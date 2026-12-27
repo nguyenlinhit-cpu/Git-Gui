@@ -139,71 +139,16 @@
               </div>
             </div>
             <div id="github-logged-at" class="muted gh-meta-time"></div>
-            <button id="github-logout-btn" class="btn btn-danger" type="button" style="width:100%;">Đăng xuất</button>
-
-            <div id="gh-sync-box" class="gh-section" hidden>
-              <div class="gh-subhead">Đồng bộ Remote (Fetch / Pull / Push)</div>
-              <div class="gh-form">
-                <label class="gh-field">
-                  <span class="muted">Remote</span>
-                  <select id="gh-sync-remote" class="filter-input"></select>
-                </label>
-                <label class="gh-field">
-                  <span class="muted">Nhánh</span>
-                  <input id="gh-sync-branch" class="filter-input" type="text" placeholder="main">
-                </label>
-                <label class="gh-check">
-                  <input id="gh-sync-upstream" type="checkbox">
-                  <span>Đặt upstream (<code>-u</code>) khi Push</span>
-                </label>
-                <div class="gh-btn-row">
-                  <button class="btn" type="button" data-sync-action="fetch">Fetch</button>
-                  <button class="btn" type="button" data-sync-action="pull">Pull</button>
-                  <button class="btn btn-primary" type="button" data-sync-action="push">Push</button>
-                </div>
-              </div>
-              <div id="gh-sync-ok" class="msg-ok" hidden></div>
-              <div id="gh-sync-err" class="msg-error" hidden></div>
+            <div id="github-account-actions" class="gh-form">
+              <button id="github-create-repo" class="btn btn-primary" type="button">Tạo repo</button>
+              <button id="github-find-repo" class="btn" type="button">Tìm repo</button>
+              <button id="github-logout-btn" class="btn btn-danger" type="button" style="width:100%;">Đăng xuất</button>
             </div>
-
-            <div id="gh-publish-box" class="gh-section" hidden>
-              <div class="gh-subhead">Đăng repo local lên GitHub</div>
-              <form id="gh-publish-form" class="gh-form">
-                <input id="gh-publish-name" class="filter-input" type="text" placeholder="Tên repo trên GitHub" required>
-                <select id="gh-publish-vis" class="filter-input">
-                  <option value="private">Private</option>
-                  <option value="public">Public</option>
-                </select>
-                <label class="gh-check">
-                  <input id="gh-publish-push" type="checkbox" checked>
-                  <span>Push ngay sau khi tạo</span>
-                </label>
-                <button id="gh-publish-btn" class="btn btn-primary" type="submit">Tạo trên GitHub</button>
-              </form>
-              <div id="gh-publish-ok" class="msg-ok" hidden></div>
-              <div id="gh-publish-err" class="msg-error" hidden></div>
-            </div>
-
-            <div id="gh-repos-box" class="gh-section">
-              <div class="gh-subhead gh-subhead-row">
-                <span>Clone &amp; Repository GitHub</span>
-                <button id="gh-repos-refresh" class="row-act" type="button" title="Tải danh sách repository">↻</button>
-              </div>
-              <form id="gh-clone-form" class="gh-form">
-                <input id="gh-clone-repo" class="filter-input" type="text" placeholder="owner/repo (vd. LoiHoRyan/Git-Gui)" required>
-                <div class="gh-token-row">
-                  <input id="gh-clone-parent" class="filter-input" type="text" placeholder="Thư mục chứa..." required>
-                  <button id="gh-clone-pick" class="btn" type="button">Chọn…</button>
-                </div>
-                <input id="gh-clone-folder" class="filter-input" type="text" placeholder="Tên thư mục con (tùy chọn)">
-                <button id="gh-clone-btn" class="btn btn-primary" type="submit">Clone &amp; Mở repo</button>
-              </form>
-              <div id="gh-clone-ok" class="msg-ok" hidden></div>
-              <div id="gh-clone-err" class="msg-error" hidden></div>
-
-              <input id="gh-repo-filter" class="filter-input" type="search" placeholder="Lọc repository của bạn..." style="margin-top:10px;">
-              <div id="gh-repos-error" class="msg-error" hidden></div>
-              <ul id="gh-repo-list" class="gh-repo-list"></ul>
+            <div id="github-repo-actions" class="gh-form" hidden>
+              <button id="github-push-btn" class="btn btn-primary" type="button" disabled title="Chưa có commit để push">Push</button>
+              <button id="github-branch-btn" class="btn" type="button" disabled title="Chưa có chức năng Branch">Branch</button>
+              <button id="github-issue-btn" class="btn" type="button" disabled title="Chưa có chức năng Issue">Issue</button>
+              <button id="github-manage-btn" class="btn" type="button" disabled title="Chưa có chức năng Manage">Manage</button>
             </div>
           </div>
 
@@ -302,6 +247,149 @@
         <iframe id="analysis-frame" class="analysis-frame" title="Codebase Constellation"></iframe>
       </section>
 
+      <section id="view-github" class="view-pane is-hidden">
+        <?php require __DIR__ . '/github-push.php'; ?>
+        <?php require __DIR__ . '/github-create.php'; ?>
+        <div id="gh-repos-panel">
+          <div class="gh-repos-header">
+            <div>
+              <h3 class="gh-repos-title">Repository GitHub của bạn</h3>
+              <div id="gh-repos-summary" class="muted">Đăng nhập GitHub ở cột bên trái để xem danh sách repository.</div>
+            </div>
+            <div class="gh-repos-controls toolbar" style="margin:0;">
+              <input id="gh-repos-filter" type="search" placeholder="Tìm repository..." style="width:210px;">
+              <select id="gh-repos-visibility" aria-label="Lọc chế độ hiển thị">
+                <option value="all">Tất cả</option>
+                <option value="public">Public</option>
+                <option value="private">Private</option>
+              </select>
+              <button id="gh-repos-refresh" class="btn" type="button">↻ Tải lại</button>
+            </div>
+          </div>
+          <div id="gh-repos-error" class="msg-error" hidden></div>
+          <div id="gh-repos-empty" class="empty-state" hidden>
+            <div class="empty-card">
+              <div class="empty-ico">📦</div>
+              <h3 id="gh-repos-empty-title">Chưa đăng nhập GitHub</h3>
+              <p id="gh-repos-empty-desc" class="muted">Hãy đăng nhập tài khoản GitHub ở bảng bên trái để liệt kê các repository đã tạo.</p>
+            </div>
+          </div>
+          <ul id="gh-repos-list" class="gh-repos-grid" hidden></ul>
+        </div>
+
+        <div id="gh-repo-detail" hidden>
+          <div class="gh-detail-header">
+            <div class="gh-detail-title-group">
+              <button id="gh-detail-back" class="btn" type="button">← Danh sách</button>
+              <img id="gh-detail-avatar" class="gh-detail-avatar" alt="" hidden>
+              <h2 id="gh-detail-name" class="gh-detail-title"></h2>
+              <span id="gh-detail-vis" class="gh-repo-badge"></span>
+            </div>
+            <div class="gh-detail-header-stats">
+              <span class="gh-stat-pill">Watch <strong id="gh-pill-watch">0</strong></span>
+              <span class="gh-stat-pill">Fork <strong id="gh-pill-fork">0</strong></span>
+              <span class="gh-stat-pill">★ Star <strong id="gh-pill-star">0</strong></span>
+              <a id="gh-detail-open-external" class="btn" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;text-decoration:none;">GitHub ↗</a>
+            </div>
+          </div>
+
+          <div id="gh-detail-error" class="msg-error" hidden></div>
+          <div id="gh-detail-result" class="msg-ok" hidden></div>
+
+          <div class="gh-detail-layout">
+            <div class="gh-detail-main">
+              <div class="gh-detail-toolbar toolbar">
+                <select id="gh-detail-branch" aria-label="Chọn nhánh"></select>
+                <span id="gh-detail-branches-count" class="muted"></span>
+                <span id="gh-detail-tags-count" class="muted"></span>
+                <span style="flex:1;"></span>
+                <input id="gh-detail-file-filter" type="search" placeholder="Go to file..." style="width:190px;">
+                <div id="gh-code-menu-wrap" class="gh-code-menu-wrap">
+                  <button id="gh-detail-code-btn" class="btn btn-commit" type="button" aria-haspopup="menu" aria-expanded="false">&lt;&gt; Code ▾</button>
+                  <div id="gh-code-menu" class="gh-code-menu" role="menu" hidden>
+                    <div class="gh-code-menu-head muted">Nhánh: <code id="gh-code-branch"></code></div>
+                    <button id="gh-code-clone-btn" class="gh-code-menu-item" type="button" role="menuitem">
+                      <strong>⬇ Clone</strong>
+                      <span class="muted">Tự động git clone nhánh này vào thư mục Downloads</span>
+                    </button>
+                    <button id="gh-code-zip-btn" class="gh-code-menu-item" type="button" role="menuitem">
+                      <strong>📦 Tải ZIP</strong>
+                      <span id="gh-code-zip-name" class="muted"></span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <nav id="gh-detail-breadcrumb" class="gh-breadcrumb" aria-label="Đường dẫn thư mục" hidden></nav>
+
+              <div id="gh-detail-files-box" class="gh-files-box">
+                <div id="gh-detail-commit" class="gh-commit-bar">
+                  <div class="gh-commit-left">
+                    <img id="gh-commit-avatar" class="gh-mini-avatar" alt="" hidden>
+                    <strong id="gh-commit-author"></strong>
+                    <span id="gh-commit-msg" class="muted gh-commit-msg"></span>
+                  </div>
+                  <div class="gh-commit-right muted">
+                    <code id="gh-commit-sha"></code>
+                    <span id="gh-commit-date"></span>
+                  </div>
+                </div>
+                <div id="gh-detail-loading" class="gh-entries-empty muted" hidden>Đang tải nội dung repository…</div>
+                <ul id="gh-detail-entries" class="gh-entries-list"></ul>
+              </div>
+
+              <div id="gh-detail-file-viewer" class="gh-files-box" hidden>
+                <div class="gh-commit-bar">
+                  <div class="gh-commit-left">
+                    <button id="gh-file-back" class="row-act" type="button">← Thư mục</button>
+                    <strong id="gh-file-title"></strong>
+                    <span id="gh-file-meta" class="muted"></span>
+                  </div>
+                  <div class="gh-commit-right">
+                    <a id="gh-file-external" class="row-act" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Xem trên GitHub ↗</a>
+                  </div>
+                </div>
+                <div id="gh-file-content-wrap" class="gh-file-content-wrap"></div>
+              </div>
+
+              <div id="gh-detail-readme-card" class="gh-files-box" style="margin-top:14px;" hidden>
+                <div class="gh-document-tabs" role="tablist" aria-label="Tài liệu repository">
+                  <button id="gh-doc-readme-tab" type="button" role="tab" aria-controls="gh-detail-readme-body" aria-selected="true">📖 README</button>
+                  <button id="gh-doc-license-tab" type="button" role="tab" aria-controls="gh-detail-license-body" aria-selected="false" tabindex="-1">⚖ Giấy phép</button>
+                </div>
+                <pre id="gh-detail-readme-body" class="gh-readme-body" role="tabpanel" aria-labelledby="gh-doc-readme-tab" tabindex="0"></pre>
+                <pre id="gh-detail-license-body" class="gh-readme-body" role="tabpanel" aria-labelledby="gh-doc-license-tab" tabindex="0" hidden></pre>
+              </div>
+            </div>
+
+            <aside class="gh-detail-aside">
+              <div class="gh-aside-block">
+                <h4 class="gh-aside-title">About</h4>
+                <p id="gh-about-desc" class="gh-about-desc muted"></p>
+                <ul class="gh-about-meta">
+                  <li id="gh-about-readme-row" hidden>📖 Readme</li>
+                  <li id="gh-about-license-row" hidden>⚖️ <span id="gh-about-license"></span></li>
+                  <li>★ <strong id="gh-about-stars">0</strong> stars</li>
+                  <li>👁 <strong id="gh-about-watching">0</strong> watching</li>
+                  <li>⑂ <strong id="gh-about-forks">0</strong> forks</li>
+                </ul>
+              </div>
+
+              <div class="gh-aside-block">
+                <h4 class="gh-aside-title">Contributors <span id="gh-contrib-count" class="gh-repo-badge">0</span></h4>
+                <ul id="gh-about-contributors" class="gh-contrib-list"></ul>
+              </div>
+
+              <div id="gh-lang-block" class="gh-aside-block" hidden>
+                <h4 class="gh-aside-title">Languages</h4>
+                <div id="gh-lang-bar" class="gh-lang-bar"></div>
+                <ul id="gh-lang-list" class="gh-lang-list"></ul>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -311,10 +399,9 @@
           <h3>Chưa mở repository Git</h3>
           <p class="muted">Thư mục <code id="not-repo-path"></code> chưa phải git repo.</p>
           <label><input id="init-add" type="checkbox"> Stage toàn bộ tệp sau khi init</label>
-          <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;">
             <button id="init" class="btn btn-primary" type="button">Khởi tạo repo</button>
             <button class="btn" type="button" onclick="document.getElementById('browse-open').click()">Mở thư mục khác...</button>
-            <button id="not-repo-github" class="btn" type="button">Clone từ GitHub…</button>
           </div>
           <div id="init-result" class="msg-ok" hidden></div>
         </div>
