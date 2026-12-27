@@ -353,10 +353,12 @@
               </div>
 
               <div id="gh-detail-readme-card" class="gh-files-box" style="margin-top:14px;" hidden>
-                <div class="gh-commit-bar">
-                  <strong id="gh-detail-readme-title">README.md</strong>
+                <div class="gh-document-tabs" role="tablist" aria-label="Tài liệu repository">
+                  <button id="gh-doc-readme-tab" type="button" role="tab" aria-controls="gh-detail-readme-body" aria-selected="true">📖 README</button>
+                  <button id="gh-doc-license-tab" type="button" role="tab" aria-controls="gh-detail-license-body" aria-selected="false" tabindex="-1">⚖ Giấy phép</button>
                 </div>
-                <pre id="gh-detail-readme-body" class="gh-readme-body"></pre>
+                <pre id="gh-detail-readme-body" class="gh-readme-body" role="tabpanel" aria-labelledby="gh-doc-readme-tab" tabindex="0"></pre>
+                <pre id="gh-detail-license-body" class="gh-readme-body" role="tabpanel" aria-labelledby="gh-doc-license-tab" tabindex="0" hidden></pre>
               </div>
             </div>
 

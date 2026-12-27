@@ -501,15 +501,7 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
         $('gh-detail-loading').hidden = true;
         renderGitHubEntries();
 
-        // README card
-        const readmeCard = $('gh-detail-readme-card');
-        if (data.readme && data.readme.content) {
-            $('gh-detail-readme-title').textContent = '📖 ' + data.readme.name;
-            $('gh-detail-readme-body').textContent = data.readme.content;
-            readmeCard.hidden = false;
-        } else {
-            readmeCard.hidden = true;
-        }
+        renderGitHubDocuments(data);
 
         // Right sidebar: About
         $('gh-about-desc').textContent = info.description || 'Chưa có mô tả cho repository này.';

@@ -594,6 +594,11 @@
       color: var(--text);
       overflow-x: auto;
     }
+    .gh-document-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); padding: 0 8px; }
+    .gh-document-tabs button { padding: 12px 10px; background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
+    .gh-document-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: #f78166; font-weight: 600; }
+    .gh-document-tabs button:disabled { opacity: .45; cursor: default; }
+    .gh-document-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
     .gh-detail-aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     .gh-aside-block { padding-bottom: 14px; border-bottom: 1px solid var(--border); }
     .gh-aside-block:last-child { border-bottom: 0; }
