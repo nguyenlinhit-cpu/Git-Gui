@@ -11,6 +11,7 @@ function $(id) {
 let resolveStatus;
 let failSend = false;
 let sends = 0;
+let sentMessage;
 let preview = {source:'main', branch:'main', head:'a'.repeat(40), target:'b'.repeat(40), canPush:true,
     commits:[{hash:'a'.repeat(40),message:'Commit from Changes'}], files:['file.txt'], diverged:false};
 const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(){}},
@@ -23,6 +24,7 @@ const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(
         }
         if (url === '/api/github/push-preview') return {preview:{...preview, branch:body.branch}};
         sends++;
+        sentMessage=body.message;
         if (failSend) throw Error('Remote changed');
         return {push:{branch:'main'}};
     },
@@ -35,13 +37,13 @@ const run = code => vm.runInContext(code,context);
     preview={...preview,canPush:false,commits:[]};
     await run('refreshGitHubPushStatus()');
     assert.equal($('github-push-btn').disabled,true);
-    preview={...preview,canPush:true,commits:[{hash:'a'.repeat(40),message:'Commit from Changes'}]};
+    preview={...preview,canPush:true,commits:[{hash:'a'.repeat(40),message:'Commit from Changes'}, {hash:'c'.repeat(40),message:'Earlier commit'}]};
     $('gh-detail-branch').options=[{textContent:'feature',value:'feature'}];
     $('github-push-btn').click();
     await new Promise(setImmediate);
     assert.equal($('gh-push-panel').hidden,false);
     assert.equal($('gh-repo-detail').hidden,true);
-    assert.match($('gh-push-messages').value,/Commit from Changes/);
+    assert.equal($('gh-push-messages').value,'Commit from Changes');
     assert.equal($('gh-push-files').textContent,'file.txt');
     assert.equal($('gh-push-send').disabled,false);
     assert.deepEqual($('gh-push-branch').options.map(option=>option.value),['feature','main']);
@@ -62,10 +64,12 @@ const run = code => vm.runInContext(code,context);
     assert.equal($('gh-push-send').disabled,true);
     failSend=false;
     await run('loadGitHubPushPreview()');
+    $('gh-push-messages').value='Edited message';
     const send=$('gh-push-form').submit({preventDefault(){}});
     await $('gh-push-form').submit({preventDefault(){}});
     await send;
     assert.equal(sends,2);
+    assert.equal(sentMessage,'Edited message');
     assert.match($('gh-push-result').textContent,/thành công/);
     resolveStatus={};
     const pending=run('refreshGitHubPushStatus()');

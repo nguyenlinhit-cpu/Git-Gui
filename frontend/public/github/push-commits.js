@@ -54,7 +54,7 @@ async function loadGitHubPushPreview() {
         if (seq !== ghPushSeq || cwd !== repoCwd || active !== ghActiveRepo) return;
         ghPushSnapshot = {cwd, owner: active.owner, repo: active.repo, ...preview};
         $('gh-push-summary').textContent = `${active.owner}/${active.repo}: ${preview.source} → ${preview.branch} · ${preview.commits.length} commit`;
-        $('gh-push-messages').value = preview.commits.map(commit => `${commit.hash.slice(0, 7)}\n${commit.message}`).join('\n\n');
+        $('gh-push-messages').value = preview.commits.find(commit => commit.hash === preview.head)?.message || '';
         $('gh-push-files').textContent = preview.files.join('\n');
         $('gh-push-files-summary').textContent = `${preview.files.length} tệp trong các commit sẽ gửi`;
         $('gh-push-send').disabled = !preview.canPush;
@@ -120,11 +120,12 @@ $('gh-push-form').addEventListener('submit', async event => {
     $('gh-push-send').disabled = true;
     $('gh-push-preview').disabled = true;
     $('gh-push-branch').disabled = true;
+    $('gh-push-messages').disabled = true;
     $('gh-push-send').textContent = 'Đang push…';
     hideMsg($('gh-push-error'));
     try {
         const {push} = await api('/api/github/push', {cwd: snapshot.cwd, owner: snapshot.owner, repo: snapshot.repo,
-            branch: snapshot.branch, head: snapshot.head, target: snapshot.target});
+            branch: snapshot.branch, head: snapshot.head, target: snapshot.target, message: $('gh-push-messages').value});
         setStatus('ok', `Đã push lên ${snapshot.owner}/${snapshot.repo}, nhánh ${push.branch}.`);
         if (seq === ghPushSeq) {
             showMsg($('gh-push-result'), 'Push thành công.' + (push.warning ? ' ' + push.warning : ''));
@@ -141,6 +142,7 @@ $('gh-push-form').addEventListener('submit', async event => {
         $('gh-push-send').textContent = 'Push';
         $('gh-push-preview').disabled = false;
         $('gh-push-branch').disabled = false;
+        $('gh-push-messages').disabled = false;
         refreshGitHubPushStatus();
     }
 });

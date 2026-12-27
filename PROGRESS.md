@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Ô nội dung trong Push chỉ hiển thị message commit gần nhất và cho sửa. Nếu đổi message, sửa riêng message HEAD bằng `commit --amend --only` trước khi push: giữ nguyên cây tệp, cha của commit và index đang stage; không sửa các commit trước đó. Giữ nguyên message thì không amend. Vẫn kiểm tra HEAD/remote khớp bản xem trước, không force push; nếu remote từ chối sau amend, báo rõ commit đã sửa vẫn ở trên máy. Kiểm thử thành công, message không đổi/rỗng, stage không bị cuốn theo và remote từ chối đều qua; tổng 88 test PHPUnit (519 assertion), ba kiểm thử frontend, cú pháp PHP/JS và render HTML đều qua. Chưa thử GitHub thật/WebView hoặc build lại gói.
+
 - Sửa lỗi Push `missing config value GIT_CONFIG_VALUE_1`: PHP bỏ biến môi trường có giá trị rỗng khiến Git không đọc được cấu hình credential helper, chặn tải bản xem trước/nội dung commit. Chuyển giá trị helper rỗng sang chuỗi `GIT_CONFIG_PARAMETERS` có trích dẫn; token vẫn truyền riêng qua môi trường, không ghi vào config. Đã tái hiện lỗi bằng Git thật trước khi sửa, bổ sung kiểm thử runner và đọc preview với chính môi trường xác thực từ resolver. Thêm nhãn chỉ đọc và gợi ý ở ô nội dung commit để rõ luồng đã chọn: sửa commit ở Changes. PHPUnit 84 test (507 assertion) và ba kiểm thử frontend đều qua. Chưa thử lại với tài khoản GitHub thật hoặc WebView.
 
 - Đổi ô nhập nhánh đích ở màn hình Push thành select liệt kê sẵn các nhánh GitHub và nhánh nguồn trên máy, mặc định chọn nhánh nguồn. Chọn nhánh khác tự tải lại bản xem trước, khóa nút gửi trong khi kiểm tra. Kiểm thử frontend danh sách nhánh/chọn nhánh, cú pháp PHP/JS và 83 test PHPUnit (496 assertion) đều qua. Chưa kiểm tra WebView thật hoặc build lại gói.
