@@ -140,6 +140,71 @@
             </div>
             <div id="github-logged-at" class="muted gh-meta-time"></div>
             <button id="github-logout-btn" class="btn btn-danger" type="button" style="width:100%;">Đăng xuất</button>
+
+            <div id="gh-sync-box" class="gh-section" hidden>
+              <div class="gh-subhead">Đồng bộ Remote (Fetch / Pull / Push)</div>
+              <div class="gh-form">
+                <label class="gh-field">
+                  <span class="muted">Remote</span>
+                  <select id="gh-sync-remote" class="filter-input"></select>
+                </label>
+                <label class="gh-field">
+                  <span class="muted">Nhánh</span>
+                  <input id="gh-sync-branch" class="filter-input" type="text" placeholder="main">
+                </label>
+                <label class="gh-check">
+                  <input id="gh-sync-upstream" type="checkbox">
+                  <span>Đặt upstream (<code>-u</code>) khi Push</span>
+                </label>
+                <div class="gh-btn-row">
+                  <button class="btn" type="button" data-sync-action="fetch">Fetch</button>
+                  <button class="btn" type="button" data-sync-action="pull">Pull</button>
+                  <button class="btn btn-primary" type="button" data-sync-action="push">Push</button>
+                </div>
+              </div>
+              <div id="gh-sync-ok" class="msg-ok" hidden></div>
+              <div id="gh-sync-err" class="msg-error" hidden></div>
+            </div>
+
+            <div id="gh-publish-box" class="gh-section" hidden>
+              <div class="gh-subhead">Đăng repo local lên GitHub</div>
+              <form id="gh-publish-form" class="gh-form">
+                <input id="gh-publish-name" class="filter-input" type="text" placeholder="Tên repo trên GitHub" required>
+                <select id="gh-publish-vis" class="filter-input">
+                  <option value="private">Private</option>
+                  <option value="public">Public</option>
+                </select>
+                <label class="gh-check">
+                  <input id="gh-publish-push" type="checkbox" checked>
+                  <span>Push ngay sau khi tạo</span>
+                </label>
+                <button id="gh-publish-btn" class="btn btn-primary" type="submit">Tạo trên GitHub</button>
+              </form>
+              <div id="gh-publish-ok" class="msg-ok" hidden></div>
+              <div id="gh-publish-err" class="msg-error" hidden></div>
+            </div>
+
+            <div id="gh-repos-box" class="gh-section">
+              <div class="gh-subhead gh-subhead-row">
+                <span>Clone &amp; Repository GitHub</span>
+                <button id="gh-repos-refresh" class="row-act" type="button" title="Tải danh sách repository">↻</button>
+              </div>
+              <form id="gh-clone-form" class="gh-form">
+                <input id="gh-clone-repo" class="filter-input" type="text" placeholder="owner/repo (vd. LoiHoRyan/Git-Gui)" required>
+                <div class="gh-token-row">
+                  <input id="gh-clone-parent" class="filter-input" type="text" placeholder="Thư mục chứa..." required>
+                  <button id="gh-clone-pick" class="btn" type="button">Chọn…</button>
+                </div>
+                <input id="gh-clone-folder" class="filter-input" type="text" placeholder="Tên thư mục con (tùy chọn)">
+                <button id="gh-clone-btn" class="btn btn-primary" type="submit">Clone &amp; Mở repo</button>
+              </form>
+              <div id="gh-clone-ok" class="msg-ok" hidden></div>
+              <div id="gh-clone-err" class="msg-error" hidden></div>
+
+              <input id="gh-repo-filter" class="filter-input" type="search" placeholder="Lọc repository của bạn..." style="margin-top:10px;">
+              <div id="gh-repos-error" class="msg-error" hidden></div>
+              <ul id="gh-repo-list" class="gh-repo-list"></ul>
+            </div>
           </div>
 
           <div id="github-result" class="msg-ok" hidden></div>
@@ -246,9 +311,10 @@
           <h3>Chưa mở repository Git</h3>
           <p class="muted">Thư mục <code id="not-repo-path"></code> chưa phải git repo.</p>
           <label><input id="init-add" type="checkbox"> Stage toàn bộ tệp sau khi init</label>
-          <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;">
+          <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
             <button id="init" class="btn btn-primary" type="button">Khởi tạo repo</button>
             <button class="btn" type="button" onclick="document.getElementById('browse-open').click()">Mở thư mục khác...</button>
+            <button id="not-repo-github" class="btn" type="button">Clone từ GitHub…</button>
           </div>
           <div id="init-result" class="msg-ok" hidden></div>
         </div>

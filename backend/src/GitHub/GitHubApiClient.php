@@ -119,6 +119,50 @@ final class GitHubApiClient
     }
 
     /**
+     * Gọi GitHub REST API dạng JSON với token đã đăng nhập.
+     *
+     * @param array<string, mixed>|null $payload
+     * @return array<mixed>
+     */
+    public function requestJson(string $method, string $path, string $token, ?array $payload = null): array
+    {
+        $headers = [
+            'Accept: application/vnd.github+json',
+            'Authorization: Bearer ' . $token,
+            'X-GitHub-Api-Version: 2022-11-28',
+            'User-Agent: Git-GUI-PHP',
+        ];
+        $body = null;
+        if ($payload !== null) {
+            $headers[] = 'Content-Type: application/json';
+            $body = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+
+        $url = str_starts_with($path, 'https://') ? $path : self::API_BASE . $path;
+        $response = ($this->transport)($url, $headers, $method, $body);
+        $status = $response['status'];
+        $data = $this->decodeJson($response['body']);
+
+        if ($status === 401) {
+            throw new GitHubException('Token GitHub không hợp lệ hoặc đã hết hạn.', 401);
+        }
+        if ($status === 403) {
+            $detail = is_string($data['message'] ?? null) ? $data['message'] : 'Token không đủ quyền hoặc bị giới hạn tốc độ.';
+            throw new GitHubException('GitHub từ chối truy cập: ' . $detail, 403);
+        }
+        if ($status === 422) {
+            $detail = is_string($data['message'] ?? null) ? $data['message'] : 'Dữ liệu gửi lên GitHub không hợp lệ.';
+            throw new GitHubException('GitHub báo dữ liệu không hợp lệ: ' . $detail, 422);
+        }
+        if ($status < 200 || $status >= 300) {
+            $detail = is_string($data['message'] ?? null) ? $data['message'] : "HTTP {$status}";
+            throw new GitHubException('Lỗi gọi GitHub API: ' . $detail, 502);
+        }
+
+        return $data;
+    }
+
+    /**
      * Xác thực token qua GET /user (và thử lấy email chính nếu email công khai trống).
      *
      * @return array{login: string, name: string, email: ?string, avatarUrl: string, profileUrl: string}

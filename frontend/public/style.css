@@ -440,3 +440,18 @@
     .btn-danger { background: rgba(239, 68, 68, .15); border-color: rgba(239, 68, 68, .45); color: #fca5a5; font-weight: 500; }
     .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, .28); }
     html[data-theme="light"] .btn-danger { color: #b91c1c; }
+    .gh-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .gh-subhead { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 8px; }
+    .gh-subhead-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .gh-field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; }
+    .gh-field .filter-input { margin-bottom: 0; }
+    select.filter-input { padding-inline-end: 28px; }
+    .gh-btn-row { display: flex; gap: 6px; }
+    .gh-btn-row .btn { flex: 1; }
+    .gh-repo-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .gh-repo-item { padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); }
+    .gh-repo-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .gh-repo-top .gh-link { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .gh-repo-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .gh-tag { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); }
+    .gh-repo-desc { font-size: 11px; margin-top: 4px; line-height: 1.35; }

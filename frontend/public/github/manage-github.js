@@ -5,6 +5,8 @@ let ghCountdownTimer = null;
 let ghPendingExpiresAt = 0;
 let ghPollIntervalSec = 5;
 let ghEditingClientId = false;
+let ghReposCache = [];
+let ghReposLoadedForLogin = null;
 
 function stopGitHubPolling() {
     if (ghPollTimer !== null) {
@@ -90,6 +92,7 @@ async function finishGitHubLoginUi(github) {
     }
     showMsg($('github-result'), message, false);
     setStatus('ok', `Đã đăng nhập GitHub (@${github.user.login}).`);
+    loadGitHubWorkspaceExtras(github.user.login).catch(() => {});
 }
 
 function renderGitHubState(github) {
@@ -119,6 +122,11 @@ function renderGitHubState(github) {
         } else {
             hidePendingDevice();
         }
+        ghReposCache = [];
+        ghReposLoadedForLogin = null;
+        $('gh-repo-list').replaceChildren();
+        $('gh-sync-box').hidden = true;
+        $('gh-publish-box').hidden = true;
         return;
     }
 
@@ -151,6 +159,11 @@ function renderGitHubState(github) {
     $('github-logged-at').textContent = github.loggedInAt
         ? 'Đăng nhập lúc: ' + new Date(github.loggedInAt).toLocaleString('vi-VN')
         : '';
+
+    if (!$('gh-clone-parent').value && Array.isArray(window.allowedRoots) && window.allowedRoots.length > 0) {
+        $('gh-clone-parent').value = window.allowedRoots[1] || window.allowedRoots[0];
+    }
+    loadGitHubWorkspaceExtras(user.login).catch(() => {});
 }
 
 async function loadGitHubStatus() {
@@ -228,12 +241,272 @@ $('github-toggle-token').addEventListener('click', () => {
 
 $('github-refresh').addEventListener('click', () => {
     hideMsg($('github-result'));
+    ghReposLoadedForLogin = null;
     loadGitHubStatus()
         .then(() => setStatus('ok', 'Đã làm mới trạng thái GitHub.'))
         .catch((e) => {
             showMsg($('github-error'), e.message, true);
             setStatus('error', e.message);
         });
+});
+
+function renderGhRepoList(repos) {
+    const list = $('gh-repo-list');
+    const query = ($('gh-repo-filter').value || '').trim().toLowerCase();
+    list.replaceChildren();
+
+    const filtered = query === ''
+        ? repos
+        : repos.filter((r) => r.nameWithOwner.toLowerCase().includes(query) || r.description.toLowerCase().includes(query));
+
+    if (filtered.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'muted';
+        li.style.padding = '6px 2px';
+        li.textContent = repos.length === 0 ? 'Chưa có repository nào.' : 'Không khớp từ khóa.';
+        list.appendChild(li);
+        return;
+    }
+
+    for (const repo of filtered) {
+        const li = document.createElement('li');
+        li.className = 'gh-repo-item';
+
+        const top = document.createElement('div');
+        top.className = 'gh-repo-top';
+
+        let nameEl;
+        if (/^https:\/\//i.test(repo.url || '')) {
+            nameEl = document.createElement('a');
+            nameEl.className = 'gh-link';
+            nameEl.href = repo.url;
+            nameEl.target = '_blank';
+            nameEl.rel = 'noopener noreferrer';
+            nameEl.textContent = repo.nameWithOwner;
+        } else {
+            nameEl = document.createElement('span');
+            nameEl.textContent = repo.nameWithOwner;
+        }
+
+        const pickBtn = document.createElement('button');
+        pickBtn.type = 'button';
+        pickBtn.className = 'row-act';
+        pickBtn.textContent = 'Clone';
+        pickBtn.addEventListener('click', () => {
+            $('gh-clone-repo').value = repo.nameWithOwner;
+            $('gh-clone-folder').value = '';
+            hideMsg($('gh-clone-ok'));
+            hideMsg($('gh-clone-err'));
+            $('gh-clone-btn').focus();
+        });
+
+        top.append(nameEl, pickBtn);
+        li.appendChild(top);
+
+        const meta = document.createElement('div');
+        meta.className = 'gh-repo-meta';
+        const visTag = document.createElement('span');
+        visTag.className = 'gh-tag';
+        visTag.textContent = repo.isPrivate ? 'Private' : 'Public';
+        meta.appendChild(visTag);
+        if (repo.isFork) {
+            const forkTag = document.createElement('span');
+            forkTag.className = 'gh-tag';
+            forkTag.textContent = 'Fork';
+            meta.appendChild(forkTag);
+        }
+        if (repo.defaultBranch) {
+            const brTag = document.createElement('span');
+            brTag.className = 'gh-tag';
+            brTag.textContent = repo.defaultBranch;
+            meta.appendChild(brTag);
+        }
+        li.appendChild(meta);
+
+        if (repo.description) {
+            const desc = document.createElement('div');
+            desc.className = 'muted gh-repo-desc';
+            desc.textContent = repo.description;
+            li.appendChild(desc);
+        }
+
+        list.appendChild(li);
+    }
+}
+
+async function loadGitHubReposList(force = false) {
+    hideMsg($('gh-repos-error'));
+    const btn = $('gh-repos-refresh');
+    btn.disabled = true;
+    try {
+        const { repos } = await api('/api/github/repos?limit=30');
+        ghReposCache = repos || [];
+        renderGhRepoList(ghReposCache);
+    } catch (err) {
+        if (force) showMsg($('gh-repos-error'), err.message, true);
+        ghReposCache = [];
+        $('gh-repo-list').replaceChildren();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function loadRemoteSyncSection() {
+    const syncBox = $('gh-sync-box');
+    const publishBox = $('gh-publish-box');
+    hideMsg($('gh-sync-ok'));
+    hideMsg($('gh-sync-err'));
+    hideMsg($('gh-publish-ok'));
+    hideMsg($('gh-publish-err'));
+
+    if (repoCwd === null || $('github-logged-in').hidden) {
+        syncBox.hidden = true;
+        publishBox.hidden = true;
+        return;
+    }
+
+    try {
+        const { remote } = await api('/api/remote/sync?cwd=' + encodeURIComponent(repoCwd));
+        const remotes = remote.remotes || [];
+        const select = $('gh-sync-remote');
+        select.replaceChildren();
+        for (const item of remotes) {
+            const opt = document.createElement('option');
+            opt.value = item.name;
+            opt.textContent = `${item.name} (${item.fetchUrl || item.pushUrl})`;
+            select.appendChild(opt);
+        }
+        if (remote.branch) {
+            $('gh-sync-branch').value = remote.branch;
+        }
+        syncBox.hidden = remotes.length === 0;
+        publishBox.hidden = remotes.length > 0;
+        if (remotes.length === 0 && !$('gh-publish-name').value) {
+            const parts = repoCwd.replace(/[\\/]+$/, '').split(/[\\/]/);
+            $('gh-publish-name').value = parts[parts.length - 1] || '';
+        }
+    } catch {
+        syncBox.hidden = true;
+        publishBox.hidden = true;
+    }
+}
+
+async function loadGitHubWorkspaceExtras(login) {
+    await loadRemoteSyncSection();
+    if (login && ghReposLoadedForLogin !== login) {
+        ghReposLoadedForLogin = login;
+        await loadGitHubReposList(false);
+    }
+}
+
+function syncGitHubWorkspaceState() {
+    if (!$('gh-clone-parent').value && Array.isArray(window.allowedRoots) && window.allowedRoots.length > 0) {
+        $('gh-clone-parent').value = window.allowedRoots[1] || window.allowedRoots[0];
+    }
+    loadRemoteSyncSection();
+}
+
+$('gh-repos-refresh').addEventListener('click', () => loadGitHubReposList(true));
+$('gh-repo-filter').addEventListener('input', () => renderGhRepoList(ghReposCache));
+
+$('gh-clone-pick').addEventListener('click', () => {
+    const start = $('gh-clone-parent').value.trim() || (window.allowedRoots?.[0] ?? '');
+    pickFolderFor(start, $('gh-clone-pick'), (folder) => {
+        $('gh-clone-parent').value = folder;
+    });
+});
+
+$('gh-clone-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    hideMsg($('gh-clone-ok'));
+    hideMsg($('gh-clone-err'));
+    const btn = $('gh-clone-btn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Đang clone…';
+    setStatus('busy', 'Đang clone repository từ GitHub…');
+
+    try {
+        const { clone } = await api('/api/github/clone', {
+            repo: $('gh-clone-repo').value.trim(),
+            parentDir: $('gh-clone-parent').value.trim(),
+            folderName: $('gh-clone-folder').value.trim() || null,
+        });
+        showMsg($('gh-clone-ok'), `Đã clone về ${clone.path}`);
+        $('cwd').value = clone.path;
+        await loadCheck();
+        switchSideTab('explorer');
+        setStatus('ok', `Đã clone & mở repo: ${clone.path}`);
+    } catch (err) {
+        showMsg($('gh-clone-err'), err.message, true);
+        setStatus('error', err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+    }
+});
+
+$('gh-publish-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (repoCwd === null) return;
+    hideMsg($('gh-publish-ok'));
+    hideMsg($('gh-publish-err'));
+    const btn = $('gh-publish-btn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Đang tạo…';
+    setStatus('busy', 'Đang tạo repository trên GitHub…');
+
+    try {
+        const { publish } = await api('/api/github/publish', {
+            cwd: repoCwd,
+            name: $('gh-publish-name').value.trim(),
+            visibility: $('gh-publish-vis').value,
+            push: $('gh-publish-push').checked,
+        });
+        showMsg($('gh-publish-ok'), publish.output || `Đã tạo ${publish.name}.`);
+        ghReposLoadedForLogin = null;
+        await loadRemoteSyncSection();
+        await loadGitHubReposList(false);
+        setStatus('ok', `Đã đăng repo lên GitHub: ${publish.name}`);
+    } catch (err) {
+        showMsg($('gh-publish-err'), err.message, true);
+        setStatus('error', err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+    }
+});
+
+document.querySelectorAll('[data-sync-action]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+        if (repoCwd === null) return;
+        const action = btn.dataset.syncAction;
+        hideMsg($('gh-sync-ok'));
+        hideMsg($('gh-sync-err'));
+
+        const allBtns = document.querySelectorAll('[data-sync-action]');
+        allBtns.forEach((b) => { b.disabled = true; });
+        setStatus('busy', `Đang chạy git ${action}…`);
+
+        try {
+            const { sync } = await api('/api/remote/sync', {
+                cwd: repoCwd,
+                action,
+                remote: $('gh-sync-remote').value || 'origin',
+                branch: $('gh-sync-branch').value.trim() || null,
+                setUpstream: $('gh-sync-upstream').checked,
+            });
+            showMsg($('gh-sync-ok'), sync.output || `Đã ${action} thành công (${sync.remote}).`);
+            await loadCheck();
+            setStatus('ok', `git ${action} thành công (${sync.remote}).`);
+        } catch (err) {
+            showMsg($('gh-sync-err'), err.message, true);
+            setStatus('error', err.message);
+        } finally {
+            allBtns.forEach((b) => { b.disabled = false; });
+        }
+    });
 });
 
 $('github-login-form').addEventListener('submit', async (event) => {

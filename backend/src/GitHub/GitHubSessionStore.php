@@ -69,6 +69,20 @@ final class GitHubSessionStore
         $this->removeFile($this->filePath, 'Không thể xóa tệp phiên GitHub khi đăng xuất.');
     }
 
+    /**
+     * Đọc token (hoặc dấu 'gh-cli') cho các dịch vụ backend sử dụng; không gửi ra frontend.
+     */
+    public function loadToken(): ?string
+    {
+        $data = $this->readJson($this->filePath);
+        if ($data === null || !is_string($data['token'] ?? null)) {
+            return null;
+        }
+        $token = trim($data['token']);
+
+        return $token !== '' ? $token : null;
+    }
+
     public function loadSavedClientId(): ?string
     {
         $data = $this->readJson($this->deviceFilePath);

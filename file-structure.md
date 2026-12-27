@@ -16,7 +16,7 @@ Git-Gui/
 │   │   ├── Directories/          # liệt kê và kiểm tra thư mục được phép
 │   │   └── FolderPicker/         # mở hộp thoại chọn thư mục của hệ điều hành
 │   ├── src/CodebaseAnalysis/     # phân tích kiến trúc codebase (phẳng, không thư mục con)
-│   ├── src/GitHub/               # đăng nhập/đăng xuất GitHub qua PAT và lưu phiên cục bộ
+│   ├── src/GitHub/               # đăng nhập/đăng xuất, liệt kê, clone và publish repo GitHub
 │   ├── src/Git/                  # tìm và chạy Git, truy cập repo
 │   │   ├── Setup/                # khởi tạo repo
 │   │   ├── Identity/             # cấu hình danh tính Git
@@ -25,13 +25,16 @@ Git-Gui/
 │   │   ├── History/              # xem danh sách commit
 │   │   ├── Blame/                # xem ai sửa từng dòng và sửa trong commit nào
 │   │   ├── Diff/                 # so sánh thay đổi
+│   │   ├── Remote/               # đọc remote và đồng bộ fetch/pull/push
 │   │   └── RepositoryFiles/      # duyệt và khôi phục tệp trong repo
 │   └── tests/
 │       ├── CodebaseAnalysisTest.php
 │       ├── GitHubAuthTest.php
+│       ├── GitHubRepositoriesTest.php
 │       ├── GitLocatorTest.php
 │       ├── GitRunnerTest.php
 │       ├── GitCommandsTest.php
+│       ├── SyncRemoteRepositoryTest.php
 │       ├── DirectoryBrowserTest.php
 │       └── HttpTest.php
 ├── frontend/                     
@@ -45,7 +48,7 @@ Git-Gui/
 │       ├── history/              # lịch sử commit và so sánh
 │       ├── files/                # cây tệp, mã nguồn, blame và khôi phục
 │       ├── analysis/             # giao diện Codebase Constellation (phẳng, không thư mục con)
-│       └── github/               # đăng nhập, xem tài khoản và đăng xuất GitHub
+│       └── github/               # đăng nhập, clone/publish repo GitHub và đồng bộ remote
 ├── .github/workflows/tests.yml   # CI: ubuntu + windows, PHP 8.2/8.3
 ├── .dockerignore
 ├── .gitignore
