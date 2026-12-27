@@ -85,3 +85,20 @@
 #gh-label-editor, #gh-label-delete-dialog { width: min(500px, calc(100vw - 32px)); }
 #gh-label-name, #gh-label-description { width: 100%; }.gh-label-color-row { display: flex; gap: 8px; }.gh-label-color-row input[type="color"] { height: 34px; width: 44px; }
 @media (max-width: 800px) { .gh-issues { padding: 16px 10px; }.gh-issue-columns { grid-template-columns: 1fr; }.gh-issue-search { flex-wrap: wrap; }.gh-label-row { gap: 10px; flex-wrap: wrap; }.gh-label-name { width: auto; }.gh-label-description { min-width: 40%; }.gh-issue-sidebar { padding-top: 0; } }
+
+.gh-issue-title-row { display: flex; margin-bottom: 20px; }
+.gh-issue-title-row #gh-issue-title-input { flex: 1; min-width: 0; width: 0; margin: 0; border-radius: 0 5px 5px 0; }
+.gh-issue-title-row:has(.gh-issue-status-menu[hidden]) #gh-issue-title-input { border-radius: 5px; }
+.gh-issue-status-menu { position: relative; flex: 0 0 46px; }
+.gh-issue-status-menu > summary { display: flex; align-items: center; justify-content: center; gap: 6px; height: 100%; list-style: none; cursor: pointer; background: #212830; border: 1px solid var(--border); border-right: 0; border-radius: 5px 0 0 5px; }
+.gh-issue-status-menu > summary::-webkit-details-marker { display: none; }
+#gh-issue-status-icon, .gh-issue-status-symbol { color: #3fb950; font-size: 18px; }
+#gh-issue-status-icon.muted { color: var(--muted); }
+.gh-issue-status-menu > summary[aria-disabled="true"] { opacity: .6; }
+.gh-issue-status-popup { position: absolute; top: calc(100% + 4px); left: 0; width: 230px; max-width: calc(100vw - 40px); padding: 8px; z-index: 20; border: 1px solid var(--border); border-radius: 12px; background: #010409; box-shadow: 0 8px 24px #01040966; }
+.gh-issue-status-popup h4 { color: var(--muted); font-size: 11px; margin: 6px 6px 10px; }
+#gh-issue-status-choices button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; color: var(--text); font-size: 12px; background: transparent; border: 0; border-radius: 5px; cursor: pointer; text-align: left; }
+#gh-issue-status-choices button > span:first-child { width: 13px; color: var(--muted); }
+#gh-issue-status-choices button:hover { background: #212830; }
+#gh-issue-status-help { margin: 6px; font-size: 12px; }
+#gh-issue-status-help:empty { display: none; }

@@ -19,6 +19,31 @@ function renderIssueEditorChoices() {
     if(!context)return;
     for(const id of ['gh-issue-title-input','gh-issue-body-input','gh-issue-create-more','gh-issue-cancel'])$(id).disabled=context.busy;
     const options=context.options;
+    const status=context.draft?.status||'Backlog';
+    const statusEnabled=!context.editorOriginal&&options?.statusesSupported&&options?.canConfigure&&!context.busy;
+    $('gh-issue-status-menu').hidden=Boolean(context.editorOriginal);
+    $('gh-issue-status-trigger').setAttribute('aria-disabled',String(!statusEnabled));
+    $('gh-issue-status-trigger').setAttribute('aria-label','Status: '+status);
+    $('gh-issue-status-trigger').title='Status: '+status;
+    const icons={'Draft':'◌','Backlog':'⊙','Todo':'◔','In progress':'◑','In review':'◉'};
+    $('gh-issue-status-icon').textContent=icons[status];
+    $('gh-issue-status-icon').className=status==='Draft'?'muted':'';
+    $('gh-issue-status-help').textContent=!options?'Đang tải trạng thái…':!options.statusesSupported?'Repository chưa hỗ trợ trạng thái issue.':!options.canConfigure?'Cần quyền ghi để chọn trạng thái.':'';
+    $('gh-issue-status-choices').replaceChildren();
+    for(const name of options?.statuses||[]) {
+        const button=document.createElement('button');button.type='button';
+        button.disabled=!statusEnabled;
+        button.setAttribute('aria-pressed',String(status===name));
+        const check=document.createElement('span');check.textContent=status===name?'✓':'';
+        const icon=document.createElement('span');icon.textContent=icons[name];icon.className=name==='Draft'?'muted':'gh-issue-status-symbol';
+        button.append(check,icon,name);
+        button.addEventListener('click',()=>{
+            if(context!==ghIssueContext||!context.draft||!statusEnabled)return;
+            context.draft.status=name;$('gh-issue-status-menu').open=false;renderIssueEditorChoices();
+            $('gh-issue-status-trigger').focus();
+        });
+        $('gh-issue-status-choices').appendChild(button);
+    }
     $('gh-issue-options-status').textContent=options ? options.warnings.join('\n') : 'Đang tải các lựa chọn…';
     $('gh-issue-type-wrap').hidden=!options?.typesSupported;
     const previousType=context.draft?.type||'';
@@ -83,7 +108,8 @@ function renderIssueEditorChoices() {
     const labelsChanged=draft&&!sameIssueSelections(draft.labels,(original?.labels||[]).map(label=>label.name));
     const assigneesChanged=draft&&!sameIssueSelections(draft.assignees,original?.assignees||[]);
     const typeChanged=draft&&draft.type!==(original?.type||'');
-    const metadataUnavailable=(labelsChanged&&(!options?.canConfigure||!options?.labelsReady))
+    const statusUnavailable=!original&&draft?.status!=='Backlog'&&(!options?.statusesSupported||!options?.canConfigure);
+    const metadataUnavailable=statusUnavailable||(labelsChanged&&(!options?.canConfigure||!options?.labelsReady))
         ||(assigneesChanged&&(!options?.canConfigure||!options?.assigneesReady))||(typeChanged&&(!options?.canConfigure||!options?.typesSupported));
     $('gh-issue-submit').disabled=context.busy||!options||metadataUnavailable||(original ? !original.canEdit : !options.canCreate);
     if(metadataUnavailable)$('gh-issue-options-status').textContent+='\nCác lựa chọn đã chọn không còn khả dụng. Hãy tải lại lựa chọn hoặc mở lại form.';
@@ -108,7 +134,8 @@ function openIssueEditor(issue=null) {
     const context=ghIssueContext;
     if(!context||context.busy)return;
     context.editorOriginal=issue;
-    context.draft={labels:new Set((issue?.labels||[]).map(label=>label.name)),assignees:new Set(issue?.assignees||[]),type:issue?.type||''};
+    context.draft={labels:new Set((issue?.labels||[]).map(label=>label.name)),assignees:new Set(issue?.assignees||[]),type:issue?.type||'',status:'Backlog'};
+    $('gh-issue-status-menu').open=false;
     $('gh-issue-title-input').value=issue?.title||'';
     $('gh-issue-body-input').value=issue?.body||'';
     $('gh-issue-create-more').checked=false;
@@ -126,6 +153,7 @@ function issueEditorPayload(context) {
     const original=context.editorOriginal;
     const payload={owner:context.owner,repo:context.repo,title:$('gh-issue-title-input').value.trim(),body:$('gh-issue-body-input').value};
     if(original)payload.number=original.number;
+    if(!original&&context.options?.statusesSupported&&context.options?.canConfigure)payload.status=context.draft.status;
     const options=context.options;
     if(options?.canConfigure&&context.draft) {
         if(options.labelsReady&&(!original||!sameIssueSelections(context.draft.labels,original.labels.map(label=>label.name))))payload.labels=[...context.draft.labels];
@@ -135,18 +163,18 @@ function issueEditorPayload(context) {
     return payload;
 }
 
-for(const name of ['assignees','labels','types']) {
+for(const name of ['status','assignees','labels','types']) {
     const menu=$('gh-issue-'+name+'-menu');
     const kind={assignees:'assignee',labels:'label',types:'type'}[name];
     menu.addEventListener('toggle',()=>{
         if(!menu.open)return;
-        for(const other of ['assignees','labels','types'])if(other!==name)$('gh-issue-'+other+'-menu').open=false;
-        $('gh-issue-'+kind+'-search').focus();
+        for(const other of ['status','assignees','labels','types'])if(other!==name)$('gh-issue-'+other+'-menu').open=false;
+        if(kind)$('gh-issue-'+kind+'-search').focus();
     });
     menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}});
 }
 document.addEventListener('click',event=>{
-    for(const name of ['assignees','labels','types']) {
+    for(const name of ['status','assignees','labels','types']) {
         const menu=$('gh-issue-'+name+'-menu');
         if(menu.open&&!menu.contains(event.target))menu.open=false;
     }

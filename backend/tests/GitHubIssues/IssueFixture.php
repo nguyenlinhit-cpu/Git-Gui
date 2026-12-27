@@ -21,6 +21,7 @@ trait IssueFixture
     private array $writes = [];
     private int $failure = 0;
     private bool $typesAvailable = true;
+    private bool $statusesAvailable = true;
     private array $extraSearch = [];
 
     protected function setUp(): void
@@ -52,6 +53,7 @@ trait IssueFixture
             }
             if ($path === '/markdown') return ['status' => 200, 'body' => '<p><strong>Preview</strong></p>'];
             $suffix = substr($path, strlen('/repos/owner/repo/'));
+            if ($suffix === 'planning-statuses') return $this->statusesAvailable ? $this->response(array_map(static fn ($name) => ['name' => $name], ['Backlog', 'Todo', 'In progress', 'In review'])) : $this->response(['message' => 'Not found'], 404);
             if ($suffix === 'assignees') return $this->response([['login' => 'viewer'], ['login' => 'other']]);
             if ($suffix === 'issue-types') return $this->typesAvailable ? $this->response([['name' => 'Task', 'description' => 'Work', 'is_enabled' => true], ['name' => 'Bug', 'is_enabled' => true]]) : $this->response(['message' => 'Not found'], 404);
             if ($suffix === 'labels' && $method === 'GET') return $this->response(array_slice(array_values($this->labels), (((int) ($query['page'] ?? 1)) - 1) * 100, 100));

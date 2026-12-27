@@ -3,7 +3,13 @@
   <form id="gh-issue-editor-form" class="gh-issue-columns">
     <div class="gh-issue-content">
       <label for="gh-issue-title-input">Add a title <span class="gh-required">*</span></label>
-      <input id="gh-issue-title-input" required maxlength="256" placeholder="Title" autocomplete="off">
+      <div class="gh-issue-title-row">
+        <details id="gh-issue-status-menu" class="gh-issue-status-menu">
+          <summary id="gh-issue-status-trigger" aria-label="Status: Backlog" title="Status: Backlog"><span id="gh-issue-status-icon" aria-hidden="true">⊙</span><span aria-hidden="true">▾</span></summary>
+          <div class="gh-issue-status-popup"><h4>Status</h4><div id="gh-issue-status-choices"></div><p id="gh-issue-status-help" class="muted" role="status"></p></div>
+        </details>
+        <input id="gh-issue-title-input" required maxlength="256" placeholder="Title" autocomplete="off">
+      </div>
       <label for="gh-issue-body-input">Add a description</label>
       <div class="gh-issue-box gh-markdown-editor">
         <div class="gh-markdown-toolbar">

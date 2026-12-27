@@ -17,7 +17,7 @@ class Element {
 }
 const elements=new Map();const $=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
 let writes=[];let fail=false;let resolveList;
-const options={labels:[{name:'bug',color:'d73a4a',description:'Bug',archived:false}],assignees:['viewer'],types:[{name:'Bug'}],typesSupported:true,labelsReady:true,assigneesReady:true,canConfigure:true,canCreate:true,canManageLabels:true,viewer:'viewer',warnings:[]};
+const options={labels:[{name:'bug',color:'d73a4a',description:'Bug',archived:false}],assignees:['viewer'],types:[{name:'Bug'}],statuses:['Draft','Backlog','Todo','In progress','In review'],statusesSupported:true,typesSupported:true,labelsReady:true,assigneesReady:true,canConfigure:true,canCreate:true,canManageLabels:true,viewer:'viewer',warnings:[]};
 let labels=[...options.labels];
 let issue={number:1,title:'Existing',body:'Original',state:'open',author:'viewer',comments:0,labels:[],assignees:[],type:null,canEdit:true,url:'https://github.com/owner/repo/issues/1'};
 const context=vm.createContext({$,URLSearchParams,Event:function(){},document:{createElement:()=>new Element(),addEventListener(){}},
@@ -51,6 +51,12 @@ const event={preventDefault(){}};const tick=()=>new Promise(setImmediate);const 
     $('gh-issue-new').click();assert.equal($('gh-issue-editor-pane').hidden,false);
     $('gh-issue-assignees-menu').open=true;$('gh-issue-assignees-menu').toggle();assert.equal($('gh-issue-assignee-search').focused,true);
     $('gh-issue-labels-menu').open=true;$('gh-issue-labels-menu').toggle();assert.equal($('gh-issue-assignees-menu').open,false);assert.equal($('gh-issue-label-search').focused,true);
+    assert.equal($('gh-issue-status-trigger').attrs['aria-label'],'Status: Backlog');
+    assert.equal($('gh-issue-status-choices').children.length,5);
+    $('gh-issue-status-menu').open=true;$('gh-issue-status-menu').toggle();assert.equal($('gh-issue-labels-menu').open,false);
+    $('gh-issue-status-choices').children[3].click();assert.equal($('gh-issue-status-trigger').attrs['aria-label'],'Status: In progress');assert.equal($('gh-issue-status-menu').open,false);
+    options.statusesSupported=false;run('renderIssueEditorChoices()');assert.equal($('gh-issue-submit').disabled,true);assert.match($('gh-issue-status-help').textContent,/chưa hỗ trợ/);
+    options.statusesSupported=true;run('renderIssueEditorChoices()');
     $('gh-issue-title-input').value='New issue';$('gh-issue-body-input').value='**Draft**';
     $('gh-issue-assign-self').click();assert.match($('gh-issue-assignee-selected').textContent,/viewer/);
     const choice=$('gh-issue-label-choices').children[0].children[0];choice.checked=true;choice.change();
@@ -62,10 +68,10 @@ const event={preventDefault(){}};const tick=()=>new Promise(setImmediate);const 
     options.canConfigure=false;run('renderIssueEditorChoices()');assert.equal($('gh-issue-submit').disabled,true);
     options.canConfigure=true;run('renderIssueEditorChoices()');assert.equal($('gh-issue-submit').disabled,false);
     fail=false;const before=writes.length;$('gh-issue-editor-form').submit(event);$('gh-issue-editor-form').submit(event);await tick();assert.equal(writes.length,before+1);assert.equal($('gh-issue-detail-pane').hidden,false);
-    assert.equal(writes.at(-1).body.type,'Bug');assert.deepEqual(Array.from(writes.at(-1).body.labels),['bug']);assert.deepEqual(Array.from(writes.at(-1).body.assignees),['viewer']);
+    assert.equal(writes.at(-1).body.status,'In progress');assert.equal(writes.at(-1).body.type,'Bug');assert.deepEqual(Array.from(writes.at(-1).body.labels),['bug']);assert.deepEqual(Array.from(writes.at(-1).body.assignees),['viewer']);
     await $('gh-issue-state-toggle').click();assert.equal($('gh-issue-detail-state').textContent,'✓ Closed');
     await $('gh-issue-state-toggle').click();assert.equal($('gh-issue-detail-state').textContent,'◉ Open');
-    $('gh-issue-edit').click();$('gh-issue-body-input').value='Edited';$('gh-issue-editor-form').submit(event);await tick();assert.equal(issue.body,'Edited');
+    $('gh-issue-edit').click();assert.equal($('gh-issue-status-menu').hidden,true);$('gh-issue-body-input').value='Edited';$('gh-issue-editor-form').submit(event);await tick();assert.equal(issue.body,'Edited');
     $('gh-labels-nav').click();await tick();assert.equal($('gh-label-list-pane').hidden,false);
     $('gh-label-new').click();assert.equal($('gh-label-editor').open,true);$('gh-label-name').value='new-label';$('gh-label-color').value='aabbcc';
     $('gh-label-form').submit(event);await tick();assert.equal(labels.length,2);assert.equal($('gh-label-editor').open,false);
