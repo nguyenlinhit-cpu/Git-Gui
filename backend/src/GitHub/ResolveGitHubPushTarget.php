@@ -33,9 +33,10 @@ final class ResolveGitHubPushTarget
         if ($authenticate) {
             if ($token === 'gh-cli') $token = ($this->cli ?? new GitHubCliClient(null, dirname($this->store->path())))->readAuthToken();
             if (!$token) throw new GitHubException('Không đọc được phiên GitHub. Hãy đăng nhập lại.', 401);
-            $env = ['GIT_CONFIG_COUNT' => '2', 'GIT_CONFIG_KEY_0' => 'http.https://github.com/.extraHeader',
+            // PHP drops empty env values; quote the empty helper inside a nonempty config string.
+            $env = ['GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'http.https://github.com/.extraHeader',
                 'GIT_CONFIG_VALUE_0' => 'AUTHORIZATION: basic ' . base64_encode('x-access-token:' . $token),
-                'GIT_CONFIG_KEY_1' => 'credential.helper', 'GIT_CONFIG_VALUE_1' => ''];
+                'GIT_CONFIG_PARAMETERS' => "'credential.helper='"];
         }
         return ['url' => "https://github.com/{$owner}/{$name}.git", 'remote' => $remote, 'env' => $env];
     }

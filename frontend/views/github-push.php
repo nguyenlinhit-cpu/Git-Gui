@@ -6,8 +6,8 @@
     <label for="gh-push-branch">Nhánh đích</label>
     <select id="gh-push-branch" required aria-label="Chọn nhánh đích để push"></select>
     <button id="gh-push-preview" class="btn" type="button">Tải bản xem trước</button>
-    <label for="gh-push-messages">Nội dung các commit sẽ gửi</label>
-    <textarea id="gh-push-messages" rows="7" readonly></textarea>
+    <label for="gh-push-messages">Nội dung các commit sẽ gửi (chỉ đọc)</label>
+    <textarea id="gh-push-messages" rows="7" readonly placeholder="Nội dung commit đã tạo ở Changes sẽ hiện tại đây sau khi tải bản xem trước."></textarea>
     <p class="muted">Nội dung đã được lưu ở Changes. Push gửi toàn bộ commit chưa có trên nhánh đích.</p>
     <details open>
       <summary id="gh-push-files-summary">Tệp trong các commit</summary>
