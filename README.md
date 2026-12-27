@@ -89,17 +89,18 @@ vendor/bin/phpunit
 ```
 
 ## Docker
-Image dựa trên `php:8.3-cli`, đã có git, Composer và thư viện (không cần cài PHP trên máy). Chỉ chạy trên Linux, không thay cho việc kiểm tra trên Windows.
+Image dựa trên `php:8.3-cli`, đã cài sẵn `git`, `gh` (GitHub CLI), `Composer`, cấu hình `post_max_size = 40M` cho tính năng Phân tích Codebase và đầy đủ thư viện (không cần cài PHP hay `gh` trên máy). Chỉ chạy trên Linux containers, không thay cho việc kiểm tra bản desktop Windows.
 
 ### Cách chuẩn: Docker Compose
 ```
 export HOST_UID=$(id -u) HOST_GID=$(id -g)
 REPO_PATH=/đường/dẫn/repo docker compose up --build -d   # bỏ REPO_PATH thì mount thư mục hiện tại
 ```
-Mở http://localhost:8000. Trên trang web, repo của bạn nằm ở **`/repo`** (nhập `/repo` rồi bấm **Kiểm tra**).
+Mở http://localhost:8000 (hoặc đổi cổng bằng `PORT=8765`). Trên trang web, repo của bạn nằm ở **`/repo`** (nhập `/repo` rồi bấm **Kiểm tra**).
 
 - `HOST_UID`/`HOST_GID`: container chạy bằng user của bạn, nên file git tạo ra (`.git`, commit…) thuộc về bạn chứ không phải root. Không đặt thì mặc định `1000:1000`.
-- Tên/email git (mục **Danh tính git**) lưu trong volume `git-config`, không mất khi tạo lại container.
+- Tên/email git (mục **Danh tính git**) và phiên đăng nhập GitHub (`/config/.config/git-gui/`) lưu trong volume `git-config`, không mất khi tạo lại container.
+- Đăng nhập GitHub qua trình duyệt dùng sẵn `gh` bên trong container (không cần đặt `GITHUB_CLIENT_ID`; nếu muốn dùng OAuth App riêng thì truyền thêm `GITHUB_CLIENT_ID=...`).
 - Muốn đổi repo: `docker compose down` rồi chạy lại lệnh trên với `REPO_PATH` khác.
 
 Lệnh hay dùng:
