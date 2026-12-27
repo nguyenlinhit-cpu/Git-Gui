@@ -240,6 +240,8 @@ function formatBytes(size) {
 }
 
 function showGitHubReposList() {
+    if (typeof resetGitHubIssues === 'function') resetGitHubIssues();
+    $('github-issue-btn').disabled = true;
     if (typeof resetGitHubBranches === 'function') resetGitHubBranches();
     $('github-branch-btn').disabled = true;
     $('gh-push-panel').hidden = true;
@@ -404,6 +406,8 @@ function showGitHubCloneSuccess(clone) {
 }
 
 async function openGitHubRepo(owner, repo, ref = null, path = '') {
+    if (typeof resetGitHubIssues === 'function') resetGitHubIssues();
+    $('github-issue-btn').disabled = true;
     if (typeof resetGitHubBranches === 'function') resetGitHubBranches();
     $('github-branch-btn').disabled = true;
     $('gh-push-panel').hidden = true;
@@ -445,6 +449,7 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
             entries: Array.isArray(data.entries) ? data.entries : [],
         };
         $('github-branch-btn').disabled = false;
+        $('github-issue-btn').disabled = false;
         if (typeof refreshGitHubPushStatus === 'function') refreshGitHubPushStatus();
 
         // Header

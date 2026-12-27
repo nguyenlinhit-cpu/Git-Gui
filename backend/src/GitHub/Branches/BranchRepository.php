@@ -10,27 +10,19 @@ use App\GitHub\GitHubException;
 
 final class BranchRepository
 {
+    private readonly \App\GitHub\Repository\RepositoryAccess $access;
+
     public function __construct(
-        private readonly GitHubApiClient $client = new GitHubApiClient(),
-        private readonly GitHubSessionStore $store = new GitHubSessionStore(),
-        private readonly ?GitHubCliClient $cli = null,
-    ) {}
+        GitHubApiClient $client = new GitHubApiClient(),
+        GitHubSessionStore $store = new GitHubSessionStore(),
+        ?GitHubCliClient $cli = null,
+    ) {
+        $this->access = new \App\GitHub\Repository\RepositoryAccess($client, $store, $cli);
+    }
 
     public function open(string $owner, string $repo, bool $write = false): array
     {
-        if (!preg_match('/\A[A-Za-z0-9-]+\z/', $owner) || !preg_match('/\A[A-Za-z0-9_.-]+\z/', $repo) || in_array($repo, ['.', '..'], true)) {
-            throw new GitHubException('Tài khoản hoặc tên repo không hợp lệ.', 400);
-        }
-        $token = $this->store->loadToken();
-        if ($token === 'gh-cli') $token = ($this->cli ?? new GitHubCliClient(null, dirname($this->store->path())))->readAuthToken();
-        if (!$token) throw new GitHubException('Hãy đăng nhập lại GitHub để quản lý nhánh.', 401);
-        $path = 'repos/' . rawurlencode($owner) . '/' . rawurlencode($repo);
-        $metadata = $this->client->getJson($token, $path);
-        $canWrite = !empty($metadata['permissions']['push']) || !empty($metadata['permissions']['admin']);
-        if ($write && (!$canWrite || !empty($metadata['archived']))) {
-            throw new GitHubException('Không có quyền ghi nhánh hoặc repository đang được lưu trữ (archived).', 403);
-        }
-        return ['path' => $path, 'token' => $token, 'metadata' => $metadata, 'canWrite' => $canWrite && empty($metadata['archived'])];
+        return $this->access->open($owner, $repo, $write);
     }
 
     public static function validateName(string $name): string
@@ -60,14 +52,11 @@ final class BranchRepository
 
     public function get(array $scope, string $suffix): array
     {
-        return $this->client->getJson($scope['token'], $scope['path'] . '/' . $suffix);
+        return $this->access->get($scope, $suffix);
     }
 
     public function write(array $scope, string $suffix, string $method, ?array $payload = null): array
     {
-        if (!$scope['canWrite']) throw new GitHubException('Không có quyền sửa nhánh.', 403);
-        $result = $this->client->mutateJson($scope['token'], $scope['path'] . ($suffix === '' ? '' : '/' . $suffix), $method, $payload);
-        error_log('Git GUI: GitHub branch operation completed (' . $method . ').');
-        return $result;
+        return $this->access->write($scope, $suffix, $method, $payload);
     }
 }

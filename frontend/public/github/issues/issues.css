@@ -1,0 +1,87 @@
+.gh-issues { max-width: 1220px; margin: 0 auto; padding: 22px 24px 40px; }
+.gh-issues-heading, .gh-issue-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 14px 0; }
+.gh-issues-heading h2, .gh-issue-list-heading h3 { margin: 0; }
+.gh-issues h3 { font-size: 16px; }
+.gh-issue-navigation { display: flex; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 20px; }
+.gh-issues [aria-pressed="true"], .gh-issues [aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: #f78166; }
+.gh-issue-search { display: flex; gap: 8px; margin-bottom: 16px; }
+.gh-issue-search { flex-wrap: wrap; }
+#gh-issue-author-filter { flex: 0 1 120px; }
+.gh-issue-search > input { flex: 1; min-width: 100px; }
+.gh-issue-box { border: 1px solid var(--border); border-radius: 6px; }
+.gh-issue-box-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--border); background: var(--panel-2); }
+.gh-issue-box-bar > :last-child { margin-left: auto; }
+.gh-issue-empty { text-align: center; padding: 30px 18px; }
+.gh-issue-rows { list-style: none; margin: 0; padding: 0; }
+.gh-issue-row { display: flex; gap: 12px; padding: 16px; }
+.gh-issue-row + .gh-issue-row, .gh-label-row + .gh-label-row { border-top: 1px solid var(--border); }
+.gh-issue-row-content { flex: 1; min-width: 0; }
+.gh-issue-row-content > p { font-size: 12px; margin: 8px 0 0; }
+.gh-issue-title-link { color: var(--text); padding: 0; font-weight: 600; font-size: 14px; border: 0; background: transparent; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.gh-issue-title-link:hover { color: var(--accent); }
+.gh-issue-symbol { font-size: 20px; line-height: 1.2; }
+.gh-issue-symbol.open { color: var(--ok); }
+.gh-issue-symbol.closed { color: #a371f7; }
+.gh-issue-labels { display: inline-flex; flex-wrap: wrap; gap: 5px; margin: 0 6px; }
+.gh-label-pill { display: inline-block; font-size: 11px; line-height: 1.4; font-weight: 600; padding: 2px 8px; border-radius: 12px; max-width: 100%; overflow-wrap: anywhere; }
+.gh-issue-pagination { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 20px; }
+.gh-issue-columns { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 28px; }
+.gh-issue-content { min-width: 0; }
+.gh-issues input:not([type="checkbox"]):not([type="color"]), .gh-issues select, .gh-issues textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 7px 9px; }
+.gh-issue-content > label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 6px; }
+#gh-issue-title-input { width: 100%; margin-bottom: 20px; }
+.gh-required { color: #f85149; }
+.gh-markdown-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 5px; border-bottom: 1px solid var(--border); background: var(--panel-2); }
+.gh-markdown-toolbar .btn { border-color: transparent; background: transparent; padding: 5px 8px; }
+.gh-markdown-toolbar .btn[aria-selected="true"] { border-bottom-color: #f78166; background: var(--bg); }
+#gh-issue-body-input { display: block; width: calc(100% - 16px); min-height: 360px; resize: vertical; margin: 8px; font-family: var(--sans); line-height: 1.6; }
+.gh-markdown-footer { padding: 4px 10px 10px; font-size: 11px; }
+.gh-markdown-frame { display: block; border: 0; width: 100%; min-height: 360px; background: var(--bg); }
+.gh-issue-preview-status { padding: 12px; white-space: pre-wrap; }
+.gh-issue-editor-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+.gh-issue-editor-actions > label { font-size: 12px; margin-right: 8px; }
+.gh-issue-sidebar { min-width: 0; padding-top: 10px; font-size: 12px; }
+.gh-issue-sidebar h4 { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 18px; }
+.gh-issue-sidebar > div, .gh-issue-sidebar > details { margin-top: 14px; }
+.gh-issue-sidebar select { width: 100%; margin-top: 8px; }
+#gh-issue-editor-pane { --bg: #0d1117; --border: #3d444d; --panel-2: #151b23; }
+#gh-issue-editor-title { margin: 18px 0 14px; font-size: 14px; }
+#gh-issue-editor-form .gh-issue-sidebar { padding-top: 0; }
+#gh-issue-editor-form .gh-issue-metadata { margin: 0; padding: 0 0 16px; border-bottom: 1px solid var(--border); }
+#gh-issue-editor-form .gh-issue-metadata + .gh-issue-metadata { padding-top: 12px; }
+.gh-issue-choice { position: relative; margin-bottom: 8px; }
+.gh-issue-choice > summary { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 11px; color: var(--muted); cursor: pointer; list-style: none; padding: 5px 6px; margin: 0 -6px; border-radius: 5px; }
+.gh-issue-choice > summary::-webkit-details-marker { display: none; }
+.gh-issue-choice > summary:hover, .gh-issue-choice[open] > summary { background: #212830; }
+.gh-issue-choice > summary > span { font-size: 16px; }
+.gh-issue-choice-popup { position: absolute; right: 0; top: calc(100% + 2px); width: 290px; max-width: calc(100vw - 40px); z-index: 20; border: 1px solid var(--border); border-radius: 10px; background: #010409; box-shadow: 0 8px 24px #01040966; overflow: hidden; }
+.gh-issue-sidebar .gh-issue-choice-popup h4 { border: 0; padding: 12px 14px 8px; margin: 0; font-size: 12px; }
+.gh-issue-choice-popup > input { width: calc(100% - 16px); margin: 0 8px 8px; }
+.gh-issue-choice-list { max-height: 300px; overflow: auto; padding: 0 14px 8px; border-top: 1px solid var(--border); }
+.gh-issue-choice-list label { display: flex; align-items: flex-start; gap: 8px; padding: 10px 0; cursor: pointer; overflow-wrap: anywhere; }
+.gh-issue-choice-list label + label, .gh-issue-type-option + .gh-issue-type-option { border-top: 1px solid var(--border); }
+.gh-issue-choice-list input { margin: 2px 0 0; accent-color: #238636; }
+.gh-issue-choice-list label > span { min-width: 0; }
+.gh-issue-choice-list small { display: block; color: var(--muted); font-size: 11px; line-height: 1.5; margin-top: 4px; font-weight: 400; }
+.gh-issue-label-dot { display: inline-block; width: 13px; height: 13px; border-radius: 5px; margin-right: 7px; vertical-align: -2px; }
+.gh-issue-type-option { display: block; width: 100%; text-align: left; color: var(--text); background: transparent; border: 0; padding: 10px 6px; cursor: pointer; }
+.gh-issue-type-option:hover, .gh-issue-choice-list label:hover { background: #151b23; }
+.gh-issue-type-option[aria-pressed="true"] strong::before { content: '✓ '; color: #3fb950; }
+.gh-issue-assignee-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+#gh-issue-label-selected { margin: 0; }
+#gh-issue-label-selected:empty::after { content: 'No labels'; color: var(--muted); font-size: 12px; font-weight: 400; }
+#gh-issue-editor-pane :focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+#gh-issue-submit { background: #238636; border-color: #3fb95066; color: #fff; }
+#gh-issue-body-input { min-height: 390px; }
+@media (max-width: 800px) { .gh-issue-choice-popup { left: 0; right: auto; } }
+.gh-issue-text-button { background: transparent; border: 0; padding: 5px 0; color: var(--accent); cursor: pointer; font-size: 12px; }
+#gh-issue-options-status { white-space: pre-wrap; line-height: 1.5; }
+.gh-issue-state { display: inline-block; border-radius: 20px; padding: 6px 12px; color: #fff; }
+.gh-issue-state.open { background: #238636; }.gh-issue-state.closed { background: #8250df; }
+.gh-label-row { display: flex; gap: 20px; align-items: center; padding: 17px 14px; }
+.gh-label-name { width: 30%; min-width: 120px; }.gh-label-description { flex: 1; font-size: 12px; overflow-wrap: anywhere; }
+.gh-label-menu { position: relative; }.gh-label-menu summary { list-style: none; padding: 4px 8px; cursor: pointer; font-size: 20px; }.gh-label-menu summary::-webkit-details-marker { display: none; }
+.gh-label-menu-actions { position: absolute; right: 0; top: 100%; min-width: 130px; padding: 6px; z-index: 10; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; display: flex; flex-direction: column; gap: 4px; }
+#gh-label-editor, #gh-label-delete-dialog { width: min(500px, calc(100vw - 32px)); }
+#gh-label-name, #gh-label-description { width: 100%; }.gh-label-color-row { display: flex; gap: 8px; }.gh-label-color-row input[type="color"] { height: 34px; width: 44px; }
+@media (max-width: 800px) { .gh-issues { padding: 16px 10px; }.gh-issue-columns { grid-template-columns: 1fr; }.gh-issue-search { flex-wrap: wrap; }.gh-label-row { gap: 10px; flex-wrap: wrap; }.gh-label-name { width: auto; }.gh-label-description { min-width: 40%; }.gh-issue-sidebar { padding-top: 0; } }
