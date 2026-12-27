@@ -5,16 +5,23 @@ const vm = require('node:vm');
 const elements = new Map();
 function $(id) {
     if (!elements.has(id)) elements.set(id, {value: '', hidden: false, disabled: false, options: [],
-        addEventListener(event, fn) { this[event] = fn; }, replaceChildren() { this.options = []; }, appendChild(option) { this.options.push(option); }});
+        dataset:{}, classList:{toggle(){}}, setAttribute(){}, checks:[],
+        querySelectorAll(selector) { return id==='gh-push-file-modes' ? modes : this.checks.filter(item=>item.checked); },
+        addEventListener(event, fn) { this[event] = fn; },
+        replaceChildren(...items) { this.options = items; this.value=items[0]?.value||''; this.checks=items[0]?.checks||[]; },
+        appendChild(option) { this.options.push(option); }});
     return elements.get(id);
 }
 let resolveStatus;
 let failSend = false;
 let sends = 0;
 let sentMessage;
+let sentFiles;
+const modes=['single','all','multiple'].map(scope=>({dataset:{pushFileScope:scope},classList:{toggle(){}},setAttribute(){},addEventListener(event,fn){this[event]=fn;}}));
 let preview = {source:'main', branch:'main', head:'a'.repeat(40), target:'b'.repeat(40), canPush:true,
     commits:[{hash:'a'.repeat(40),message:'Commit from Changes'}], files:['file.txt'], diverged:false};
 const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(){}},
+    buildFileTree:files=>files, renderRestoreTree:files=>({checks:files.map(path=>({dataset:{path},checked:false}))}),
     ghActiveRepo:{owner:'owner',repo:'repo'}, repoCwd:'/local', ghAuthenticated:true,
     Option:function(text, value){ this.textContent=text; this.value=value; }, setStatus(){}, hideMsg(el){el.hidden=true;}, showMsg(el,text){el.hidden=false;el.textContent=text;},
     async api(url, body) {
@@ -25,6 +32,7 @@ const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(
         if (url === '/api/github/push-preview') return {preview:{...preview, branch:body.branch}};
         sends++;
         sentMessage=body.message;
+        sentFiles=body.files;
         if (failSend) throw Error('Remote changed');
         return {push:{branch:'main'}};
     },
@@ -46,6 +54,16 @@ const run = code => vm.runInContext(code,context);
     assert.equal($('gh-push-messages').value,'Commit from Changes');
     assert.equal($('gh-push-files').textContent,'file.txt');
     assert.equal($('gh-push-send').disabled,false);
+    modes[2].click();
+    assert.equal($('gh-push-tree').hidden,false);
+    assert.equal($('gh-push-send').disabled,true);
+    $('gh-push-tree').checks[0].checked=true;
+    $('gh-push-tree').change();
+    assert.equal($('gh-push-send').disabled,false);
+    modes[0].click();
+    assert.equal($('gh-push-single-wrap').hidden,false);
+    assert.equal($('gh-push-send').disabled,false);
+    modes[1].click();
     assert.deepEqual($('gh-push-branch').options.map(option=>option.value),['feature','main']);
     assert.equal($('gh-push-branch').value,'main');
     $('gh-push-branch').value='feature';
@@ -70,6 +88,7 @@ const run = code => vm.runInContext(code,context);
     await send;
     assert.equal(sends,2);
     assert.equal(sentMessage,'Edited message');
+    assert.deepEqual(Array.from(sentFiles),['file.txt']);
     assert.match($('gh-push-result').textContent,/thành công/);
     resolveStatus={};
     const pending=run('refreshGitHubPushStatus()');

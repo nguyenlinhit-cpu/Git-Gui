@@ -8,7 +8,17 @@
     <button id="gh-push-preview" class="btn" type="button">Tải bản xem trước</button>
     <label for="gh-push-messages">Nội dung commit gần nhất</label>
     <textarea id="gh-push-messages" rows="7" required placeholder="Nội dung commit gần nhất sẽ hiện ở đây. Bạn có thể sửa trước khi Push."></textarea>
-    <p class="muted">Nếu sửa nội dung, Push sẽ cập nhật commit gần nhất trên máy. Toàn bộ commit chưa có trên nhánh đích vẫn được gửi.</p>
+    <p class="muted">Tạo commit riêng trên nhánh đích từ các tệp được chọn, dùng nội dung đã nhập. Commit và các thay đổi trên máy được giữ nguyên.</p>
+    <fieldset id="gh-push-files-controls" style="border:0;padding:0;margin:0;min-width:0;">
+    <div id="gh-push-file-modes" class="toolbar" role="group" aria-label="Chọn tệp để gửi">
+      <button class="btn" type="button" data-push-file-scope="single" aria-pressed="false">1 tệp</button>
+      <button class="btn active" type="button" data-push-file-scope="all" aria-pressed="true">Toàn bộ tệp</button>
+      <button class="btn" type="button" data-push-file-scope="multiple" aria-pressed="false">Nhiều tệp</button>
+    </div>
+    <label id="gh-push-single-wrap" hidden>Chọn một tệp<select id="gh-push-single"></select></label>
+    <div id="gh-push-tree" class="restore-tree" aria-label="Cây chọn tệp để gửi" hidden></div>
+    <p id="gh-push-selection-count" class="muted" role="status"></p>
+    </fieldset>
     <details open>
       <summary id="gh-push-files-summary">Tệp trong các commit</summary>
       <pre id="gh-push-files" style="white-space:pre-wrap;overflow-wrap:anywhere;"></pre>

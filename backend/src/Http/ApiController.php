@@ -551,7 +551,7 @@ final class ApiController
         $this->request->requireMethod('GET');
         $repository = $this->repository();
         $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', false);
-        return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'])];
+        return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], selection: true)];
     }
 
     public function githubPushPreview(): array
@@ -559,7 +559,7 @@ final class ApiController
         $this->request->requireMethod('POST');
         $repository = $this->repository();
         $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', true);
-        return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], $this->request->bodyString('branch'), true, $target['env'])];
+        return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], $this->request->bodyString('branch'), true, $target['env'], true)];
     }
 
     public function githubPush(): array
@@ -567,6 +567,11 @@ final class ApiController
         $this->request->requireMethod('POST');
         $repository = $this->repository();
         $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', true);
+        if (array_key_exists('files', $this->request->json())) {
+            return ['push' => (new \App\Git\Push\PushSelectedFiles($repository))->run($target['url'], $target['remote'],
+                $this->request->bodyString('branch') ?? '', $this->request->bodyString('head') ?? '', $this->request->bodyString('target') ?? '',
+                $this->request->bodyStringList('files'), $this->request->bodyString('message') ?? '', $target['env'])];
+        }
         return ['push' => (new \App\Git\Push\PushCommits($repository))->run($target['url'], $target['remote'],
             $this->request->bodyString('branch') ?? '', $this->request->bodyString('head') ?? '', $this->request->bodyString('target') ?? '', $target['env'], $this->request->bodyString('message'))];
     }
