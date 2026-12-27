@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Tests;
 require_once __DIR__ . '/ReadPushPreviewTest.php';
 
-use App\Git\GitException;
 use App\Git\Push\ReadSelectedFilesPreview;
 use PHPUnit\Framework\TestCase;
 
@@ -26,12 +25,14 @@ final class ReadSelectedFilesPreviewTest extends TestCase
         self::assertSame([], $preview['files']);
         self::assertSame("Latest\n\nBody", $preview['latestMessage']);
     }
-    public function testUnrelatedHistoryIsRejected(): void
+    public function testUnrelatedHistoryListsSourceFilesWithoutConflicts(): void
     {
         $head = trim($this->repo->runOrFail(['rev-parse', 'HEAD'])->stdout);
         $tree = trim($this->repo->runOrFail(['mktree'])->stdout);
         $unrelated = trim($this->repo->runOrFail(['commit-tree', $tree, '-m', 'Unrelated root'])->stdout);
-        $this->expectException(GitException::class);
-        (new ReadSelectedFilesPreview($this->repo))->run($head, $unrelated);
+        $preview = (new ReadSelectedFilesPreview($this->repo))->run($head, $unrelated);
+        self::assertTrue($preview['canPush']);
+        self::assertSame(['base.txt'], $preview['files']);
+        self::assertSame([], $preview['conflicts']);
     }
 }

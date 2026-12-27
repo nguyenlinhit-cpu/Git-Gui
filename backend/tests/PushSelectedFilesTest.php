@@ -48,6 +48,31 @@ final class PushSelectedFilesTest extends TestCase
         self::assertSame($status, $this->repo->runOrFail(['status', '--porcelain'])->stdout);
         self::assertSame('unstaged', file_get_contents($this->repo->path . '/base.txt'));
     }
+
+    public function testUnrelatedBranchReceivesSelectedFilesWithoutReplacingItsHistory(): void
+    {
+        $other = $this->directory . '/unrelated';
+        mkdir($other);
+        $runner = $this->repo->runner;
+        foreach ([['init', '-b', 'main'], ['config', 'user.name', 'Other'], ['config', 'user.email', 'other@example.invalid']] as $args) {
+            self::assertTrue($runner->run($args, $other)->isSuccess());
+        }
+        file_put_contents($other . '/base.txt', 'Different remote content');
+        file_put_contents($other . '/remote-only.txt', 'Keep remote content');
+        $runner->run(['add', '.'], $other);
+        self::assertTrue($runner->run(['commit', '-m', 'Independent remote root'], $other)->isSuccess());
+        self::assertTrue($runner->run(['push', $this->remote, 'HEAD:refs/heads/unrelated'], $other)->isSuccess());
+        $this->commit('unselected.txt', 'Do not publish');
+        $preview = $this->preview('unrelated');
+        self::assertSame([], $preview['conflicts']);
+        $sent = $this->push($preview, ['base.txt']);
+        self::assertSame(['base.txt', 'remote-only.txt'], $this->remoteFiles('unrelated'));
+        self::assertSame('base', $this->repo->runOrFail(['show', $sent['head'] . ':base.txt'])->stdout);
+        self::assertSame('Keep remote content', $this->repo->runOrFail(['show', $sent['head'] . ':remote-only.txt'])->stdout);
+        self::assertSame($preview['target'], trim($this->repo->runOrFail(['rev-parse', $sent['head'] . '^'])->stdout));
+        self::assertSame($preview['head'], trim($this->repo->runOrFail(['rev-parse', 'HEAD'])->stdout));
+        self::assertSame(['unselected.txt'], $this->preview('unrelated')['files']);
+    }
     public function testRepeatedPushListsOnlyRemainingChanges(): void
     {
         $this->commit('one.txt', 'One');
