@@ -110,6 +110,7 @@ async function loadGitHubPushPreview() {
 
 $('github-push-btn').addEventListener('click', () => {
     if (!repoCwd || !ghActiveRepo || ghPushBusy) return;
+    if (typeof resetGitHubBranches === 'function') resetGitHubBranches();
     $('gh-repo-detail').hidden = true;
     $('gh-push-panel').hidden = false;
     hideMsg($('gh-push-error'));

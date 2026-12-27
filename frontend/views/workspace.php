@@ -1,4 +1,5 @@
-  <div id="workspace" class="shell">
+
+<div id="workspace" class="shell">
     <nav class="activity-bar" aria-label="Điều hướng">
       <button class="act-btn active" data-side-tab="explorer" title="Explorer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></button>
       <button class="act-btn" data-side-tab="changes" title="Changes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7"/><path d="M18 10.5c0 4-3 5-9.5 6"/></svg><span id="badge-changes" class="act-badge" hidden>0</span></button>
@@ -146,7 +147,7 @@
             </div>
             <div id="github-repo-actions" class="gh-form" hidden>
               <button id="github-push-btn" class="btn btn-primary" type="button" disabled title="Chưa có commit để push">Push</button>
-              <button id="github-branch-btn" class="btn" type="button" disabled title="Chưa có chức năng Branch">Branch</button>
+              <button id="github-branch-btn" class="btn" type="button" disabled title="Mở repository để quản lý nhánh">Branch</button>
               <button id="github-issue-btn" class="btn" type="button" disabled title="Chưa có chức năng Issue">Issue</button>
               <button id="github-manage-btn" class="btn" type="button" disabled title="Chưa có chức năng Manage">Manage</button>
             </div>
@@ -248,6 +249,7 @@
       </section>
 
       <section id="view-github" class="view-pane is-hidden">
+        <?php require __DIR__ . '/github-branches.php'; ?>
         <?php require __DIR__ . '/github-push.php'; ?>
         <?php require __DIR__ . '/github-create.php'; ?>
         <div id="gh-repos-panel">
@@ -353,12 +355,10 @@
               </div>
 
               <div id="gh-detail-readme-card" class="gh-files-box" style="margin-top:14px;" hidden>
-                <div class="gh-document-tabs" role="tablist" aria-label="Tài liệu repository">
-                  <button id="gh-doc-readme-tab" type="button" role="tab" aria-controls="gh-detail-readme-body" aria-selected="true">📖 README</button>
-                  <button id="gh-doc-license-tab" type="button" role="tab" aria-controls="gh-detail-license-body" aria-selected="false" tabindex="-1">⚖ Giấy phép</button>
+                <div class="gh-commit-bar">
+                  <strong id="gh-detail-readme-title">README.md</strong>
                 </div>
-                <pre id="gh-detail-readme-body" class="gh-readme-body" role="tabpanel" aria-labelledby="gh-doc-readme-tab" tabindex="0"></pre>
-                <pre id="gh-detail-license-body" class="gh-readme-body" role="tabpanel" aria-labelledby="gh-doc-license-tab" tabindex="0" hidden></pre>
+                <pre id="gh-detail-readme-body" class="gh-readme-body"></pre>
               </div>
             </div>
 

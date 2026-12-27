@@ -275,6 +275,32 @@ final class GitHubApiClient
         return ['name' => $data['name'], 'owner' => $data['owner']['login']];
     }
 
+    public function mutateJson(string $token, string $endpoint, string $method, ?array $payload = null): array
+    {
+        if (!in_array($method, ['POST', 'DELETE'], true) || !str_starts_with($endpoint, 'repos/')) {
+            throw new GitHubException('Thao tác GitHub không hợp lệ.', 400);
+        }
+        $response = ($this->transport)(self::API_BASE . '/' . $endpoint, [
+            'Accept: application/vnd.github+json', 'Authorization: Bearer ' . $token,
+            'X-GitHub-Api-Version: 2026-03-10', 'User-Agent: Git-GUI-PHP', 'Content-Type: application/json',
+        ], $method, $payload === null ? null : json_encode($payload, JSON_THROW_ON_ERROR));
+        $status = $response['status'];
+        if ($status === 204) return ['status' => 204, 'data' => []];
+        $data = json_decode($response['body'], true);
+        if (!in_array($status, [200, 201], true)) {
+            error_log('Git GUI: GitHub branch operation failed (HTTP ' . $status . ').');
+            $detail = is_array($data) && is_string($data['message'] ?? null) ? $data['message'] : 'HTTP ' . $status;
+            if (is_array($data['errors'] ?? null)) foreach ($data['errors'] as $error) {
+                if (is_array($error) && is_string($error['message'] ?? null)) $detail .= ' ' . $error['message'];
+            }
+            if ($status === 409) $detail = 'Không thể gộp nhánh do xung đột hoặc lịch sử không tương thích. ' . $detail;
+            throw new GitHubException('Thao tác nhánh GitHub thất bại: ' . $detail,
+                in_array($status, [400, 401, 403, 404, 409, 422, 429], true) ? $status : 502);
+        }
+        if (!is_array($data)) throw new GitHubException('GitHub trả về dữ liệu không hợp lệ. Hãy tải lại danh sách trước khi thử lại.', 502);
+        return ['status' => $status, 'data' => $data];
+    }
+
     /**
      * Tải tệp nhị phân (zipball) từ GitHub REST API, tự theo chuyển hướng (302 -> codeload.github.com).
      */

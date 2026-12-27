@@ -64,5 +64,10 @@ const data={repository:{owner:'owner',name:'repo'},branch:'feature/test',path:''
     assert.equal($('gh-doc-readme-tab').disabled,true);
     assert.equal($('gh-detail-license-body').hidden,false);
     assert.match($('gh-detail-license-body').textContent,/MIT License/);
+    const legacy = vm.createContext({$:id=>id.includes('-tab') ? null : $(id), URLSearchParams, ghDetailSeq:1, data});
+    vm.runInContext(fs.readFileSync('frontend/public/github/repository-documents.js','utf8'),legacy);
+    vm.runInContext('renderGitHubDocuments(data)',legacy);
+    assert.equal($('gh-detail-readme-body').textContent,'# README');
+    assert.equal($('gh-detail-readme-card').hidden,false);
     console.log('PASS: README/license tabs, lazy branch-specific load, cache, keyboard, missing files, retry and stale responses');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -721,3 +721,19 @@
     .gh-branch-option:hover, .gh-branch-option:focus-visible { background: var(--hover); }
     .gh-branch-option[aria-pressed="true"] { background: var(--active); }
     .gh-branch-options > p { padding: 8px; font-size: 12px; }
+
+    .gh-branches { max-width: 1000px; margin: 0 auto; padding: 24px 28px; }
+    .gh-branches h2 { margin-bottom: 6px; }
+    .gh-branches-toolbar { flex-wrap: wrap; margin: 18px 0 12px; }
+    .gh-branch-form { max-width: 580px; padding: 18px; margin: 16px 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+    .gh-branch-form h3 { margin: 0 0 8px; }
+    .gh-branches-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 8px; }
+    .gh-branch-row { display: flex; align-items: center; gap: 10px; padding: 14px; flex-wrap: wrap; }
+    .gh-branch-row + .gh-branch-row { border-top: 1px solid var(--border); }
+    .gh-branch-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+    .gh-branch-badge { font-size: 11px; border: 1px solid var(--border); border-radius: 12px; padding: 2px 7px; color: var(--muted); }
+    .gh-branch-row-actions, .gh-branch-dialog-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .gh-branch-dialog-actions { justify-content: flex-end; }
+    #gh-branch-dialog { width: min(520px, calc(100vw - 32px)); }
+    #gh-branch-rename-name { display: block; width: 100%; margin-top: 6px; }
+    @media (max-width: 650px) { .gh-branches { padding: 16px; } }
