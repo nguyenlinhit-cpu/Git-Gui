@@ -57,11 +57,11 @@ async function refreshGitHubPushStatus() {
     const cwd = repoCwd;
     const active = ghActiveRepo;
     try {
-        const { preview } = await api('/api/github/push-status?' + new URLSearchParams({cwd, owner: active.owner, repo: active.repo}));
+        const { preview } = await api('/api/github/push-status?' + new URLSearchParams({cwd, owner: active.owner, repo: active.repo, branch: active.branch || ''}));
         if (seq !== ghPushStatusSeq || cwd !== repoCwd || active !== ghActiveRepo) return;
-        button.disabled = !preview.canPush || ghPushBusy;
+        button.disabled = ghPushBusy;
         button.title = preview.diverged ? 'Nhánh đích có commit mới; hãy đồng bộ lịch sử.'
-            : preview.canPush ? `${preview.files.length} tệp chưa gửi (theo dữ liệu remote trên máy).` : 'Không có tệp mới để gửi.';
+            : preview.canPush ? `${preview.files.length} tệp chưa gửi (theo dữ liệu remote trên máy).` : 'Nhánh này đã đồng bộ. Mở Push để chọn nhánh khác.';
     } catch (error) {
         if (seq === ghPushStatusSeq) button.title = error.message;
     }
@@ -122,17 +122,18 @@ $('github-push-btn').addEventListener('click', () => {
     branches.disabled = true;
     for (const option of $('gh-detail-branch').options) branches.appendChild(new Option(option.textContent, option.value));
     syncGitHubBranchPickers();
-    // Read the local source branch first so the default matches the commits created in Changes.
+    // Default to the branch being viewed; the source branch is only a fallback.
     const active = ghActiveRepo;
     const cwd = repoCwd;
     const seq = ++ghPushSeq;
     $('gh-push-send').disabled = true;
-    api('/api/github/push-status?' + new URLSearchParams({cwd, owner: active.owner, repo: active.repo})).then(({preview}) => {
+    api('/api/github/push-status?' + new URLSearchParams({cwd, owner: active.owner, repo: active.repo, branch: active.branch || ''})).then(({preview}) => {
         if (seq !== ghPushSeq || cwd !== repoCwd || active !== ghActiveRepo) return;
-        if (![...branches.options].some(option => option.value === preview.source)) {
-            branches.appendChild(new Option(preview.source, preview.source));
+        const defaultBranch = active.branch || preview.source;
+        if (![...branches.options].some(option => option.value === defaultBranch)) {
+            branches.appendChild(new Option(defaultBranch, defaultBranch));
         }
-        branches.value = preview.source;
+        branches.value = defaultBranch;
         branches.disabled = false;
         syncGitHubBranchPickers();
         loadGitHubPushPreview();

@@ -25,13 +25,13 @@ final class ReadSelectedFilesPreview
                 throw new GitException('Không kiểm tra được lịch sử nhánh đích.', $result->exitCode, $result->stderr);
             }
         }
-        $changed = $this->paths($base, $head);
-        // shortcut: editing an already-published file again requires syncing local history first; track publish baselines if independent histories must be edited repeatedly.
+        $changed = $this->paths($empty, $head);
+        if ($hasCommonHistory) $changed = array_unique([...$changed, ...$this->paths($base, $head)]);
         $different = $this->paths($target !== '' ? $target : $empty, $head);
         $files = array_values(array_intersect($changed, $different));
-        // With unrelated histories, selecting a source file explicitly replaces that path on the target.
-        $remoteChanges = $hasCommonHistory ? $this->paths($base, $target) : [];
-        return ['files' => $files, 'conflicts' => array_values(array_intersect($files, $remoteChanges)),
+        sort($files);
+        // Selecting a path explicitly publishes the source version; the target tip is rechecked before sending.
+        return ['files' => $files, 'conflicts' => [],
             'latestMessage' => trim($repo->runOrFail(['show', '-s', '--format=%B', $head])->stdout),
             'canPush' => count($files) > 0];
     }

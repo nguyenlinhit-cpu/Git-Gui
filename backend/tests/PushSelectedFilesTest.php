@@ -101,7 +101,7 @@ final class PushSelectedFilesTest extends TestCase
         self::assertSame(['one.txt'], $this->remoteFiles('feature/test'));
         self::assertSame($sent['head'], trim($this->repo->runOrFail(['rev-list', '--parents', '-n', '1', $sent['head']])->stdout));
     }
-    public function testNewRemoteFilesArePreservedAndConflictsRequireSync(): void
+    public function testExplicitSelectionReplacesRemotePathAndPreservesOtherFiles(): void
     {
         $base = trim($this->repo->runOrFail(['rev-parse', 'HEAD'])->stdout);
         $this->commit('local.txt', 'Local content');
@@ -118,9 +118,58 @@ final class PushSelectedFilesTest extends TestCase
         $this->repo->runOrFail(['push', 'origin', 'remote-edit:main']);
         $this->repo->runOrFail(['checkout', 'main']);
         $conflict = $this->preview();
-        self::assertContains('local.txt', $conflict['conflicts']);
-        $this->expectException(GitException::class);
-        $this->push($conflict, ['local.txt']);
+        self::assertSame([], $conflict['conflicts']);
+        $sent = $this->push($conflict, ['local.txt']);
+        self::assertSame('Local content', $this->repo->runOrFail(['show', $sent['head'] . ':local.txt'])->stdout);
+        self::assertSame($conflict['target'], trim($this->repo->runOrFail(['rev-parse', $sent['head'] . '^'])->stdout));
+        self::assertSame(['base.txt', 'local.txt', 'remote-only.txt'], $this->remoteFiles());
+    }
+
+    public function testSameSourceCodeCanBePublishedToAnotherBranchAfterMainIsUpToDate(): void
+    {
+        $this->commit('shared.txt', 'Same code');
+        $this->repo->runOrFail(['push', 'origin', 'main']);
+        self::assertFalse($this->preview()['canPush']);
+        foreach (['release/one', 'release/two'] as $branch) {
+            $preview = $this->preview($branch);
+            self::assertTrue($preview['canPush']);
+            $this->push($preview, $preview['files']);
+            self::assertSame(['base.txt', 'shared.txt'], $this->remoteFiles($branch));
+            self::assertFalse($this->preview($branch)['canPush']);
+        }
+    }
+
+    public function testExistingTargetCanReceiveSourceContentUnchangedSinceCommonAncestor(): void
+    {
+        $head = trim($this->repo->runOrFail(['rev-parse', 'HEAD'])->stdout);
+        $this->repo->runOrFail(['checkout', '-b', 'different']);
+        $this->commit('base.txt', 'Different branch content');
+        $this->repo->runOrFail(['push', 'origin', 'different']);
+        $this->repo->runOrFail(['checkout', 'main']);
+        $preview = $this->preview('different');
+        self::assertSame(['base.txt'], $preview['files']);
+        self::assertTrue($preview['canPush']);
+        $sent = $this->push($preview, ['base.txt']);
+        self::assertSame('base', $this->repo->runOrFail(['show', $sent['head'] . ':base.txt'])->stdout);
+        self::assertSame($preview['target'], trim($this->repo->runOrFail(['rev-parse', $sent['head'] . '^'])->stdout));
+        self::assertSame($head, trim($this->repo->runOrFail(['rev-parse', 'HEAD'])->stdout));
+    }
+
+    public function testRemoteChangeAfterPreviewStillRequiresNewConfirmation(): void
+    {
+        $this->commit('local.txt', 'Local');
+        $preview = $this->preview();
+        $this->repo->runOrFail(['checkout', '-b', 'remote-after-preview', $preview['target']]);
+        $this->commit('remote-only.txt', 'Remote');
+        $this->repo->runOrFail(['push', 'origin', 'remote-after-preview:main']);
+        $this->repo->runOrFail(['checkout', 'main']);
+        try {
+            $this->push($preview, ['local.txt']);
+            self::fail('A changed target must require a fresh preview');
+        } catch (GitException $error) {
+            self::assertStringContainsString('thay đổi', $error->getMessage());
+        }
+        self::assertSame(['base.txt', 'remote-only.txt'], $this->remoteFiles());
     }
     public function testStalePreviewIsRejectedBeforePublishing(): void
     {

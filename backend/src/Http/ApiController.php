@@ -551,7 +551,7 @@ final class ApiController
         $this->request->requireMethod('GET');
         $repository = $this->repository();
         $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', false);
-        return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], selection: true)];
+        return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], $this->request->query('branch'), selection: true)];
     }
 
     public function githubPushPreview(): array
