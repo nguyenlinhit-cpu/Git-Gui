@@ -277,7 +277,7 @@ final class GitHubApiClient
 
     public function mutateJson(string $token, string $endpoint, string $method, ?array $payload = null): array
     {
-        if (!in_array($method, ['POST', 'DELETE'], true) || !str_starts_with($endpoint, 'repos/')) {
+        if (!in_array($method, ['POST', 'PATCH', 'DELETE'], true) || !str_starts_with($endpoint, 'repos/')) {
             throw new GitHubException('Thao tác GitHub không hợp lệ.', 400);
         }
         $response = ($this->transport)(self::API_BASE . '/' . $endpoint, [
@@ -293,7 +293,7 @@ final class GitHubApiClient
             if (is_array($data['errors'] ?? null)) foreach ($data['errors'] as $error) {
                 if (is_array($error) && is_string($error['message'] ?? null)) $detail .= ' ' . $error['message'];
             }
-            if ($status === 409) $detail = 'Không thể gộp nhánh do xung đột hoặc lịch sử không tương thích. ' . $detail;
+            if ($status === 409 && str_ends_with($endpoint, '/merges')) $detail = 'Không thể gộp nhánh do xung đột hoặc lịch sử không tương thích. ' . $detail;
             throw new GitHubException('Thao tác nhánh GitHub thất bại: ' . $detail,
                 in_array($status, [400, 401, 403, 404, 409, 422, 429], true) ? $status : 502);
         }
@@ -403,6 +403,8 @@ final class GitHubApiClient
             ];
             if ($method === 'POST') {
                 $opts[CURLOPT_POST] = true;
+            }
+            if (in_array($method, ['POST', 'PATCH'], true)) {
                 $opts[CURLOPT_POSTFIELDS] = $body ?? '';
             }
             curl_setopt_array($ch, $opts);
@@ -425,7 +427,7 @@ final class GitHubApiClient
             'follow_location' => $followRedirects ? 1 : 0,
             'max_redirects' => $followRedirects ? 5 : 1,
         ];
-        if ($method === 'POST') {
+        if (in_array($method, ['POST', 'PATCH'], true)) {
             $httpOpts['content'] = $body ?? '';
         }
         $context = stream_context_create([

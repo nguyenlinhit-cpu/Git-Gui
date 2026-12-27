@@ -66,7 +66,7 @@ final class BranchRepository
     public function write(array $scope, string $suffix, string $method, ?array $payload = null): array
     {
         if (!$scope['canWrite']) throw new GitHubException('Không có quyền sửa nhánh.', 403);
-        $result = $this->client->mutateJson($scope['token'], $scope['path'] . '/' . $suffix, $method, $payload);
+        $result = $this->client->mutateJson($scope['token'], $scope['path'] . ($suffix === '' ? '' : '/' . $suffix), $method, $payload);
         error_log('Git GUI: GitHub branch operation completed (' . $method . ').');
         return $result;
     }

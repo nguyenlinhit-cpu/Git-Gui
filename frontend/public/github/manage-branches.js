@@ -62,16 +62,19 @@ function renderGitHubBranchList() {
         }
         const actions = document.createElement('div');
         actions.className = 'gh-branch-row-actions';
-        for (const [action, text] of [['rename', 'Đổi tên'], ['delete', 'Xóa']]) {
+        for (const [action, text] of [['rename', 'Đổi tên'], ['delete', 'Xóa'], ['default', 'Đặt làm mặc định']]) {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = action === 'delete' ? 'btn btn-danger' : 'btn';
             button.textContent = text;
             button.setAttribute('aria-label', `${text} nhánh ${branch.name}`);
             const restricted = action === 'delete' ? branch.protected || branch.name === context.defaultBranch
+                : action === 'default' ? !context.canAdmin || branch.name === context.defaultBranch
                 : (branch.protected || branch.name === context.defaultBranch) && !context.canAdmin;
             button.disabled = ghBranchBusy || !context.canWrite || restricted;
-            if (restricted) button.title = action === 'delete' ? 'Không xóa nhánh mặc định hoặc nhánh được bảo vệ.' : 'Cần quyền quản trị để đổi tên nhánh này.';
+            if (restricted) button.title = action === 'delete' ? 'Không xóa nhánh mặc định hoặc nhánh được bảo vệ.'
+                : action === 'default' ? branch.name === context.defaultBranch ? 'Nhánh này đang là mặc định.' : 'Cần quyền quản trị để đổi nhánh mặc định.'
+                : 'Cần quyền quản trị để đổi tên nhánh này.';
             button.addEventListener('click', () => confirmGitHubBranchAction(action, {name: branch.name}));
             actions.appendChild(button);
         }
@@ -132,10 +135,11 @@ function confirmGitHubBranchAction(action, payload) {
     const context = ghBranchContext;
     if (!context?.canWrite || ghBranchBusy) return;
     ghBranchPending = {context, action, payload};
-    const titles = {rename: 'Đổi tên nhánh', delete: 'Xóa nhánh', merge: 'Gộp nhánh'};
+    const titles = {rename: 'Đổi tên nhánh', delete: 'Xóa nhánh', merge: 'Gộp nhánh', default: 'Đặt làm mặc định'};
     $('gh-branch-dialog-title').textContent = titles[action];
     $('gh-branch-dialog-message').textContent = action === 'merge'
         ? `${context.owner}/${context.repo}\nGộp thay đổi từ “${payload.source}” vào “${payload.target}”?`
+        : action === 'default' ? `${context.owner}/${context.repo}\nĐặt “${payload.name}” làm nhánh mặc định thay cho “${context.defaultBranch}”?`
         : `${context.owner}/${context.repo}\n${titles[action]} “${payload.name}” trên GitHub?`;
     $('gh-branch-rename-wrap').hidden = action !== 'rename';
     $('gh-branch-rename-name').required = action === 'rename';
@@ -163,6 +167,7 @@ async function mutateGitHubBranch(action, payload, context, dialog = false) {
         const message = action === 'create' ? `Đã tạo nhánh ${branch.name}.`
             : action === 'rename' ? `Đã đổi tên ${branch.oldName} → ${branch.name}.`
             : action === 'delete' ? `Đã xóa nhánh ${branch.name}.`
+            : action === 'default' ? `Nhánh mặc định: ${branch.name}.`
             : branch.merged ? `Đã gộp ${branch.source} → ${branch.target}.` : `${branch.target} đã có toàn bộ thay đổi của ${branch.source}.`;
         showMsg($('gh-branches-result'), message);
         setStatus('ok', message);

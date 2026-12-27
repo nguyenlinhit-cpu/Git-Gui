@@ -72,6 +72,7 @@ final class ApiController
         '/api/github/branches/merge' => 'githubMergeBranches',
         '/api/github/branches/rename' => 'githubRenameBranch',
         '/api/github/branches/delete' => 'githubDeleteBranch',
+        '/api/github/branches/default' => 'githubSetDefaultBranch',
         '/api/github/push-status' => 'githubPushStatus',
         '/api/github/push-preview' => 'githubPushPreview',
         '/api/github/push' => 'githubPush',
@@ -595,6 +596,13 @@ final class ApiController
     {
         $this->request->requireMethod('POST');
         return ['branch' => (new \App\GitHub\Branches\DeleteBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '')];
+    }
+
+    public function githubSetDefaultBranch(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\SetDefaultBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
             $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '')];
     }
 

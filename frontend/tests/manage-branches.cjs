@@ -37,6 +37,7 @@ const context=vm.createContext({$,document:{createElement:()=>new Element()},URL
         if(url.endsWith('/create')){state.branches.push({name:body.name,protected:false});return {branch:{name:body.name}};}
         if(url.endsWith('/rename')){state.branches.find(branch=>branch.name===body.name).name=body.newName;return {branch:{oldName:body.name,name:body.newName}};}
         if(url.endsWith('/delete')){state.branches=state.branches.filter(branch=>branch.name!==body.name);return {branch:{name:body.name,defaultBranch:state.defaultBranch}};}
+        if(url.endsWith('/default')){state.defaultBranch=body.name;return {branch:{name:body.name,changed:true}};}
         if(url.endsWith('/merge'))return {branch:{source:body.source,target:body.target,merged:true}};
         throw Error('Unexpected API');
     },
@@ -64,9 +65,24 @@ const actions=name=>row(name).children.find(item=>item.className==='gh-branch-ro
     $('gh-branch-create-form').submit(event);await tick();
     assert.equal(writes[0].body.name,'new/nhánh');
     assert.ok(row('new/nhánh'));
+    const beforeDefault=writes.length;
+    actions('new/nhánh')[2].click();
+    assert.match($('gh-branch-dialog-message').textContent,/“new\/nhánh”.*“main”/);
+    assert.equal(writes.length,beforeDefault);
+    $('gh-branch-dialog-cancel').click();
+    assert.equal(writes.length,beforeDefault);
+    actions('new/nhánh')[2].click();$('gh-branch-confirm-form').submit(event);await tick();
+    assert.equal(state.defaultBranch,'new/nhánh');
+    assert.equal(actions('new/nhánh')[2].disabled,true);
+    assert.equal(actions('new/nhánh')[1].disabled,true);
+    assert.equal(actions('main')[2].disabled,false);
+    assert.equal(row('new/nhánh').children[1].textContent,'Mặc định');
+    actions('main')[2].click();$('gh-branch-confirm-form').submit(event);await tick();
+    assert.equal(state.defaultBranch,'main');
+    const beforeMerge=writes.length;
     $('gh-branch-merge-source').value='new/nhánh';$('gh-branch-merge-target').value='main';
     $('gh-branch-merge-form').submit(event);
-    assert.equal(writes.length,1);
+    assert.equal(writes.length,beforeMerge);
     assert.match($('gh-branch-dialog-message').textContent,/“new\/nhánh” vào “main”/);
     assert.equal($('gh-branch-dialog').open,true);
     fail='Merge conflict';$('gh-branch-confirm-form').submit(event);await tick();
@@ -95,6 +111,7 @@ const actions=name=>row(name).children.find(item=>item.className==='gh-branch-ro
     state.canWrite=false;state.canAdmin=false;
     await vm.runInContext('loadGitHubBranches()',context);
     assert.equal($('gh-branch-show-create').disabled,true);
+    assert.equal(actions('new/nhánh')[2].disabled,true);
     const deniedBefore=writes.length;
     $('gh-branch-create-form').submit(event);await tick();
     assert.equal(writes.length,deniedBefore);
