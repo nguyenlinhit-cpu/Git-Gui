@@ -471,6 +471,7 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
         const branches = Array.isArray(data.branches) && data.branches.length > 0 ? data.branches : [data.branch];
         for (const b of branches) branchSel.appendChild(new Option(b, b));
         branchSel.value = data.branch;
+        syncGitHubBranchPickers();
         $('gh-detail-branches-count').textContent = `${branches.length} Branches`;
         $('gh-detail-tags-count').textContent = `${data.tagsCount ?? 0} Tags`;
         $('gh-code-branch').textContent = data.branch;

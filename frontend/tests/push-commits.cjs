@@ -21,6 +21,7 @@ const modes=['single','all','multiple'].map(scope=>({dataset:{pushFileScope:scop
 let preview = {source:'main', branch:'main', head:'a'.repeat(40), target:'b'.repeat(40), canPush:true,
     commits:[{hash:'a'.repeat(40),message:'Commit from Changes'}], files:['file.txt'], diverged:false};
 const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(){}},
+    syncGitHubBranchPickers(){},
     buildFileTree:files=>files, renderRestoreTree:files=>({checks:files.map(path=>({dataset:{path},checked:false}))}),
     ghActiveRepo:{owner:'owner',repo:'repo'}, repoCwd:'/local', ghAuthenticated:true,
     Option:function(text, value){ this.textContent=text; this.value=value; }, setStatus(){}, hideMsg(el){el.hidden=true;}, showMsg(el,text){el.hidden=false;el.textContent=text;},

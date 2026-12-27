@@ -121,6 +121,7 @@ $('github-push-btn').addEventListener('click', () => {
     branches.replaceChildren();
     branches.disabled = true;
     for (const option of $('gh-detail-branch').options) branches.appendChild(new Option(option.textContent, option.value));
+    syncGitHubBranchPickers();
     // Read the local source branch first so the default matches the commits created in Changes.
     const active = ghActiveRepo;
     const cwd = repoCwd;
@@ -133,6 +134,7 @@ $('github-push-btn').addEventListener('click', () => {
         }
         branches.value = preview.source;
         branches.disabled = false;
+        syncGitHubBranchPickers();
         loadGitHubPushPreview();
     }).catch(error => {
         if (seq === ghPushSeq) showMsg($('gh-push-error'), error.message, true);
@@ -160,6 +162,7 @@ $('gh-push-form').addEventListener('submit', async event => {
     $('gh-push-send').disabled = true;
     $('gh-push-preview').disabled = true;
     $('gh-push-branch').disabled = true;
+    syncGitHubBranchPickers();
     $('gh-push-messages').disabled = true;
     $('gh-push-files-controls').disabled = true;
     $('gh-push-send').textContent = 'Đang push…';
@@ -183,6 +186,7 @@ $('gh-push-form').addEventListener('submit', async event => {
         $('gh-push-send').textContent = 'Push';
         $('gh-push-preview').disabled = false;
         $('gh-push-branch').disabled = false;
+        syncGitHubBranchPickers();
         $('gh-push-messages').disabled = false;
         $('gh-push-files-controls').disabled = false;
         refreshGitHubPushStatus();
