@@ -37,7 +37,7 @@ final class BranchControllerTest extends TestCase
     }
     public function testMutationMethodsRejectGetAndWrongBodyTypes(): void
     {
-        foreach (['githubCreateBranch', 'githubMergeBranches', 'githubRenameBranch', 'githubDeleteBranch'] as $action) {
+        foreach (['githubCreateBranch', 'githubMergeBranches', 'githubRenameBranch', 'githubDeleteBranch', 'githubSetDefaultBranch'] as $action) {
             try { $this->controller('GET', '')->$action(); self::fail('GET must be rejected'); }
             catch (HttpException $error) { self::assertSame(405, $error->status); }
         }
@@ -46,5 +46,12 @@ final class BranchControllerTest extends TestCase
             self::fail('Invalid input must be rejected');
         } catch (HttpException $error) { self::assertSame(400, $error->status); }
         self::assertSame([], $this->writes);
+    }
+    public function testSetDefaultBranchUsesPostRoute(): void
+    {
+        self::assertSame('githubSetDefaultBranch', ApiController::ROUTES['/api/github/branches/default']);
+        $result = $this->controller('POST', 'default', ['owner' => 'owner', 'repo' => 'repo', 'name' => 'feature/Trí'])->githubSetDefaultBranch();
+        self::assertSame('feature/Trí', $result['branch']['name']);
+        self::assertSame('PATCH', $this->writes[0]['method']);
     }
 }

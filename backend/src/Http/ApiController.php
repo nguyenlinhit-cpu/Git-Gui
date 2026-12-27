@@ -67,11 +67,24 @@ final class ApiController
         '/api/github/login' => 'githubLogin',
         '/api/github/logout' => 'githubLogout',
         '/api/github/repos' => 'githubRepos',
+        '/api/github/issues' => 'githubIssues',
+        '/api/github/issue' => 'githubIssue',
+        '/api/github/issues/options' => 'githubIssueOptions',
+        '/api/github/issues/create' => 'githubCreateIssue',
+        '/api/github/issues/update' => 'githubUpdateIssue',
+        '/api/github/issues/activity' => 'githubIssueActivity',
+        '/api/github/issues/comment' => 'githubCreateIssueComment',
+        '/api/github/issues/preview' => 'githubIssuePreview',
+        '/api/github/labels' => 'githubLabels',
+        '/api/github/labels/create' => 'githubCreateLabel',
+        '/api/github/labels/update' => 'githubUpdateLabel',
+        '/api/github/labels/delete' => 'githubDeleteLabel',
         '/api/github/branches' => 'githubBranches',
         '/api/github/branches/create' => 'githubCreateBranch',
         '/api/github/branches/merge' => 'githubMergeBranches',
         '/api/github/branches/rename' => 'githubRenameBranch',
         '/api/github/branches/delete' => 'githubDeleteBranch',
+        '/api/github/branches/default' => 'githubSetDefaultBranch',
         '/api/github/push-status' => 'githubPushStatus',
         '/api/github/push-preview' => 'githubPushPreview',
         '/api/github/push' => 'githubPush',
@@ -105,6 +118,7 @@ final class ApiController
         private readonly ?ReadGitHubRepository $githubRepoReader = null,
         private readonly ?\App\GitHub\CreateGitHubRepository $githubRepoCreator = null,
         private readonly ?\App\GitHub\Branches\BranchRepository $githubBranchRepository = null,
+        private readonly ?\App\GitHub\Repository\RepositoryAccess $githubRepositoryAccess = null,
     ) {
     }
 
@@ -560,6 +574,105 @@ final class ApiController
         return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], $this->request->query('branch'), selection: true)];
     }
 
+    private function issueRepository(): \App\GitHub\Issues\IssueRepository
+    {
+        return new \App\GitHub\Issues\IssueRepository($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess());
+    }
+
+    public function githubIssues(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Issues\ListIssues($this->issueRepository()))->run($this->request->query('owner') ?? '',
+            $this->request->query('repo') ?? '', $this->request->query('state') ?? 'open', $this->request->query('q') ?? '',
+            $this->request->query('label') ?? '', $this->request->queryIntOrNull('page') ?? 1,
+            ['author' => $this->request->query('author') ?? '', 'assignee' => $this->request->query('assignee') ?? '',
+                'type' => $this->request->query('type') ?? '', 'sort' => $this->request->query('sort') ?? 'created-desc']);
+    }
+
+    public function githubIssue(): array
+    {
+        $this->request->requireMethod('GET');
+        return ['issue' => (new \App\GitHub\Issues\GetIssue($this->issueRepository()))->run($this->request->query('owner') ?? '',
+            $this->request->query('repo') ?? '', $this->request->queryIntOrNull('number') ?? 0)];
+    }
+
+    public function githubIssueOptions(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Issues\GetIssueOptions($this->issueRepository()))->run($this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCreateIssue(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['issue' => (new \App\GitHub\Issues\CreateIssue($this->issueRepository()))->run($this->request->bodyString('owner') ?? '',
+            $this->request->bodyString('repo') ?? '', $this->request->json())];
+    }
+
+    public function githubUpdateIssue(): array
+    {
+        $this->request->requireMethod('POST');
+        $number = $this->request->json()['number'] ?? null;
+        if (!is_int($number) || $number < 1) throw new HttpException('Số issue phải là số nguyên dương.');
+        return ['issue' => (new \App\GitHub\Issues\UpdateIssue($this->issueRepository()))->run($this->request->bodyString('owner') ?? '',
+            $this->request->bodyString('repo') ?? '', $number, $this->request->json())];
+    }
+
+    public function githubIssueActivity(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Issues\Discussion\GetIssueActivity($this->issueRepository()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '',
+            $this->request->queryIntOrNull('number') ?? 0, $this->request->queryIntOrNull('page') ?? 1);
+    }
+
+    public function githubCreateIssueComment(): array
+    {
+        $this->request->requireMethod('POST');
+        $number = $this->request->json()['number'] ?? null;
+        if (!is_int($number) || $number < 1) throw new HttpException('Số issue phải là số nguyên dương.');
+        return ['comment' => (new \App\GitHub\Issues\Discussion\CreateIssueComment($this->issueRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '',
+            $number, $this->request->bodyString('body') ?? '')];
+    }
+
+    public function githubIssuePreview(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['html' => (new \App\GitHub\Issues\PreviewMarkdown($this->issueRepository()))->run($this->request->bodyString('owner') ?? '',
+            $this->request->bodyString('repo') ?? '', $this->request->bodyString('text') ?? '')];
+    }
+
+    public function githubLabels(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Labels\ListLabels($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCreateLabel(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['label' => (new \App\GitHub\Labels\CreateLabel($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '',
+            $this->request->bodyString('color') ?? '', $this->request->bodyString('description') ?? '')];
+    }
+
+    public function githubUpdateLabel(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['label' => (new \App\GitHub\Labels\UpdateLabel($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('original') ?? '',
+            $this->request->bodyString('name') ?? '', $this->request->bodyString('color') ?? '', $this->request->bodyString('description') ?? '', $this->request->bodyBool('archived'))];
+    }
+
+    public function githubDeleteLabel(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['label' => (new \App\GitHub\Labels\DeleteLabel($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '')];
+    }
+
     public function githubBranches(): array
     {
         $this->request->requireMethod('GET');
@@ -595,6 +708,13 @@ final class ApiController
     {
         $this->request->requireMethod('POST');
         return ['branch' => (new \App\GitHub\Branches\DeleteBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '')];
+    }
+
+    public function githubSetDefaultBranch(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\SetDefaultBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
             $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '')];
     }
 

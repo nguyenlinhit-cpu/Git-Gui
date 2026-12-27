@@ -215,7 +215,7 @@ final class GitHubApiClient
      *
      * @return array<mixed>
      */
-    public function getJson(string $token, string $endpoint): array
+    public function getJson(string $token, string $endpoint, string $version = '2022-11-28'): array
     {
         $cleanEndpoint = ltrim($endpoint, '/');
         $headers = [
@@ -224,6 +224,7 @@ final class GitHubApiClient
             'X-GitHub-Api-Version: 2022-11-28',
             'User-Agent: Git-GUI-PHP',
         ];
+        $headers[2] = 'X-GitHub-Api-Version: ' . $version;
         $response = ($this->transport)(self::API_BASE . '/' . $cleanEndpoint, $headers, 'GET', null);
         $status = $response['status'];
         $decoded = json_decode($response['body'], true);
@@ -235,6 +236,7 @@ final class GitHubApiClient
             $detail = is_array($decoded) && is_string($decoded['message'] ?? null) ? $decoded['message'] : 'Không có quyền truy cập tài nguyên này.';
             throw new GitHubException('GitHub từ chối truy cập: ' . $detail, 403);
         }
+        if ($status === 410) throw new GitHubException('Tính năng này chưa được bật hoặc không còn khả dụng trong repository.', 410);
         if ($status === 404) {
             throw new GitHubException('Không tìm thấy repository hoặc tệp trên GitHub.', 404);
         }
@@ -277,7 +279,7 @@ final class GitHubApiClient
 
     public function mutateJson(string $token, string $endpoint, string $method, ?array $payload = null): array
     {
-        if (!in_array($method, ['POST', 'DELETE'], true) || !str_starts_with($endpoint, 'repos/')) {
+        if (!in_array($method, ['POST', 'PATCH', 'DELETE'], true) || !str_starts_with($endpoint, 'repos/')) {
             throw new GitHubException('Thao tác GitHub không hợp lệ.', 400);
         }
         $response = ($this->transport)(self::API_BASE . '/' . $endpoint, [
@@ -288,17 +290,30 @@ final class GitHubApiClient
         if ($status === 204) return ['status' => 204, 'data' => []];
         $data = json_decode($response['body'], true);
         if (!in_array($status, [200, 201], true)) {
-            error_log('Git GUI: GitHub branch operation failed (HTTP ' . $status . ').');
+            error_log('Git GUI: GitHub operation failed (HTTP ' . $status . ').');
             $detail = is_array($data) && is_string($data['message'] ?? null) ? $data['message'] : 'HTTP ' . $status;
             if (is_array($data['errors'] ?? null)) foreach ($data['errors'] as $error) {
                 if (is_array($error) && is_string($error['message'] ?? null)) $detail .= ' ' . $error['message'];
             }
-            if ($status === 409) $detail = 'Không thể gộp nhánh do xung đột hoặc lịch sử không tương thích. ' . $detail;
-            throw new GitHubException('Thao tác nhánh GitHub thất bại: ' . $detail,
+            if ($status === 409 && str_ends_with($endpoint, '/merges')) $detail = 'Không thể gộp nhánh do xung đột hoặc lịch sử không tương thích. ' . $detail;
+            throw new GitHubException('Thao tác GitHub thất bại: ' . $detail,
                 in_array($status, [400, 401, 403, 404, 409, 422, 429], true) ? $status : 502);
         }
         if (!is_array($data)) throw new GitHubException('GitHub trả về dữ liệu không hợp lệ. Hãy tải lại danh sách trước khi thử lại.', 502);
         return ['status' => $status, 'data' => $data];
+    }
+
+    public function renderMarkdown(string $token, string $text, string $context): string
+    {
+        $response = ($this->transport)(self::API_BASE . '/markdown', [
+            'Accept: text/html', 'Authorization: Bearer ' . $token, 'Content-Type: application/json',
+            'X-GitHub-Api-Version: 2026-03-10', 'User-Agent: Git-GUI-PHP',
+        ], 'POST', json_encode(['text' => $text, 'mode' => 'gfm', 'context' => $context], JSON_THROW_ON_ERROR));
+        if ($response['status'] !== 200) {
+            throw new GitHubException('Không tải được bản xem trước Markdown (HTTP ' . $response['status'] . ').',
+                in_array($response['status'], [401, 403, 422, 429], true) ? $response['status'] : 502);
+        }
+        return $response['body'];
     }
 
     /**
@@ -403,6 +418,8 @@ final class GitHubApiClient
             ];
             if ($method === 'POST') {
                 $opts[CURLOPT_POST] = true;
+            }
+            if (in_array($method, ['POST', 'PATCH'], true)) {
                 $opts[CURLOPT_POSTFIELDS] = $body ?? '';
             }
             curl_setopt_array($ch, $opts);
@@ -425,7 +442,7 @@ final class GitHubApiClient
             'follow_location' => $followRedirects ? 1 : 0,
             'max_redirects' => $followRedirects ? 5 : 1,
         ];
-        if ($method === 'POST') {
+        if (in_array($method, ['POST', 'PATCH'], true)) {
             $httpOpts['content'] = $body ?? '';
         }
         $context = stream_context_create([

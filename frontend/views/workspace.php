@@ -136,7 +136,6 @@
                 </div>
                 <div id="github-login" class="muted"></div>
                 <div id="github-email" class="muted"></div>
-                <a id="github-profile-link" class="gh-link" target="_blank" rel="noopener noreferrer"></a>
               </div>
             </div>
             <div id="github-logged-at" class="muted gh-meta-time"></div>
@@ -148,7 +147,7 @@
             <div id="github-repo-actions" class="gh-form" hidden>
               <button id="github-push-btn" class="btn btn-primary" type="button" disabled title="Chưa có commit để push">Push</button>
               <button id="github-branch-btn" class="btn" type="button" disabled title="Mở repository để quản lý nhánh">Branch</button>
-              <button id="github-issue-btn" class="btn" type="button" disabled title="Chưa có chức năng Issue">Issue</button>
+              <button id="github-issue-btn" class="btn" type="button" disabled title="Mở repository để xem Issues và Labels">Issue</button>
               <button id="github-manage-btn" class="btn" type="button" disabled title="Chưa có chức năng Manage">Manage</button>
             </div>
           </div>
@@ -249,6 +248,7 @@
       </section>
 
       <section id="view-github" class="view-pane is-hidden">
+        <?php require __DIR__ . '/github/issues/index.php'; ?>
         <?php require __DIR__ . '/github-branches.php'; ?>
         <?php require __DIR__ . '/github-push.php'; ?>
         <?php require __DIR__ . '/github-create.php'; ?>
@@ -291,7 +291,6 @@
               <span class="gh-stat-pill">Watch <strong id="gh-pill-watch">0</strong></span>
               <span class="gh-stat-pill">Fork <strong id="gh-pill-fork">0</strong></span>
               <span class="gh-stat-pill">★ Star <strong id="gh-pill-star">0</strong></span>
-              <a id="gh-detail-open-external" class="btn" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;text-decoration:none;">GitHub ↗</a>
             </div>
           </div>
 
@@ -346,9 +345,6 @@
                     <button id="gh-file-back" class="row-act" type="button">← Thư mục</button>
                     <strong id="gh-file-title"></strong>
                     <span id="gh-file-meta" class="muted"></span>
-                  </div>
-                  <div class="gh-commit-right">
-                    <a id="gh-file-external" class="row-act" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Xem trên GitHub ↗</a>
                   </div>
                 </div>
                 <div id="gh-file-content-wrap" class="gh-file-content-wrap"></div>

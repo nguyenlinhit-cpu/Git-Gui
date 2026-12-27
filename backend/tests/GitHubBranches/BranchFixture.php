@@ -42,6 +42,10 @@ trait BranchFixture
                 if ($this->failure) return ['status' => $this->failure, 'body' => json_encode(['message' => 'Operation refused'])];
             }
             if ($method === 'GET' && $path === '') return ['status' => 200, 'body' => json_encode($this->metadata)];
+            if ($method === 'PATCH' && $path === '') {
+                $this->metadata['default_branch'] = $payload['default_branch'];
+                return ['status' => 200, 'body' => json_encode($this->metadata)];
+            }
             if ($method === 'GET' && $path === '/branches') {
                 parse_str(parse_url($url, PHP_URL_QUERY) ?? '', $query);
                 $items = array_slice(array_values($this->branches), (((int) ($query['page'] ?? 1)) - 1) * 100, 100);
