@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Đổi ô nhập nhánh đích ở màn hình Push thành select liệt kê sẵn các nhánh GitHub và nhánh nguồn trên máy, mặc định chọn nhánh nguồn. Chọn nhánh khác tự tải lại bản xem trước, khóa nút gửi trong khi kiểm tra. Kiểm thử frontend danh sách nhánh/chọn nhánh, cú pháp PHP/JS và 83 test PHPUnit (496 assertion) đều qua. Chưa kiểm tra WebView thật hoặc build lại gói.
+
 - Triển khai luồng **commit ở Changes → Push**: khi xem repo GitHub, nút Push bật nếu repo trên máy có remote push khớp và commit chưa gửi (dựa trên remote ref lưu trên máy). Mở màn hình Push thay vùng chi tiết repo; tự lấy nhánh nguồn làm nhánh đích mặc định, gợi ý nhánh GitHub, xem nội dung đầy đủ các commit chỉ đọc và danh sách tệp. Bản xem trước tải trạng thái remote thật; xác nhận sẽ kiểm tra lại HEAD/nhánh đích, chỉ push fast-forward, không force/amend hoặc tạo commit mới. Phiên GitHub/PAT/gh được tái dùng qua header môi trường tạm, không lưu token vào config. Thêm `GET /api/github/push-status`, `POST /api/github/push-preview`, `POST /api/github/push`. Kiểm thử Git thật với bare remote tạm (thành công, nhánh mới, lịch sử phân kỳ, thay đổi HEAD, lỗi remote), kiểm thử gh remote/session và các luồng frontend đều qua; PHPUnit đạt 83 test (496 assertion). Chưa push lên GitHub thật, chưa thử WebView hoặc build lại gói desktop/Docker.
 
 - Khi mở một repository, giữ sidebar và thông tin tài khoản nhưng thay nhóm **Tạo repo / Tìm repo / Đăng xuất** bằng **Push / Branch / Issue / Manage**. Quay lại danh sách hiện lại nhóm nút tài khoản. Bốn nút mới hiện để disabled, chờ triển khai chức năng. Kiểm tra chuyển nhóm nút bằng `frontend/tests/github-sidebar.cjs`, luồng tạo repo, cú pháp PHP/JS và 72 test PHPUnit (461 assertion) đều qua; chưa kiểm tra WebView thật hoặc build lại gói.

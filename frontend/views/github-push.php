@@ -4,8 +4,7 @@
   <p id="gh-push-summary" class="muted" role="status"></p>
   <form id="gh-push-form" class="gh-form">
     <label for="gh-push-branch">Nhánh đích</label>
-    <input id="gh-push-branch" type="text" list="gh-push-branches" required autocomplete="off" placeholder="main">
-    <datalist id="gh-push-branches"></datalist>
+    <select id="gh-push-branch" required aria-label="Chọn nhánh đích để push"></select>
     <button id="gh-push-preview" class="btn" type="button">Tải bản xem trước</button>
     <label for="gh-push-messages">Nội dung các commit sẽ gửi</label>
     <textarea id="gh-push-messages" rows="7" readonly></textarea>

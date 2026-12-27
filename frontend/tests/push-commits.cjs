@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const elements = new Map();
 function $(id) {
     if (!elements.has(id)) elements.set(id, {value: '', hidden: false, disabled: false, options: [],
-        addEventListener(event, fn) { this[event] = fn; }, replaceChildren() {}, appendChild() {}});
+        addEventListener(event, fn) { this[event] = fn; }, replaceChildren() { this.options = []; }, appendChild(option) { this.options.push(option); }});
     return elements.get(id);
 }
 let resolveStatus;
@@ -15,13 +15,13 @@ let preview = {source:'main', branch:'main', head:'a'.repeat(40), target:'b'.rep
     commits:[{hash:'a'.repeat(40),message:'Commit from Changes'}], files:['file.txt'], diverged:false};
 const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(){}},
     ghActiveRepo:{owner:'owner',repo:'repo'}, repoCwd:'/local', ghAuthenticated:true,
-    Option:function(){}, setStatus(){}, hideMsg(el){el.hidden=true;}, showMsg(el,text){el.hidden=false;el.textContent=text;},
-    async api(url) {
+    Option:function(text, value){ this.textContent=text; this.value=value; }, setStatus(){}, hideMsg(el){el.hidden=true;}, showMsg(el,text){el.hidden=false;el.textContent=text;},
+    async api(url, body) {
         if (url.startsWith('/api/github/push-status')) {
             if (resolveStatus) return new Promise(resolve => {resolveStatus.resolve=resolve;});
             return {preview};
         }
-        if (url === '/api/github/push-preview') return {preview};
+        if (url === '/api/github/push-preview') return {preview:{...preview, branch:body.branch}};
         sends++;
         if (failSend) throw Error('Remote changed');
         return {push:{branch:'main'}};
@@ -36,6 +36,7 @@ const run = code => vm.runInContext(code,context);
     await run('refreshGitHubPushStatus()');
     assert.equal($('github-push-btn').disabled,true);
     preview={...preview,canPush:true,commits:[{hash:'a'.repeat(40),message:'Commit from Changes'}]};
+    $('gh-detail-branch').options=[{textContent:'feature',value:'feature'}];
     $('github-push-btn').click();
     await new Promise(setImmediate);
     assert.equal($('gh-push-panel').hidden,false);
@@ -43,11 +44,16 @@ const run = code => vm.runInContext(code,context);
     assert.match($('gh-push-messages').value,/Commit from Changes/);
     assert.equal($('gh-push-files').textContent,'file.txt');
     assert.equal($('gh-push-send').disabled,false);
+    assert.deepEqual($('gh-push-branch').options.map(option=>option.value),['feature','main']);
+    assert.equal($('gh-push-branch').value,'main');
     $('gh-push-branch').value='feature';
-    $('gh-push-branch').input();
+    const changed=$('gh-push-branch').change();
     assert.equal($('gh-push-send').disabled,true);
     await $('gh-push-form').submit({preventDefault(){}});
     assert.equal(sends,0);
+    await changed;
+    assert.equal($('gh-push-send').disabled,false);
+    assert.match($('gh-push-summary').textContent,/feature/);
     $('gh-push-branch').value='main';
     await run('loadGitHubPushPreview()');
     failSend=true;

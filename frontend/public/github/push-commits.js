@@ -79,8 +79,9 @@ $('github-push-btn').addEventListener('click', () => {
     $('gh-push-summary').textContent = 'Đang đọc nhánh trên máy…';
     $('gh-push-messages').value = '';
     $('gh-push-files').textContent = '';
-    const branches = $('gh-push-branches');
+    const branches = $('gh-push-branch');
     branches.replaceChildren();
+    branches.disabled = true;
     for (const option of $('gh-detail-branch').options) branches.appendChild(new Option(option.textContent, option.value));
     // Read the local source branch first so the default matches the commits created in Changes.
     const active = ghActiveRepo;
@@ -89,7 +90,11 @@ $('github-push-btn').addEventListener('click', () => {
     $('gh-push-send').disabled = true;
     api('/api/github/push-status?' + new URLSearchParams({cwd, owner: active.owner, repo: active.repo})).then(({preview}) => {
         if (seq !== ghPushSeq || cwd !== repoCwd || active !== ghActiveRepo) return;
-        $('gh-push-branch').value = preview.source;
+        if (![...branches.options].some(option => option.value === preview.source)) {
+            branches.appendChild(new Option(preview.source, preview.source));
+        }
+        branches.value = preview.source;
+        branches.disabled = false;
         loadGitHubPushPreview();
     }).catch(error => {
         if (seq === ghPushSeq) showMsg($('gh-push-error'), error.message, true);
@@ -103,15 +108,7 @@ $('gh-push-back').addEventListener('click', () => {
     refreshGitHubPushStatus();
 });
 $('gh-push-preview').addEventListener('click', loadGitHubPushPreview);
-$('gh-push-branch').addEventListener('input', () => {
-    ghPushSeq++;
-    ghPushSnapshot = null;
-    $('gh-push-send').disabled = true;
-    $('gh-push-preview').disabled = false;
-    $('gh-push-summary').textContent = 'Nhánh đích đã đổi. Bấm Tải bản xem trước để kiểm tra.';
-    $('gh-push-messages').value = '';
-    $('gh-push-files').textContent = '';
-});
+$('gh-push-branch').addEventListener('change', loadGitHubPushPreview);
 $('gh-push-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (ghPushBusy || !ghPushSnapshot?.canPush || repoCwd !== ghPushSnapshot.cwd || !ghActiveRepo
