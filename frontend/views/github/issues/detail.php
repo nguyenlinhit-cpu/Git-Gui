@@ -46,16 +46,12 @@
       </form>
     </div>
     <aside id="gh-issue-detail-sidebar" class="gh-issue-sidebar" aria-label="Quản lý issue của chủ repo" hidden>
-      <section class="gh-issue-detail-metadata"><h4>Assignees <button id="gh-issue-detail-assignees-edit" class="gh-issue-text-button" type="button" aria-label="Edit assignees">⚙</button></h4><div id="gh-issue-detail-assignees" class="muted"></div></section>
-      <section class="gh-issue-detail-metadata"><h4>Labels <button id="gh-issue-detail-labels-edit" class="gh-issue-text-button" type="button" aria-label="Edit labels">⚙</button></h4><div id="gh-issue-detail-labels" class="gh-issue-labels"></div></section>
-      <section class="gh-issue-detail-metadata"><h4>Type <button id="gh-issue-detail-type-edit" class="gh-issue-text-button" type="button" aria-label="Edit type">⚙</button></h4><p id="gh-issue-detail-type" class="muted"></p></section>
-      <section class="gh-issue-detail-metadata"><h4>Fields</h4><a class="gh-issue-owner-link" target="_blank" rel="noopener noreferrer">Add fields on GitHub ↗</a></section>
-      <section class="gh-issue-detail-metadata"><h4>Relationships</h4><a class="gh-issue-owner-link" target="_blank" rel="noopener noreferrer">Manage relationships on GitHub ↗</a></section>
-      <section class="gh-issue-detail-metadata"><h4>Development</h4><a class="gh-issue-owner-link" target="_blank" rel="noopener noreferrer">Link a pull request on GitHub ↗</a></section>
-      <section class="gh-issue-detail-metadata"><h4>Notifications</h4><a class="gh-issue-owner-link" target="_blank" rel="noopener noreferrer">Manage notifications on GitHub ↗</a></section>
+      <section class="gh-issue-detail-metadata"><h4><button id="gh-issue-detail-assignees-edit" class="gh-issue-text-button" type="button" aria-label="Edit assignees">Assignees <span aria-hidden="true">⚙</span></button></h4><div id="gh-issue-detail-assignees" class="muted"></div></section>
+      <section class="gh-issue-detail-metadata"><h4><button id="gh-issue-detail-labels-edit" class="gh-issue-text-button" type="button" aria-label="Edit labels">Labels <span aria-hidden="true">⚙</span></button></h4><div id="gh-issue-detail-labels" class="gh-issue-labels"></div></section>
+      <section class="gh-issue-detail-metadata"><h4><button id="gh-issue-detail-type-edit" class="gh-issue-text-button" type="button" aria-label="Edit type">Type <span aria-hidden="true">⚙</span></button></h4><p id="gh-issue-detail-type" class="muted"></p></section>
+      <p id="gh-issue-metadata-status" class="muted" role="status"></p>
       <section class="gh-issue-detail-metadata"><h4>Participants</h4><div id="gh-issue-detail-participants" class="gh-issue-participants"></div><p class="muted gh-issue-participants-note">Tác giả và người bình luận trong lịch sử đã tải.</p></section>
-      <section class="gh-issue-detail-metadata"><h4>Manage issue</h4><a id="gh-issue-owner-manage" target="_blank" rel="noopener noreferrer">Các công cụ quản trị trên GitHub ↗</a></section>
     </aside>
   </div>
-  <div class="gh-issue-detail-navigation"><button id="gh-issue-detail-back" class="btn" type="button">← Issues</button><a id="gh-issue-open-github" class="btn" target="_blank" rel="noopener noreferrer">Mở trên GitHub ↗</a></div>
+  <div class="gh-issue-detail-navigation"><button id="gh-issue-detail-back" class="btn" type="button">← Issues</button></div>
 </div>

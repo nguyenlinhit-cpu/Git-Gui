@@ -26,7 +26,13 @@ function syncIssueCommentControls() {
     $('gh-issue-comment-submit').disabled=!allowed||!$('gh-issue-comment-input').value.trim();
     $('gh-issue-comment-permission').textContent=issue&&!issue.canComment?'Bình luận không khả dụng: repository archived hoặc cuộc thảo luận đã khóa với tài khoản này.':'';
     $('gh-issue-detail-new').disabled=context?.busy||!context?.options?.canCreate;
-    for(const kind of ['assignees','labels','type'])$('gh-issue-detail-'+kind+'-edit').disabled=context?.busy||!issue?.canEdit||issue?.isOwner!==true;
+    const metadataReason=context?.busy?'Đang lưu thay đổi…':issue?.isOwner!==true?'Chỉ chủ repo được chỉnh các mục này.':!issue?.canEdit?'GitHub chưa cho phép chỉnh issue: hãy kiểm tra repo archived và quyền của phiên đăng nhập.':'';
+    $('gh-issue-metadata-status').textContent=metadataReason;
+    for(const kind of ['assignees','labels','type']) {
+        const button=$('gh-issue-detail-'+kind+'-edit');
+        button.disabled=Boolean(metadataReason);
+        button.title=metadataReason||'Chỉnh '+kind;
+    }
     for(const button of $('gh-issue-comment-tools').querySelectorAll('button'))button.disabled=!allowed;
 }
 
@@ -58,13 +64,6 @@ function renderIssueDiscussion(issue) {
     }
     if(!issue.assignees.length)$('gh-issue-detail-assignees').textContent='No one';
     if(!issue.labels.length)$('gh-issue-detail-labels').textContent='No labels';
-    const manage=$('gh-issue-owner-manage');
-    manage.hidden=issue.isOwner!==true||!/^https:\/\/github\.com\//i.test(issue.url);
-    if(!manage.hidden)manage.href=issue.url;else manage.removeAttribute('href');
-    for(const link of $('gh-issue-detail-sidebar').querySelectorAll('.gh-issue-owner-link')) {
-        link.hidden=manage.hidden;
-        if(!link.hidden)link.href=issue.url;else link.removeAttribute('href');
-    }
     if(context.commentNumber!==issue.number) {
         context.closeStatus='Done';$('gh-issue-duplicate-number').value='';$('gh-issue-duplicate-wrap').hidden=true;
         context.commentNumber=issue.number;$('gh-issue-comment-input').value='';
@@ -114,9 +113,6 @@ function appendIssueActivity(item) {
         text.append(author,' '+issueEventDescription(item)+' ');
         const time=document.createElement('time');time.className='muted';time.textContent=issueDisplayDate(item.createdAt);
         text.append(time);
-        if(item.event==='cross-referenced'&&/^https:\/\/github\.com\//i.test(item.sourceUrl)) {
-            const link=document.createElement('a');link.href=item.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent=' ↗';link.setAttribute('aria-label','Mở issue liên quan trên GitHub');text.append(link);
-        }
         entry.append(icon,issueUserAvatar(item.author),text);
     }
     $('gh-issue-activity').appendChild(entry);
@@ -162,6 +158,7 @@ for(const kind of ['assignees','labels','type'])$('gh-issue-detail-'+kind+'-edit
     event.stopPropagation();
     openIssueEditor(context.issue);
     $('gh-issue-'+{assignees:'assignees',labels:'labels',type:'types'}[kind]+'-menu').open=true;
+    $('gh-issue-'+{assignees:'assignee',labels:'label',type:'type'}[kind]+'-search').focus();
 });
 $('gh-issue-activity-more').addEventListener('click',()=>loadIssueActivity());
 $('gh-issue-activity-retry').addEventListener('click',()=>loadIssueActivity());

@@ -126,9 +126,6 @@ function renderIssueDetail(issue) {
     $('gh-issue-detail-assignees').textContent = issue.assignees.join(', ') || 'No one';
     $('gh-issue-detail-type').textContent = issue.type || 'No type';
     $('gh-issue-detail-labels').replaceChildren(...issue.labels.map(issueLabelPill));
-    const link = $('gh-issue-open-github');
-    link.hidden = !/^https:\/\/github\.com\//i.test(issue.url);
-    if (!link.hidden) link.href = issue.url; else link.removeAttribute('href');
     $('gh-issue-edit').disabled = context.busy || !issue.canEdit;
     $('gh-issue-state-toggle').disabled = context.busy || !issue.canEdit;
     $('gh-issue-state-toggle').textContent = issue.state === 'open' ? 'Close issue' : 'Reopen issue';

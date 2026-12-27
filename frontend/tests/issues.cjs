@@ -76,7 +76,11 @@ const event={preventDefault(){}};const tick=()=>new Promise(setImmediate);const 
     assert.equal($('gh-issue-activity').children.length,4);assert.equal($('gh-issue-detail-participants').children.length,2);
     issue.isOwner=true;run('renderIssueDetail(ghIssueContext.issue)');await tick();assert.equal($('gh-issue-detail-sidebar').hidden,false);
     assert.equal($('gh-issue-detail-labels-edit').disabled,false);run('ghIssueContext.busy=true;syncIssueCommentControls()');assert.equal($('gh-issue-detail-labels-edit').disabled,true);run('ghIssueContext.busy=false;syncIssueCommentControls()');assert.equal($('gh-issue-detail-labels-edit').disabled,false);
-    let stopped=false;$('gh-issue-detail-labels-edit').click({stopPropagation(){stopped=true;}});assert.equal(stopped,true);assert.equal($('gh-issue-labels-menu').open,true);$('gh-issue-cancel').click();
+    for(const [kind,menu,search] of [['assignees','assignees','assignee'],['labels','labels','label'],['type','types','type']]) {
+        let stopped=false;$('gh-issue-detail-'+kind+'-edit').click({stopPropagation(){stopped=true;}});assert.equal(stopped,true);assert.equal($('gh-issue-'+menu+'-menu').open,true);assert.equal($('gh-issue-'+search+'-search').focused,true);$('gh-issue-cancel').click();
+    }
+    issue.canEdit=false;run('syncIssueCommentControls()');assert.equal($('gh-issue-detail-labels-edit').disabled,true);assert.match($('gh-issue-metadata-status').textContent,/GitHub chưa cho phép/);
+    issue.canEdit=true;run('syncIssueCommentControls()');assert.equal($('gh-issue-metadata-status').textContent,'');assert.equal($('gh-issue-detail-labels-edit').disabled,false);
     issue.planningStatus='Backlog';run('renderIssueDetail(ghIssueContext.issue)');await tick();assert.equal($('gh-issue-close-menu').hidden,false);assert.equal($('gh-issue-close-open-choices').children[1].disabled,true);
     await $('gh-issue-close-open-choices').children[2].click();assert.equal(writes.at(-1).body.status,'Todo');assert.equal($('gh-issue-detail-state').textContent,'◉ Todo');
     const beforeReason=writes.length;$('gh-issue-close-closed-choices').children[1].click();assert.equal(writes.length,beforeReason);assert.equal($('gh-issue-state-toggle').textContent,'Close as not planned');

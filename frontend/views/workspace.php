@@ -136,7 +136,6 @@
                 </div>
                 <div id="github-login" class="muted"></div>
                 <div id="github-email" class="muted"></div>
-                <a id="github-profile-link" class="gh-link" target="_blank" rel="noopener noreferrer"></a>
               </div>
             </div>
             <div id="github-logged-at" class="muted gh-meta-time"></div>
@@ -292,7 +291,6 @@
               <span class="gh-stat-pill">Watch <strong id="gh-pill-watch">0</strong></span>
               <span class="gh-stat-pill">Fork <strong id="gh-pill-fork">0</strong></span>
               <span class="gh-stat-pill">★ Star <strong id="gh-pill-star">0</strong></span>
-              <a id="gh-detail-open-external" class="btn" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;text-decoration:none;">GitHub ↗</a>
             </div>
           </div>
 
@@ -347,9 +345,6 @@
                     <button id="gh-file-back" class="row-act" type="button">← Thư mục</button>
                     <strong id="gh-file-title"></strong>
                     <span id="gh-file-meta" class="muted"></span>
-                  </div>
-                  <div class="gh-commit-right">
-                    <a id="gh-file-external" class="row-act" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Xem trên GitHub ↗</a>
                   </div>
                 </div>
                 <div id="gh-file-content-wrap" class="gh-file-content-wrap"></div>

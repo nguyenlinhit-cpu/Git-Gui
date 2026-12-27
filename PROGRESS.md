@@ -2,6 +2,10 @@
 
 ## Đã xong
 
+- Bỏ các nút/liên kết mở GitHub ngoài ứng dụng ở chi tiết issue, timeline tham chiếu, chi tiết repo, xem tệp và hồ sơ tài khoản; xóa phần Fields/Relationships/Development/Notifications/Manage chỉ có liên kết ra ngoài cùng JS/CSS không còn dùng. Sidebar issue còn Assignees, Labels, Type, Participants. Giữ luồng đăng nhập Device Flow và liên kết do người dùng viết trong Markdown. Tám bộ frontend, cú pháp PHP/JS, render HTML và diff check đều qua; rà soát không còn tham chiếu tới các control đã bỏ. Chưa thử WebView hoặc build lại gói; không chạy lại backend do chỉ bỏ UI và code gắn link.
+
+- Cải thiện thao tác Assignees/Labels/Type sau phản hồi không bấm được: cả dòng tiêu đề là button thay vì chỉ bánh răng nhỏ, giữ menu khi click và focus ô tìm kiếm để lựa chọn hiện rõ. Hiển thị lý do khi bị khóa bởi đang lưu/không phải owner/không có quyền sửa; giữ nguyên kiểm tra quyền backend. Thêm kiểm thử cả ba mục và trạng thái quyền/khóa mở lại. 204 PHPUnit (1276 assertion), tám bộ frontend, cú pháp JS/PHP và render HTML qua. Firefox kiểm tra bấm thật cả ba nút, chọn và lưu từng loại bằng API giả lập qua; không tái hiện được lỗi khi owner có quyền hợp lệ. Chưa xác minh nguyên nhân trên phiên GitHub thật của người dùng, chưa thử WebView/build lại gói.
+
 - Thêm menu mũi tên cạnh **Close issue** cho chủ repo theo ảnh: Draft/Backlog/Todo/In progress/In review (khóa trạng thái hiện tại), nhóm **Close issue as** có Done/Not planned/Duplicate và dấu tích. Trạng thái mở cập nhật ngay; Done/Not planned chọn hành vi nút đóng, Duplicate yêu cầu số issue gốc rồi backend đổi sang ID GitHub; chặn tự trùng, PR, số/giá trị sai và tài khoản không phải owner kể cả admin. Tái dùng API update, giữ draft bình luận, khóa gửi lặp, xử lý lỗi/phản hồi cũ; repo không hỗ trợ planning statuses vẫn đóng Done/Not planned/Duplicate bằng state_reason. 204 test PHPUnit (1276 assertion), tám bộ frontend, cú pháp PHP/JS và render HTML qua. Firefox với API giả lập kiểm tra menu chủ repo/ẩn cho người khác, đổi Todo, chọn và đóng Not planned, Duplicate số sai/hợp lệ và mở lại đều qua; chưa ghi lên GitHub thật, thử WebView hoặc build lại gói.
 
 - Trang chi tiết khi bấm issue theo ảnh: tiêu đề/số issue, trạng thái thực, New issue/chỉnh sửa, khung tác giả–nội dung, avatar có dự phòng, timeline giao việc/đóng/mở lại/label/bình luận với Load more/thử lại. Thêm ô Add a comment Markdown Write/Preview/thanh định dạng/Ctrl+Enter, chặn gửi lặp, giữ draft khi lỗi/đóng mở issue và bỏ phản hồi cũ khi chuyển trang. Thêm `GET /api/github/issues/activity` và `POST /api/github/issues/comment` qua service `Issues/Discussion`, kiểm tra input/quyền archived/locked/loại bỏ PR; vẫn dùng iframe sandbox và sanitize Markdown. Backend xác định `isOwner` theo login chủ repo, sidebar chỉ hiện cho chủ repo (không hiện cho tác giả/cộng tác viên/admin khác); metadata sửa qua form cũ, participants theo lịch sử đã tải, công cụ Fields/Relationships/Development/Notifications/quản trị nâng cao mở GitHub; không có Projects/Milestone. 199 test PHPUnit (1158 assertion), tám bộ frontend, cú pháp PHP/JS và render HTML qua. Firefox thật với API giả lập kiểm tra sidebar chủ repo/người khác, timeline load-more/retry, comment thành công/lỗi/gửi lặp, Preview cách ly script, đóng/mở giữ draft, menu metadata và bố cục hẹp đều qua. Chưa ghi issue/bình luận GitHub thật, thử WebView hay build lại gói desktop/Docker.
@@ -116,7 +120,7 @@
 
 ## Đang làm
 
-Không có mục đang làm.
+Chờ xác minh phản hồi khi bấm các nút metadata trên phiên thật của người dùng (không phản ứng, mở form nhưng không lưu, hoặc chỉ bấm tên mục); môi trường owner giả lập mở và lưu được cả ba mục.
 
 ## Tiếp theo
 

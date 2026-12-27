@@ -136,7 +136,12 @@
 .gh-issue-detail-metadata { padding: 14px 0 18px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .gh-issue-detail-metadata:first-child { padding-top: 0; }
 .gh-issue-sidebar .gh-issue-detail-metadata h4 { display: flex; align-items: center; justify-content: space-between; border: 0; padding: 0; margin: 0 0 10px; color: var(--muted); font-size: 11px; }
-.gh-issue-detail-metadata h4 button { font-size: 16px; color: var(--muted); padding: 0; }
+.gh-issue-detail-metadata h4 button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 30px; padding: 3px 0; color: var(--muted); font-size: inherit; font-weight: inherit; text-align: left; }
+.gh-issue-detail-metadata h4 button > span { font-size: 16px; }
+.gh-issue-detail-metadata h4 button:hover:not(:disabled) { color: var(--accent); }
+.gh-issue-detail-metadata h4 button:disabled { cursor: not-allowed; opacity: .6; }
+#gh-issue-metadata-status { margin: 10px 0; font-size: 12px; line-height: 1.5; }
+#gh-issue-metadata-status:empty { display: none; }
 .gh-issue-detail-metadata p { margin: 0; }
 .gh-issue-detail-metadata .gh-issue-labels { margin: 0; }
 .gh-issue-assignee { display: flex; gap: 6px; align-items: center; padding: 3px 0; }

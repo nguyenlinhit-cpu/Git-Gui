@@ -467,14 +467,6 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
         $('gh-pill-watch').textContent = String(info.watchers ?? 0);
         $('gh-pill-fork').textContent = String(info.forks ?? 0);
         $('gh-pill-star').textContent = String(info.stars ?? 0);
-        const extLink = $('gh-detail-open-external');
-        if (info.htmlUrl && /^https:\/\//i.test(info.htmlUrl)) {
-            extLink.href = info.htmlUrl;
-            extLink.hidden = false;
-        } else {
-            extLink.hidden = true;
-        }
-
         // Branch select & counts
         const branchSel = $('gh-detail-branch');
         branchSel.replaceChildren();
@@ -616,14 +608,6 @@ async function openGitHubFile(owner, repo, branch, filePath) {
         if (seq !== ghDetailSeq) return;
 
         $('gh-file-title').textContent = file.name;
-        const ext = $('gh-file-external');
-        if (file.htmlUrl && /^https:\/\//i.test(file.htmlUrl)) {
-            ext.href = file.htmlUrl;
-            ext.hidden = false;
-        } else {
-            ext.hidden = true;
-        }
-
         const wrap = $('gh-file-content-wrap');
         if (file.isBinary) {
             $('gh-file-meta').textContent = `${formatBytes(file.size)} · Tệp nhị phân`;
@@ -726,8 +710,6 @@ function renderGitHubState(github) {
         $('github-name').textContent = '';
         $('github-login').textContent = '';
         $('github-email').textContent = '';
-        $('github-profile-link').textContent = '';
-        $('github-profile-link').removeAttribute('href');
         $('github-logged-at').textContent = '';
 
         if (github && github.pendingDevice) {
@@ -743,17 +725,6 @@ function renderGitHubState(github) {
     $('github-name').textContent = user.name || user.login;
     $('github-login').textContent = '@' + user.login;
     $('github-email').textContent = user.email ? user.email : 'Email đang ở chế độ riêng tư';
-
-    const link = $('github-profile-link');
-    if (user.profileUrl && /^https:\/\//i.test(user.profileUrl)) {
-        link.href = user.profileUrl;
-        link.textContent = user.profileUrl;
-        link.hidden = false;
-    } else {
-        link.removeAttribute('href');
-        link.textContent = '';
-        link.hidden = true;
-    }
 
     const avatar = $('github-avatar');
     if (user.avatarUrl && /^https:\/\//i.test(user.avatarUrl)) {
