@@ -426,18 +426,20 @@ export class ConstellationGraph {
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
       this._zoomAt(sx, sy, Math.exp(-e.deltaY * 0.0014));
     }, { passive: false });
-    this.canvas.addEventListener('gesturestart', (e) => {
+    window.addEventListener('gesturestart', (e) => {
       e.preventDefault();
       this.gestureScale = e.scale || 1;
-    }, { passive: false });
-    this.canvas.addEventListener('gesturechange', (e) => {
+    }, { passive: false, capture: true });
+    window.addEventListener('gesturechange', (e) => {
       e.preventDefault();
       const scale = e.scale || 1;
       const rect = this.canvas.getBoundingClientRect();
-      this._zoomAt((e.clientX || rect.width / 2) - rect.left, (e.clientY || rect.height / 2) - rect.top, scale / (this.gestureScale || scale));
+      const x = Number.isFinite(e.clientX) && e.clientX !== 0 ? e.clientX : rect.left + rect.width / 2;
+      const y = Number.isFinite(e.clientY) && e.clientY !== 0 ? e.clientY : rect.top + rect.height / 2;
+      this._zoomAt(x - rect.left, y - rect.top, scale / (this.gestureScale || scale));
       this.gestureScale = scale;
-    }, { passive: false });
-    this.canvas.addEventListener('gestureend', () => { this.gestureScale = 1; });
+    }, { passive: false, capture: true });
+    window.addEventListener('gestureend', () => { this.gestureScale = 1; }, true);
 
     window.addEventListener('wheel', (e) => {
       if ((!e.ctrlKey && !e.metaKey) || this.canvas.contains(e.target)) return;
