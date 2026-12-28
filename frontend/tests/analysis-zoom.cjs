@@ -3,6 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const inspectorCss = fs.readFileSync('frontend/public/analysis/inspector.css', 'utf8');
+const analysisHtml = fs.readFileSync('frontend/public/analysis/index.html', 'utf8');
+assert.match(analysisHtml, /maximum-scale=1\.0, user-scalable=no/, 'pinch gestures must not zoom the WebView page');
+assert.match(fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8'), /addEventListener\('gesturechange'/, 'WebKit touchpad pinch zoom is routed to the graph camera');
 assert.match(inspectorCss, /\.inspector\s*\{[^}]*position:\s*fixed/s);
 assert.match(inspectorCss, /\.inspector\.is-file\s*\{\s*width:\s*500px;\s*max-width:\s*calc\(100vw - 28px\);\s*\}/);
 

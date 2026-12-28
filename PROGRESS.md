@@ -2,7 +2,7 @@
 
 ## Đã xong
 
-- Zoom Phân tích Codebase trong WebView không còn phóng to toàn trang: Ctrl/⌘ + `+`/`-`/`0` và con lăn có Ctrl/⌘ điều khiển camera graph; inspector bên phải giữ 500px (giới hạn theo viewport). Giảm khựng graph lớn bằng lưới không gian dò va chạm nhãn; canvas giữ backing resolution tối thiểu 2×. Đồng bộ bản Linux và Nix; build Nix qua `installCheckPhase`, năm test frontend Phân tích Codebase và `git diff --check` qua.
+- Zoom Phân tích Codebase trong WebView không còn phóng to toàn trang: Ctrl/⌘ + `+`/`-`/`0`, con lăn có Ctrl/⌘ và pinch gesture WebKit điều khiển camera graph; inspector bên phải giữ 500px (giới hạn theo viewport). Giảm khựng graph lớn bằng lưới không gian dò va chạm nhãn; canvas giữ backing resolution tối thiểu 2×. Đồng bộ bản Linux và Nix; build Nix qua `installCheckPhase`, năm test frontend Phân tích Codebase và `git diff --check` qua.
 
 - Sửa scan repo này trả response rỗng vì có binary/byte không phải UTF-8: bỏ qua thư mục build Rust `target`, scanner đánh dấu nội dung NUL hoặc UTF-8 lỗi là binary, `JsonResponse` thay byte lỗi bằng ký tự hợp lệ thay vì để `json_encode` trả body rỗng. Test xác nhận bỏ build output, nhận diện ELF/UTF-8 lỗi và JSON hợp lệ; 7 test CodebaseAnalysis (34 assertions) qua. Scan gói Nix hiện có 851 tệp/150 thư mục và JSON 11.9 MB; đã build lại Nix và đồng bộ bản Linux.
 
