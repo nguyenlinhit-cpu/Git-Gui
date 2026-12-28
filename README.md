@@ -18,7 +18,7 @@ nix flake lock      # lần đầu, rồi commit flake.lock
 nix develop
 composer install
 ```
-Dev shell dùng nixpkgs `nixos-24.11` (PHP 8.3, Composer, Git, Zenity).
+Dev shell dùng nixpkgs `nixos-26.11` đã khóa trong `flake.lock` (PHP 8.3, Composer, Git, Zenity).
 
 Trên Linux, chạy PHP từ terminal trong phiên đồ họa để nút **Chọn thư mục…** mở hộp thoại hệ điều hành. Nếu không dùng Nix, cài Zenity hoặc KDialog. Ứng dụng mở hộp thoại trên web khi thiếu công cụ hoặc Zenity không kết nối được với phiên đồ họa. Cấu hình Docker Compose dùng hộp thoại trên web. Windows dùng Explorer qua PowerShell, macOS dùng hộp thoại Finder.
 
@@ -154,6 +154,20 @@ docker run --rm -p 127.0.0.1:8000:8000 -v "C:\duong\dan\den\repo:/repo" git-gui
 - Luôn để `127.0.0.1:` trước cổng: API chạy lệnh git, không nên mở cho máy khác trong mạng. Nếu cổng 8000 đã bị chiếm, đổi thành `127.0.0.1:8765:8000`.
 - Phải mở bằng `http://localhost` hoặc `http://127.0.0.1`, mở bằng IP khác sẽ bị chặn.
 - Image đặt `safe.directory '*'` để repo mount từ máy host không bị git chặn; xóa dòng đó trong `Dockerfile` nếu không muốn.
+
+### Cài gói desktop bằng Nix
+
+```bash
+nix build 'path:.#default' --out-link dist/git-gui-nix
+nix profile install 'path:.#default'
+git-gui
+# Hoặc chạy ngay, không thêm vào profile:
+nix run 'path:.#default'
+```
+
+Gói kèm PHP và các extension, Composer autoload production, Git, GitHub CLI (`gh`), Zenity và runtime GTK/WebKitGTK. Khi chạy, ứng dụng ưu tiên dùng `git` và `gh` đã có sẵn trong `PATH` của máy người dùng; nếu máy chưa cài (hoặc không có trong `PATH`), ứng dụng tự động dùng bản `git` và `gh` đóng gói sẵn bên trong. Có mục **Git GUI** trong menu ứng dụng. Không cần chạy `composer install` sau khi cài. Chạy từ phiên đồ họa Linux của bạn.
+
+Nếu nhận bộ file đóng gói sẵn trong `dist`, xem `INSTALL.md` đi kèm: Docker dùng `docker load`; Nix dùng bản export closure rồi cài store path. Bản xuất hiện tại dành cho **Linux x86_64**. Closure chứa runtime của gói, không chứa phiên đăng nhập của người build.
 
 ### Build desktop trong NixOS
 

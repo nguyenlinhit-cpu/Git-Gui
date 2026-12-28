@@ -72,12 +72,14 @@ impl PhpServer {
                 .arg("-c")
                 .arg(project.join("../runtime/php.ini"))
                 .env("GIT_GUI_BUNDLED_GIT", project.join("../runtime/git/git"))
+                .env("GIT_GUI_BUNDLED_GH", project.join("../runtime/bin/gh"))
                 .process_group(0);
         }
 
         #[cfg(windows)]
         {
             let php_dir = php.parent().unwrap_or_else(|| Path::new("."));
+            let runtime_dir = project.parent().unwrap_or(project).join("runtime");
             command
                 .arg("-d")
                 .arg(format!("extension_dir={}", php_dir.join("ext").display()))
@@ -85,7 +87,11 @@ impl PhpServer {
                 .arg(php_dir.join("php.ini"))
                 .env(
                     "GIT_GUI_BUNDLED_GIT",
-                    project.parent().unwrap_or(project).join("runtime").join("git").join("cmd").join("git.exe"),
+                    runtime_dir.join("git").join("cmd").join("git.exe"),
+                )
+                .env(
+                    "GIT_GUI_BUNDLED_GH",
+                    runtime_dir.join("gh").join("gh.exe"),
                 )
                 .creation_flags(CREATE_NO_WINDOW);
         }

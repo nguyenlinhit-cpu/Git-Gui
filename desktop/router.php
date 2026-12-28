@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
-$dialogDirectory = dirname(__DIR__, 2) . '/runtime/bin';
-if (is_dir($dialogDirectory)) {
-    putenv('PATH=' . (getenv('PATH') ?: '') . PATH_SEPARATOR . $dialogDirectory);
+$runtimeBin = dirname(__DIR__, 2) . '/runtime/bin';
+if (is_dir($runtimeBin)) {
+    $currentPath = getenv('PATH');
+    $segments = is_string($currentPath) && $currentPath !== '' ? explode(PATH_SEPARATOR, $currentPath) : [];
+    if (!in_array($runtimeBin, $segments, true)) {
+        $segments[] = $runtimeBin;
+        putenv('PATH=' . implode(PATH_SEPARATOR, $segments));
+    }
 }
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
