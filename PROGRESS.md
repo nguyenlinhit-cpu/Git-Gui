@@ -2,7 +2,7 @@
 
 ## Đã xong
 
-- Sửa đơ sau khi so sánh hai commit rồi chuyển chức năng: rời tab diff sẽ xóa DOM diff lớn và tăng sequence để bỏ qua kết quả request cũ; áp dụng khi chuyển tab chính hoặc side tab. Test diff dispose và 18 test frontend còn lại qua; đồng bộ bản Linux và build Nix qua `installCheckPhase`.
+- Sửa đơ khi so sánh hai commit rồi chuyển sang tab dọc: tăng sequence bỏ kết quả request cũ, thay DOM diff lớn bằng placeholder tức thì rồi dọn từng lô ở nền để thao tác chuyển tab không phải gỡ cả cây diff đồng bộ. Regression test kiểm tra detach/dọn theo lô; cả 19 test frontend qua, đồng bộ Linux và build Nix qua `installCheckPhase`.
 
 - Sửa đơ khi thao tác nhanh ở graph: animation loop chỉ vẽ khi graph/camera thay đổi hoặc physics đang chạy, dừng tự redraw khi idle; thêm regression test xác nhận idle không tiếp tục lên lịch frame. Năm test frontend Phân tích Codebase và `git diff --check` qua; bản Linux và Nix đã build/cập nhật.
 

@@ -11,10 +11,16 @@ function syncDiffInputs() {
 
 function clearDiffView() {
     diffSeq++;
-    $('diff-output').replaceChildren();
-    $('diff-output').hidden = true;
+    const output = $('diff-output');
+    output.hidden = true;
+    output.replaceWith(output.cloneNode(false));
     $('diff-summary').textContent = '';
     hideMsg($('diff-error'));
+    const clearBatch = () => {
+        for (let count = 0; count < 12 && output.firstChild; count++) output.firstChild.remove();
+        if (output.firstChild) setTimeout(clearBatch, 0);
+    };
+    setTimeout(clearBatch, 0);
 }
 
 function syncDiffCommitOptions() {
