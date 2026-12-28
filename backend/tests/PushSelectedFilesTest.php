@@ -27,6 +27,19 @@ final class PushSelectedFilesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->stderr);
         return explode("\n", trim($result->stdout));
     }
+    public function testPushToDestinationWithoutConfiguredRemote(): void
+    {
+        $this->repo->runOrFail(['remote', 'remove', 'origin']);
+        $this->commit('shared.txt', 'Publish to another destination');
+        $tracking = 'git-gui/owner/destination';
+        $preview = (new ReadPushPreview($this->repo))->run($this->remote, $tracking, 'main', true, [], true);
+        $sent = (new PushSelectedFiles($this->repo))->run($this->remote, $tracking, 'main', $preview['head'], $preview['target'], ['shared.txt'], 'Selected source');
+        self::assertContains('shared.txt', $this->remoteFiles());
+        self::assertSame('', trim($this->repo->runOrFail(['remote'])->stdout));
+        self::assertSame($preview['head'], trim($this->repo->runOrFail(['rev-parse', 'HEAD'])->stdout));
+        self::assertSame($sent['head'], trim($this->repo->runOrFail(['rev-parse', 'refs/remotes/' . $tracking . '/main'])->stdout));
+    }
+
     public function testPartialPushDoesNotPublishUnselectedHistoryOrTouchLocalState(): void
     {
         $this->commit('secret.txt', 'Do not publish this commit');

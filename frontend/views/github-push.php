@@ -3,6 +3,9 @@
   <h2 id="gh-push-title">Push commits</h2>
   <p id="gh-push-summary" class="muted" role="status"></p>
   <form id="gh-push-form" class="gh-form">
+    <label for="gh-push-source">Thư mục Git nguồn</label>
+    <input id="gh-push-source" type="text" readonly placeholder="Chưa chọn thư mục nguồn">
+    <button id="gh-push-choose-source" class="btn" type="button">Chọn thư mục nguồn…</button>
     <label for="gh-push-branch">Nhánh đích</label>
     <select id="gh-push-branch" required aria-label="Chọn nhánh đích để push"></select>
     <button id="gh-push-preview" class="btn" type="button">Tải bản xem trước</button>

@@ -28,7 +28,8 @@ final class ResolveGitHubPushTarget
                 break;
             }
         }
-        if ($remote === null) throw new GitHubException('Repo trên máy không có remote push khớp với repo GitHub đang xem.', 400);
+        // Keep tracking refs for an unrelated destination separate from the source repository's remotes.
+        $remote ??= 'git-gui/' . strtolower($owner . '/' . $name);
         $env = [];
         if ($authenticate) {
             if ($token === 'gh-cli') $token = ($this->cli ?? new GitHubCliClient(null, dirname($this->store->path())))->readAuthToken();

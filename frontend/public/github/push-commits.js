@@ -1,7 +1,7 @@
 'use strict';
 
 let ghPushSeq = 0;
-let ghPushStatusSeq = 0;
+let ghPushCwd = null;
 let ghPushSnapshot = null;
 let ghPushBusy = false;
 let ghPushFileScope = 'all';
@@ -39,38 +39,29 @@ $('gh-push-tree').addEventListener('change', updateGitHubPushSelection);
 
 function resetGitHubPush() {
     ghPushSeq++;
-    ghPushStatusSeq++;
+    ghPushCwd = null;
     ghPushSnapshot = null;
+    $('gh-push-tree').replaceChildren();
+    $('gh-push-single').replaceChildren();
     $('github-push-btn').disabled = true;
     $('gh-push-send').disabled = true;
     updateGitHubPushSelection();
 }
 
-async function refreshGitHubPushStatus() {
-    const seq = ++ghPushStatusSeq;
+function refreshGitHubPushStatus() {
     const button = $('github-push-btn');
-    button.disabled = true;
-    if (!repoCwd || !ghActiveRepo || ghActiveRepo.canPush !== true || !ghAuthenticated) {
-        button.title = 'Mở repo trên máy và đăng nhập GitHub trước khi push.';
-        return;
-    }
-    const cwd = repoCwd;
-    const active = ghActiveRepo;
-    try {
-        const { preview } = await api('/api/github/push-status?' + new URLSearchParams({cwd, owner: active.owner, repo: active.repo, branch: active.branch || ''}));
-        if (seq !== ghPushStatusSeq || cwd !== repoCwd || active !== ghActiveRepo) return;
-        button.disabled = ghPushBusy;
-        button.title = preview.diverged ? 'Nhánh đích có commit mới; hãy đồng bộ lịch sử.'
-            : preview.canPush ? `${preview.files.length} tệp chưa gửi (theo dữ liệu remote trên máy).` : 'Nhánh này đã đồng bộ. Mở Push để chọn nhánh khác.';
-    } catch (error) {
-        if (seq === ghPushStatusSeq) button.title = error.message;
-    }
+    button.disabled = ghPushBusy || !ghAuthenticated || ghActiveRepo?.canPush !== true;
+    button.title = button.disabled ? 'Đăng nhập tài khoản có quyền ghi repository để push.' : 'Chọn thư mục nguồn và nhánh đích để push; có thể chọn nhánh khác.';
 }
 
 async function loadGitHubPushPreview() {
-    if (ghPushBusy || !repoCwd || !ghActiveRepo) return;
+    if (ghPushBusy || !ghActiveRepo) return;
+    if (!ghPushCwd) {
+        $('gh-push-summary').textContent = 'Chọn thư mục Git nguồn để tải các tệp đã commit.';
+        return;
+    }
     const seq = ++ghPushSeq;
-    const cwd = repoCwd;
+    const cwd = ghPushCwd;
     const active = ghActiveRepo;
     ghPushSnapshot = null;
     $('gh-push-send').disabled = true;
@@ -87,7 +78,7 @@ async function loadGitHubPushPreview() {
         const { preview } = await api('/api/github/push-preview', {
             cwd, owner: active.owner, repo: active.repo, branch: $('gh-push-branch').value.trim(),
         });
-        if (seq !== ghPushSeq || cwd !== repoCwd || active !== ghActiveRepo) return;
+        if (seq !== ghPushSeq || cwd !== ghPushCwd || active !== ghActiveRepo) return;
         ghPushSnapshot = {cwd, owner: active.owner, repo: active.repo, ...preview};
         $('gh-push-summary').textContent = `${active.owner}/${active.repo} · Nhánh đích: ${preview.branch} · ${preview.files.length} tệp có thể chọn`;
         $('gh-push-messages').value = preview.latestMessage ?? preview.commits.find(commit => commit.hash === preview.head)?.message ?? '';
@@ -109,7 +100,10 @@ async function loadGitHubPushPreview() {
 }
 
 $('github-push-btn').addEventListener('click', () => {
-    if (!repoCwd || !ghActiveRepo || ghActiveRepo.canPush !== true || ghPushBusy) return;
+    if (!ghAuthenticated || !ghActiveRepo || ghActiveRepo.canPush !== true || ghPushBusy) return;
+    resetGitHubPush();
+    ghPushCwd = repoCwd;
+    $('gh-push-source').value = ghPushCwd || '';
     if (typeof resetGitHubCollaborators === 'function') resetGitHubCollaborators();
     if (typeof resetGitHubHistory === 'function') resetGitHubHistory();
     if (typeof resetGitHubIssues === 'function') resetGitHubIssues();
@@ -126,24 +120,31 @@ $('github-push-btn').addEventListener('click', () => {
     branches.disabled = true;
     for (const option of $('gh-detail-branch').options) branches.appendChild(new Option(option.textContent, option.value));
     syncGitHubBranchPickers();
-    // Default to the branch being viewed; the source branch is only a fallback.
+    const defaultBranch = ghActiveRepo.branch || 'main';
+    if (![...branches.options].some(option => option.value === defaultBranch)) {
+        branches.appendChild(new Option(defaultBranch, defaultBranch));
+    }
+    branches.value = defaultBranch;
+    branches.disabled = false;
+    $('gh-push-preview').disabled = false;
+    refreshGitHubPushStatus();
+    syncGitHubBranchPickers();
+    loadGitHubPushPreview();
+});
+
+$('gh-push-choose-source').addEventListener('click', async () => {
+    if (ghPushBusy) return;
     const active = ghActiveRepo;
-    const cwd = repoCwd;
-    const seq = ++ghPushSeq;
-    $('gh-push-send').disabled = true;
-    api('/api/github/push-status?' + new URLSearchParams({cwd, owner: active.owner, repo: active.repo, branch: active.branch || ''})).then(({preview}) => {
-        if (seq !== ghPushSeq || cwd !== repoCwd || active !== ghActiveRepo) return;
-        const defaultBranch = active.branch || preview.source;
-        if (![...branches.options].some(option => option.value === defaultBranch)) {
-            branches.appendChild(new Option(defaultBranch, defaultBranch));
-        }
-        branches.value = defaultBranch;
-        branches.disabled = false;
-        syncGitHubBranchPickers();
-        loadGitHubPushPreview();
-    }).catch(error => {
-        if (seq === ghPushSeq) showMsg($('gh-push-error'), error.message, true);
-    });
+    const seq = ghPushSeq;
+    try {
+        const path = await pickDirectoryPath(ghPushCwd || '');
+        if (!path || active !== ghActiveRepo || seq !== ghPushSeq) return;
+        ghPushCwd = path;
+        $('gh-push-source').value = path;
+        await loadGitHubPushPreview();
+    } catch (error) {
+        if (active === ghActiveRepo && seq === ghPushSeq) showMsg($('gh-push-error'), error.message, true);
+    }
 });
 
 $('gh-push-back').addEventListener('click', () => {
@@ -156,7 +157,7 @@ $('gh-push-preview').addEventListener('click', loadGitHubPushPreview);
 $('gh-push-branch').addEventListener('change', loadGitHubPushPreview);
 $('gh-push-form').addEventListener('submit', async event => {
     event.preventDefault();
-    if (ghPushBusy || !ghPushSnapshot?.canPush || repoCwd !== ghPushSnapshot.cwd || !ghActiveRepo
+    if (ghPushBusy || !ghPushSnapshot?.canPush || ghPushCwd !== ghPushSnapshot.cwd || !ghActiveRepo
         || ghActiveRepo.canPush !== true || !ghAuthenticated
         || ghActiveRepo.owner !== ghPushSnapshot.owner || ghActiveRepo.repo !== ghPushSnapshot.repo
         || $('gh-push-branch').value.trim() !== ghPushSnapshot.branch) return;
@@ -167,6 +168,7 @@ $('gh-push-form').addEventListener('submit', async event => {
     ghPushBusy = true;
     $('gh-push-send').disabled = true;
     $('gh-push-preview').disabled = true;
+    $('gh-push-choose-source').disabled = true;
     $('gh-push-branch').disabled = true;
     syncGitHubBranchPickers();
     $('gh-push-messages').disabled = true;
@@ -191,6 +193,7 @@ $('gh-push-form').addEventListener('submit', async event => {
         ghPushBusy = false;
         $('gh-push-send').textContent = 'Push';
         $('gh-push-preview').disabled = false;
+        $('gh-push-choose-source').disabled = false;
         $('gh-push-branch').disabled = false;
         syncGitHubBranchPickers();
         $('gh-push-messages').disabled = false;

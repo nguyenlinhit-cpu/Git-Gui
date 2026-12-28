@@ -13,7 +13,7 @@ final class ResolveGitHubPushTargetTest extends TestCase
 {
     use PushRepositoryFixture;
 
-    public function testOnlyMatchingPushRemoteIsAcceptedAndTokenStaysInEnvironment(): void
+    public function testMatchingRemoteIsReusedAndTokenStaysInEnvironment(): void
     {
         $store = new GitHubSessionStore($this->directory . '/session.json');
         $store->save('private-test-token', ['login' => 'owner', 'name' => 'Test', 'email' => null, 'avatarUrl' => '', 'profileUrl' => ''], '2026-12-28');
@@ -33,8 +33,15 @@ final class ResolveGitHubPushTargetTest extends TestCase
             self::assertStringNotContainsString('private-test-token', $this->repo->runOrFail(['config', '--list'])->stdout);
         }
         $this->repo->runOrFail(['remote', 'set-url', '--push', 'origin', 'https://github.com/other/project.git']);
-        $this->expectException(GitHubException::class);
-        $resolver->run($this->repo, 'owner', 'project', true);
+        $target = $resolver->run($this->repo, 'owner', 'project', true);
+        self::assertSame('git-gui/owner/project', $target['remote']);
+        self::assertSame('https://github.com/owner/project.git', $target['url']);
+        self::assertSame('https://github.com/other/project.git', trim($this->repo->runOrFail(['remote', 'get-url', '--push', 'origin'])->stdout));
+        $this->repo->runOrFail(['remote', 'remove', 'origin']);
+        $withoutRemote = $resolver->run($this->repo, 'owner', 'project', false);
+        self::assertSame('git-gui/owner/project', $withoutRemote['remote']);
+        self::assertSame([], $withoutRemote['env']);
+        self::assertSame('', trim($this->repo->runOrFail(['remote'])->stdout));
     }
     public function testLoginRequired(): void
     {

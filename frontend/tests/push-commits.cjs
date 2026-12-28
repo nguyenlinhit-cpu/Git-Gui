@@ -13,7 +13,11 @@ function $(id) {
         appendChild(option) { this.options.push(option); }});
     return elements.get(id);
 }
-let resolveStatus;
+let resolvePreview;
+let chosenSource = null;
+let pickerError = null;
+let previewCwd;
+let sentCwd;
 let failSend = false;
 let sends = 0;
 let sentMessage;
@@ -23,16 +27,18 @@ let preview = {source:'main', branch:'main', head:'a'.repeat(40), target:'b'.rep
     commits:[{hash:'a'.repeat(40),message:'Commit from Changes'}], files:['file.txt'], diverged:false};
 const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(){}},
     syncGitHubBranchPickers(){},
+    async pickDirectoryPath(){if(pickerError)throw pickerError;return chosenSource;},
     buildFileTree:files=>files, renderRestoreTree:files=>({checks:files.map(path=>({dataset:{path},checked:false}))}),
     ghActiveRepo:{owner:'owner',repo:'repo',isOwner:false,canPush:true}, repoCwd:'/local', ghAuthenticated:true,
     Option:function(text, value){ this.textContent=text; this.value=value; }, setStatus(){}, hideMsg(el){el.hidden=true;}, showMsg(el,text){el.hidden=false;el.textContent=text;},
     async api(url, body) {
-        if (url.startsWith('/api/github/push-status')) {
-            if (resolveStatus) return new Promise(resolve => {resolveStatus.resolve=resolve;});
-            return {preview};
+        if (url === '/api/github/push-preview') {
+            previewCwd=body.cwd;
+            if (resolvePreview) return new Promise(resolve=>{resolvePreview.resolve=resolve;});
+            return {preview:{...preview, branch:body.branch}};
         }
-        if (url === '/api/github/push-preview') return {preview:{...preview, branch:body.branch}};
         sends++;
+        sentCwd=body.cwd;
         sentMessage=body.message;
         sentFiles=body.files;
         if (failSend) throw Error('Remote changed');
@@ -98,21 +104,36 @@ const run = code => vm.runInContext(code,context);
     assert.equal(sentMessage,'Edited message');
     assert.deepEqual(Array.from(sentFiles),['file.txt']);
     assert.match($('gh-push-result').textContent,/thành công/);
-    resolveStatus={};
-    const pending=run('refreshGitHubPushStatus()');
+    resolvePreview={};
+    const pending=run('loadGitHubPushPreview()');
     run('resetGitHubPush()');
-    resolveStatus.resolve({preview});
+    resolvePreview.resolve({preview});
     await pending;
     assert.equal($('github-push-btn').disabled,true);
     $('gh-push-back').click();
     assert.equal($('gh-push-panel').hidden,true);
     assert.equal($('gh-repo-detail').hidden,false);
-    resolveStatus=null;
+    resolvePreview=null;
     context.ghActiveRepo.branch='feature';
     $('github-push-btn').click();
     await new Promise(setImmediate);
     assert.equal($('gh-push-branch').value,'feature');
     assert.match($('gh-push-summary').textContent,/feature/);
+    context.repoCwd=null;
+    run('refreshGitHubPushStatus()');assert.equal($('github-push-btn').disabled,false);
+    $('github-push-btn').click();await new Promise(setImmediate);
+    assert.equal($('gh-push-panel').hidden,false);assert.equal($('gh-push-send').disabled,true);
+    assert.match($('gh-push-summary').textContent,/Chọn thư mục Git nguồn/);
+    await $('gh-push-choose-source').click();assert.equal(run('ghPushCwd'),null);
+    pickerError=Error('Picker unavailable');await $('gh-push-choose-source').click();assert.match($('gh-push-error').textContent,/Picker unavailable/);pickerError=null;
+    chosenSource='/another-source';await $('gh-push-choose-source').click();
+    assert.equal(previewCwd,'/another-source');assert.equal(context.repoCwd,null);assert.equal($('gh-push-source').value,'/another-source');
+    assert.equal($('gh-push-send').disabled,false);
+    context.repoCwd='/unrelated-open-repo';
+    await $('gh-push-form').submit({preventDefault(){}});assert.equal(sentCwd,'/another-source');
+    await run('loadGitHubPushPreview()');
+    chosenSource='/third-source';await $('gh-push-choose-source').click();assert.equal(previewCwd,'/third-source');
+    resolvePreview={};const stale=run('loadGitHubPushPreview()');run('resetGitHubPush()');resolvePreview.resolve({preview});await stale;assert.equal(run('ghPushSnapshot'),null);resolvePreview=null;
     context.ghActiveRepo.canPush=false;context.api=async()=>{throw Error('Foreign repo must not load Push');};
     await run('refreshGitHubPushStatus()');$('gh-push-panel').hidden=true;$('github-push-btn').click();assert.equal($('gh-push-panel').hidden,true);
     console.log('PASS: Push readiness, preview, destination edits, stale replies, failures, duplicate submission and navigation');
