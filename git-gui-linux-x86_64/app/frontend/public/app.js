@@ -149,6 +149,7 @@ function switchSideTab(name) {
 
     switchMainTab(lastMainTab);
     if (repoCwd === null) return;
+    if (name === 'changes') loadCommitState().catch((e) => showMsg($('commit-result'), e.message, true));
     if (name === 'history' && !logLoadedOnce) loadLog(true).catch((e) => showMsg($('log-error'), e.message, true));
     if (name === 'explorer' && !explorerLoadedOnce) loadExplorerList().catch((e) => showMsg($('explorer-error'), e.message, true));
 }

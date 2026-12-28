@@ -204,12 +204,15 @@ function showIdentity(identity) {
     $('identity-status').textContent = identityReady
         ? `Đã cấu hình: ${identity.name} <${identity.email}>`
         : 'Chưa cấu hình tên/email. Phải nhập trước khi commit.';
+    if (typeof updateCommitButton === 'function') updateCommitButton();
 }
 
 async function loadIdentity() {
     hideMsg($('identity-error'));
-    const q = repoCwd ? '?cwd=' + encodeURIComponent(repoCwd) : '';
+    const requestedCwd = repoCwd;
+    const q = requestedCwd ? '?cwd=' + encodeURIComponent(requestedCwd) : '';
     const { identity } = await api('/api/identity' + q);
+    if (requestedCwd === null && repoCwd !== null) return;
     showIdentity(identity);
 }
 
