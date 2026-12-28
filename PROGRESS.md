@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Phân tích Codebase không còn đứng/hiện graph rỗng với repo lớn: giới hạn bước physics O(n²) cho graph tối đa 500 node; repo lớn vẫn dùng bố cục phân cấp và bỏ các vòng physics khiến WebView nghẽn. Regression test xác nhận graph nhỏ giữ physics, graph lớn bỏ physics; đã cập nhật bản Linux và build lại Nix qua `installCheckPhase`.
+
 - Sửa Phân tích Codebase trong WebView: cập nhật mật độ canvas theo `devicePixelRatio` để zoom không bị nhòe; khi đổi repo lúc iframe còn tải, nạp đường dẫn repo mới thay vì gửi mất message quét. Bổ sung và ghép thống kê dự phòng khi graph API thiếu một phần `stats`, tránh lỗi như ảnh. Áp dụng cả bản Linux đóng gói; build lại gói Nix qua `installCheckPhase`. Ba regression test `analysis-zoom.cjs`/`analysis-open.cjs`/`analysis-stats.cjs` và `git diff --check` qua.
 
 - Sửa nút **Vừa màn hình** của Phân tích Codebase: bỏ ngưỡng zoom tối thiểu `0.18` khiến sơ đồ repo lớn không thu nhỏ đủ để vừa canvas. Thêm regression test với sơ đồ lớn; `frontend/tests/analysis-zoom.cjs` và `git diff --check` qua.

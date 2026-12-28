@@ -5,6 +5,8 @@ import { stepClusterPhysics } from './step_physics_service.js';
 import { renderConstellationCanvas } from './render_canvas_service.js';
 import { renderMinimap } from './render_minimap_service.js';
 
+const MAX_PHYSICS_NODES = 500;
+
 function hydrateGraph(rawGraph) {
   const folderMap = new Map(rawGraph.folders.map(f => [f.id, f]));
   const nodeMap = new Map(rawGraph.nodes.map(n => [n.id, n]));
@@ -89,14 +91,17 @@ export class ConstellationGraph {
     this.radii = initializeHierarchicalLayout(this.graph);
     this._applyFilters();
 
-    this.alpha = 1.0;
-    for (let i = 0; i < 140; i++) {
-      stepClusterPhysics(this.graph, this.radii, this.alpha);
-      this.alpha *= 0.972;
+    // shortcut: larger graphs keep the radial layout, raise the limit when collision physics is spatially indexed.
+    if (this.graph.nodes.length <= MAX_PHYSICS_NODES) {
+      this.alpha = 1.0;
+      for (let i = 0; i < 140; i++) {
+        stepClusterPhysics(this.graph, this.radii, this.alpha);
+        this.alpha *= 0.972;
+      }
     }
     this.hulls = computeNestedHulls(this.graph);
     this.fitToView(false);
-    this.alpha = 0.25;
+    this.alpha = this.graph.nodes.length <= MAX_PHYSICS_NODES ? 0.25 : 0;
     this._paintNow();
     return this.graph;
   }
@@ -368,7 +373,7 @@ export class ConstellationGraph {
         this.draggingNode.vx = 0; this.draggingNode.vy = 0;
         if (this.draggingNode.kind === 'folder') this._moveSubtree(this.draggingNode.id, dx, dy);
         this.hulls = computeNestedHulls(this.graph);
-        this.alpha = Math.max(this.alpha, 0.08);
+        this.alpha = this.graph.nodes.length <= MAX_PHYSICS_NODES ? Math.max(this.alpha, 0.08) : 0;
         return;
       }
       if (this.isPanning) {
