@@ -51,6 +51,8 @@ final class GitHubAuthTest extends TestCase
             if (str_contains($url, '/login/device/code')) {
                 self::assertSame('POST', $method);
                 self::assertStringContainsString('client_id=Ov23liTestApp', (string) $body);
+                parse_str((string) $body, $request);
+                self::assertSame('repo workflow read:org read:user user:email', $request['scope']);
 
                 return [
                     'status' => 200,
@@ -301,6 +303,7 @@ final class GitHubAuthTest extends TestCase
         file_put_contents($fakeGh, <<<'SH'
 #!/bin/sh
 if [ "$1" = "auth" ] && [ "$2" = "login" ]; then
+  case " $* " in *" --scopes workflow "*) ;; *) exit 1 ;; esac
   echo "! First copy your one-time code: CAFE-9001"
   echo "Open this URL to continue in your web browser: https://github.com/login/device"
   sleep 1

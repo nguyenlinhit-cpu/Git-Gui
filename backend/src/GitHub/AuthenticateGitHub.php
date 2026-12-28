@@ -111,7 +111,7 @@ final class AuthenticateGitHub
             );
         }
 
-        $flow = $this->client->requestDeviceCode($clientId);
+        $flow = $this->client->requestDeviceCode($clientId, 'repo workflow read:org read:user user:email');
         $expiresAt = time() + $flow['expiresIn'];
 
         $this->store->savePendingDevice([

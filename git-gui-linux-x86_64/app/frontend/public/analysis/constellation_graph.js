@@ -74,6 +74,9 @@ export class ConstellationGraph {
 
   setGraph(rawGraph) {
     this.graph = hydrateGraph(rawGraph);
+    this.hullHitFolders = this.graph.folders.filter(folder => folder.depth > 0).sort((a, b) => b.depth - a.depth);
+    this.pendingHover = null;
+    this.hullsDirty = false;
     this.selectedNode = null;
     this.hoveredNode = null;
     this.focusedEdge = null;
@@ -93,7 +96,7 @@ export class ConstellationGraph {
     }
 
     this.radii = initializeHierarchicalLayout(this.graph);
-    this._applyFilters();
+    this._applyFilters(false);
 
     // shortcut: larger graphs keep the radial layout, raise the limit when collision physics is spatially indexed.
     if (this.graph.nodes.length <= MAX_PHYSICS_NODES) {
@@ -110,7 +113,7 @@ export class ConstellationGraph {
     return this.graph;
   }
 
-  _applyFilters() {
+  _applyFilters(updateHulls = true) {
     if (!this.graph) return;
     const q = this.options.searchQuery.trim().toLowerCase();
     for (const n of this.graph.nodes) {
@@ -128,11 +131,14 @@ export class ConstellationGraph {
         n._matched = q ? n.name.toLowerCase().includes(q) : false;
       }
     }
-    this.hulls = computeNestedHulls(this.graph);
+    if (updateHulls) { this.hulls = computeNestedHulls(this.graph); this.hullsDirty = false; }
     this._invalidate();
   }
 
-  setOptions(partial) { Object.assign(this.options, partial); this._applyFilters(); }
+  setOptions(partial) {
+    Object.assign(this.options, partial);
+    this._applyFilters('enabledLangs' in partial || 'collapsedFolders' in partial);
+  }
   setFolderCollapsed(folderId, collapsed) {
     if (collapsed) this.options.collapsedFolders.add(folderId);
     else this.options.collapsedFolders.delete(folderId);
@@ -280,10 +286,8 @@ export class ConstellationGraph {
     const wx = (sx - this.camera.x) / this.camera.zoom;
     const wy = (sy - this.camera.y) / this.camera.zoom;
     // Prefer deepest (innermost) non-root folder whose convex hull contains the point.
-    const candidates = this.graph.folders
-      .filter(f => f.depth > 0)
-      .sort((a, b) => b.depth - a.depth);
-    for (const folder of candidates) {
+    for (const folder of this.hullHitFolders) {
+      if (this.graph.nodeMap.get(folder.id)?._hidden) continue;
       const hull = this.hulls.get(folder.id);
       if (!hull || hull.length < 3) continue;
       if (pointInPolygon(wx, wy, hull)) {
@@ -339,6 +343,10 @@ export class ConstellationGraph {
 
   _paintNow() {
     this._syncCanvasSize();
+    if (this.hullsDirty) {
+      this.hulls = computeNestedHulls(this.graph);
+      this.hullsDirty = false;
+    }
     renderConstellationCanvas({
       ctx: this.ctx, width: this.width, height: this.height, dpr: this.dpr,
       graph: this.graph, hulls: this.hulls, camera: this.camera,
@@ -365,6 +373,13 @@ export class ConstellationGraph {
   _loop() {
     this.framePending = false;
     let moving = false;
+    if (this.pendingHover) {
+      const { x, y } = this.pendingHover;
+      this.pendingHover = null;
+      const hovered = this._hitTest(x, y);
+      if (hovered !== this.hoveredNode) { this.hoveredNode = hovered; this.dirty = true; }
+      this.canvas.style.cursor = (hovered || this._hitTestFolderHull(x, y)) ? 'pointer' : 'grab';
+    }
     if (this.targetCamera) {
       this.camera.x += (this.targetCamera.x - this.camera.x) * 0.14;
       this.camera.y += (this.targetCamera.y - this.camera.y) * 0.14;
@@ -378,7 +393,7 @@ export class ConstellationGraph {
     if (this.graph && this.alpha >= 0.003) {
       stepClusterPhysics(this.graph, this.radii, this.alpha);
       this.alpha *= 0.972;
-      this.hulls = computeNestedHulls(this.graph);
+      this.hullsDirty = true;
       moving = true;
     }
     if (this.dirty || moving) this._paintNow();
@@ -401,6 +416,7 @@ export class ConstellationGraph {
       const r = this.canvas.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
       this.targetCamera = null;
+      this.pendingHover = null;
       this.pointerMoved = false;
       this.downPos = { x: sx, y: sy };
       this.dragStart = { x: sx, y: sy };
@@ -420,7 +436,7 @@ export class ConstellationGraph {
         this.draggingNode.x += dx; this.draggingNode.y += dy;
         this.draggingNode.vx = 0; this.draggingNode.vy = 0;
         if (this.draggingNode.kind === 'folder') this._moveSubtree(this.draggingNode.id, dx, dy);
-        this.hulls = computeNestedHulls(this.graph);
+        this.hullsDirty = true;
         this.alpha = this.graph.nodes.length <= MAX_PHYSICS_NODES ? Math.max(this.alpha, 0.08) : 0;
         this._invalidate();
         return;
@@ -433,9 +449,8 @@ export class ConstellationGraph {
         this._invalidate();
         return;
       }
-      const hovered = this._hitTest(sx, sy);
-      if (hovered !== this.hoveredNode) { this.hoveredNode = hovered; this._invalidate(); }
-      this.canvas.style.cursor = (this.hoveredNode || this._hitTestFolderHull(sx, sy)) ? 'pointer' : 'grab';
+      this.pendingHover = { x: sx, y: sy };
+      this._scheduleFrame();
     });
     this.canvas.addEventListener('pointerup', (e) => {
       const r = this.canvas.getBoundingClientRect();

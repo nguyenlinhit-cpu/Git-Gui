@@ -44,7 +44,7 @@ final class PushSelectedFiles
             array_push($args, '-m', $message);
             $commit = trim($run($args)->stdout);
             $result = $repo->runner->run(['push', '--porcelain', $url, $commit . ':refs/heads/' . $branch], $repo->path, 120, $env);
-            if (!$result->isSuccess()) throw new GitException('Chưa gửi được tệp đã chọn. Repo trên máy được giữ nguyên; hãy tải lại bản xem trước để thử lại.', $result->exitCode, $result->stderr);
+            if (!$result->isSuccess()) throw new GitException('Chưa gửi được tệp đã chọn. Repo trên máy được giữ nguyên; hãy tải lại bản xem trước để thử lại.', $result->exitCode, trim($result->stderr . "\n" . $result->stdout));
             $updated = $repo->run(['update-ref', 'refs/remotes/' . $remote . '/' . $branch, $commit]);
             return ['head' => $commit, 'branch' => $branch, 'files' => $changed,
                 'warning' => $updated->isSuccess() ? null : 'Đã gửi nhưng không cập nhật được remote ref trên máy. Hãy tải lại bản xem trước.'];

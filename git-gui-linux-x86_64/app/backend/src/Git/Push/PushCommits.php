@@ -32,7 +32,7 @@ final class PushCommits
             }
         }
         $result = $this->repository->runner->run(['push', '--porcelain', $url, $head . ':refs/heads/' . $branch], $this->repository->path, 120, $env);
-        if (!$result->isSuccess()) throw new GitException('Push thất bại. Kiểm tra quyền ghi, quy tắc bảo vệ nhánh và lịch sử remote.' . ($amended ? ' Commit gần nhất đã được sửa trên máy; hãy tải lại bản xem trước để thử lại.' : ''), $result->exitCode, $result->stderr);
+        if (!$result->isSuccess()) throw new GitException('Push thất bại. Kiểm tra quyền ghi, quy tắc bảo vệ nhánh và lịch sử remote.' . ($amended ? ' Commit gần nhất đã được sửa trên máy; hãy tải lại bản xem trước để thử lại.' : ''), $result->exitCode, trim($result->stderr . "\n" . $result->stdout));
         // Keep the local remote reference current so the Push button reflects the successful send.
         $updated = $this->repository->run(['update-ref', 'refs/remotes/' . $remote . '/' . $branch, $head]);
         return ['branch' => $branch, 'head' => $head,

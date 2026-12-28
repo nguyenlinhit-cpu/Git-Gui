@@ -216,6 +216,8 @@ final class PushSelectedFilesTest extends TestCase
             self::fail('Push should fail');
         } catch (GitException $error) {
             self::assertStringContainsString('giữ nguyên', $error->getMessage());
+            self::assertStringContainsString('[remote rejected]', $error->stderr);
+            self::assertStringContainsString('pre-receive hook declined', $error->stderr);
         }
         self::assertSame($preview['head'], trim($this->repo->runOrFail(['rev-parse', 'HEAD'])->stdout));
         self::assertSame(['base.txt'], $this->remoteFiles());

@@ -117,7 +117,7 @@ function drawNestedHulls(ctx, graph, hulls, camera, options, hl) {
   }
 }
 
-function drawEdges(ctx, graph, camera, options, hl, focusedEdge) {
+function drawEdges(ctx, graph, camera, options, hl, focusedEdge, view) {
   const { edges, nodeMap } = graph;
   const invZ = 1 / Math.sqrt(camera.zoom);
 
@@ -128,6 +128,8 @@ function drawEdges(ctx, graph, camera, options, hl, focusedEdge) {
       const s = nodeMap.get(e.source);
       const t = nodeMap.get(e.target);
       if (!s || !t || s._hidden || t._hidden) continue;
+      if (Math.max(s.x, t.x) < view.left || Math.min(s.x, t.x) > view.right
+        || Math.max(s.y, t.y) < view.top || Math.min(s.y, t.y) > view.bottom) continue;
       const isLit = !hl || hl.litEdges.has(i);
       ctx.save();
       ctx.beginPath();
@@ -165,6 +167,8 @@ function drawEdges(ctx, graph, camera, options, hl, focusedEdge) {
     const bend = s.folderId === t.folderId ? 0.06 : 0.11;
     const cx = (s.x + t.x) * 0.5 - (t.y - s.y) * bend;
     const cy = (s.y + t.y) * 0.5 + (t.x - s.x) * bend;
+    if (Math.max(s.x, t.x, cx) < view.left || Math.min(s.x, t.x, cx) > view.right
+      || Math.max(s.y, t.y, cy) < view.top || Math.min(s.y, t.y, cy) > view.bottom) continue;
 
     ctx.save();
     ctx.beginPath();
@@ -256,11 +260,18 @@ export function renderConstellationCanvas({ ctx, width, height, dpr, graph, hull
   ctx.scale(camera.zoom, camera.zoom);
 
   drawNestedHulls(ctx, graph, hulls, camera, options, hl);
-  drawEdges(ctx, graph, camera, options, hl, focusedEdge);
+  const view = {
+    left: (-camera.x - 80) / camera.zoom, right: (width - camera.x + 80) / camera.zoom,
+    top: (-camera.y - 80) / camera.zoom, bottom: (height - camera.y + 80) / camera.zoom,
+  };
+  drawEdges(ctx, graph, camera, options, hl, focusedEdge, view);
 
   const labelCandidates = [];
   for (const n of graph.nodes) {
     if (n._hidden) continue;
+    const labelMargin = n.name.length * 8 / Math.sqrt(camera.zoom);
+    if (n.x + labelMargin < view.left || n.x - labelMargin > view.right
+      || n.y < view.top || n.y > view.bottom) continue;
     if (n.kind === 'folder' && n.depth === 0 && !options.showRootHull) continue;
     const isActive = hl && hl.active.id === n.id;
     const isLit = !hl || hl.litNodes.has(n.id);

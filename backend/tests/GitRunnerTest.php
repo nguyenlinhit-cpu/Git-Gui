@@ -52,6 +52,22 @@ final class GitRunnerTest extends TestCase
         self::assertSame("\n", $result->stdout);
     }
 
+    public function testExitedGitDoesNotWaitForBackgroundChildToCloseOutput(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') self::markTestSkipped('Windows uses output files instead of pipes.');
+        $start = microtime(true);
+        $result = $this->makeRunner()->run(['-c', 'alias.background=!sleep 3 &', 'background'], null, 1);
+        self::assertTrue($result->isSuccess(), $result->stderr);
+        self::assertLessThan(1.5, microtime(true) - $start);
+    }
+
+    public function testLargeOutputIsFullyRead(): void
+    {
+        $result = $this->makeRunner()->run(['-c', "alias.output=!printf '%0200000d' 0", 'output']);
+        self::assertTrue($result->isSuccess(), $result->stderr);
+        self::assertSame(str_repeat('0', 200000), $result->stdout);
+    }
+
     private function makeRunner(): GitRunner
     {
         return new GitRunner((new GitLocator(['git_path' => null]))->locate());

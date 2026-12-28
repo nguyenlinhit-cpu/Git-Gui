@@ -321,7 +321,7 @@ final class GitHubCliClient
             $cfg,
             $noopBrowser,
             $noopBrowser,
-            escapeshellarg("printf '\\n' | {$bin} auth login --hostname github.com --git-protocol https --web --skip-ssh-key --insecure-storage >{$log} 2>&1 </dev/null & echo \$! >{$pid}"),
+            escapeshellarg("printf '\\n' | {$bin} auth login --hostname github.com --git-protocol https --web --scopes workflow --skip-ssh-key --insecure-storage >{$log} 2>&1 </dev/null & echo \$! >{$pid}"),
         );
         @exec($cmd);
         if (is_file($this->logFile)) {
@@ -333,7 +333,7 @@ final class GitHubCliClient
     {
         $env = $this->ghEnv();
         $cmd = sprintf(
-            'cmd /C "echo. | %s auth login --hostname github.com --git-protocol https --web --skip-ssh-key --insecure-storage > %s 2>&1"',
+            'cmd /C "echo. | %s auth login --hostname github.com --git-protocol https --web --scopes workflow --skip-ssh-key --insecure-storage > %s 2>&1"',
             escapeshellarg((string) $this->binary),
             escapeshellarg($this->logFile),
         );
