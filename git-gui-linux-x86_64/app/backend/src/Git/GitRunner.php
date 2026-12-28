@@ -150,9 +150,7 @@ final class GitRunner
             $stderr = (string) file_get_contents($errFile);
             $this->cleanup($outFile, $errFile);
         } else {
-            // Đọc nốt phần dữ liệu còn lại trong pipe.
-            stream_set_blocking($pipes[1], true);
-            stream_set_blocking($pipes[2], true);
+            // Git đã thoát; chỉ đọc dữ liệu sẵn có vì tiến trình con có thể vẫn giữ pipe mở.
             $stdout .= (string) stream_get_contents($pipes[1]);
             $stderr .= (string) stream_get_contents($pipes[2]);
             fclose($pipes[1]);

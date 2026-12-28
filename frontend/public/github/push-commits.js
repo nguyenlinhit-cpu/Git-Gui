@@ -175,6 +175,15 @@ $('gh-push-form').addEventListener('submit', async event => {
     $('gh-push-files-controls').disabled = true;
     $('gh-push-send').textContent = 'Đang push…';
     hideMsg($('gh-push-error'));
+    const started = Date.now();
+    const showProgress = () => {
+        if (seq !== ghPushSeq) return;
+        const seconds = Math.floor((Date.now() - started) / 1000);
+        showMsg($('gh-push-result'), `Đang xử lý và gửi ${files.length} tệp lên ${snapshot.owner}/${snapshot.repo} · ${seconds} giây. Tệp lớn hoặc mạng chậm có thể mất vài phút.`);
+    };
+    showProgress();
+    setStatus('busy', `Đang push ${files.length} tệp lên ${snapshot.owner}/${snapshot.repo}…`);
+    const progressTimer = setInterval(showProgress, 1000);
     try {
         const {push} = await api('/api/github/push', {cwd: snapshot.cwd, owner: snapshot.owner, repo: snapshot.repo,
             branch: snapshot.branch, head: snapshot.head, target: snapshot.target, message: $('gh-push-messages').value, files});
@@ -187,9 +196,12 @@ $('gh-push-form').addEventListener('submit', async event => {
     } catch (error) {
         if (seq === ghPushSeq) {
             ghPushSnapshot = null;
+            hideMsg($('gh-push-result'));
             showMsg($('gh-push-error'), error.message + ' Hãy tải lại bản xem trước trước khi thử lại.', true);
+            setStatus('error', error.message);
         }
     } finally {
+        clearInterval(progressTimer);
         ghPushBusy = false;
         $('gh-push-send').textContent = 'Push';
         $('gh-push-preview').disabled = false;

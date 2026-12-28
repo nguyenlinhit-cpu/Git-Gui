@@ -18,6 +18,8 @@ let chosenSource = null;
 let pickerError = null;
 let previewCwd;
 let sentCwd;
+let resolveSend = null;
+const progressTimers = new Map();
 let failSend = false;
 let sends = 0;
 let sentMessage;
@@ -26,6 +28,8 @@ const modes=['single','all','multiple'].map(scope=>({dataset:{pushFileScope:scop
 let preview = {source:'main', branch:'main', head:'a'.repeat(40), target:'b'.repeat(40), canPush:true,
     commits:[{hash:'a'.repeat(40),message:'Commit from Changes'}], files:['file.txt'], diverged:false};
 const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(){}},
+    setInterval(fn){const id=Symbol();progressTimers.set(id,fn);return id;},
+    clearInterval(id){progressTimers.delete(id);},
     syncGitHubBranchPickers(){},
     async pickDirectoryPath(){if(pickerError)throw pickerError;return chosenSource;},
     buildFileTree:files=>files, renderRestoreTree:files=>({checks:files.map(path=>({dataset:{path},checked:false}))}),
@@ -42,6 +46,7 @@ const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(
         sentMessage=body.message;
         sentFiles=body.files;
         if (failSend) throw Error('Remote changed');
+        if (resolveSend) await new Promise(resolve=>{resolveSend.resolve=resolve;});
         return {push:{branch:'main'}};
     },
 });
@@ -93,13 +98,19 @@ const run = code => vm.runInContext(code,context);
     failSend=true;
     await $('gh-push-form').submit({preventDefault(){}});
     assert.match($('gh-push-error').textContent,/Remote changed/);
+    assert.equal($('gh-push-result').hidden,true);assert.equal(progressTimers.size,0);
     assert.equal($('gh-push-send').disabled,true);
     failSend=false;
     await run('loadGitHubPushPreview()');
     $('gh-push-messages').value='Edited message';
+    resolveSend={};
     const send=$('gh-push-form').submit({preventDefault(){}});
+    assert.equal(progressTimers.size,1);assert.match($('gh-push-result').textContent,/Đang xử lý và gửi 1 tệp/);
+    for(const tick of progressTimers.values())tick();
     await $('gh-push-form').submit({preventDefault(){}});
+    resolveSend.resolve();resolveSend=null;
     await send;
+    assert.equal(progressTimers.size,0);
     assert.equal(sends,2);
     assert.equal(sentMessage,'Edited message');
     assert.deepEqual(Array.from(sentFiles),['file.txt']);
