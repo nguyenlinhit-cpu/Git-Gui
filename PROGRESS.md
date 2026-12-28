@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Sửa nút **Vừa màn hình** của Phân tích Codebase: bỏ ngưỡng zoom tối thiểu `0.18` khiến sơ đồ repo lớn không thu nhỏ đủ để vừa canvas. Thêm regression test với sơ đồ lớn; `frontend/tests/analysis-zoom.cjs` và `git diff --check` qua.
+
 - Bỏ tên nhánh nguồn khỏi dòng tóm tắt Push commits; chỉ hiện repo, nhánh đích và số tệp nên không còn hiện “Logic-(vỹ)” ở đây. Test Push và `git diff --check` qua.
 
 - Màn hình Push commits mặc định thu gọn danh sách tệp dài; vẫn mở danh sách khi người dùng bấm tiêu đề. Kiểm tra `frontend/tests/push-commits.cjs` và `git diff --check` qua.

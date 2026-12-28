@@ -194,7 +194,7 @@ export class ConstellationGraph {
     const bw = Math.max(120, maxX - minX);
     const bh = Math.max(120, maxY - minY);
     const padX = this.width > 720 ? 150 : 50;
-    const zoom = Math.min(2.2, Math.max(0.18, Math.min((this.width - padX * 2) / bw, (this.height - 180) / bh)));
+    const zoom = Math.min(2.2, (this.width - padX * 2) / bw, (this.height - 180) / bh);
     const hasFileDrawer = this.selectedNode && this.selectedNode.kind === 'file';
     const bias = this.width > 1050 ? (hasFileDrawer ? -110 : 75) : 0;
     const target = {
