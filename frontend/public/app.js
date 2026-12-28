@@ -129,6 +129,7 @@ function openAnalysisView(forceScan = false) {
         }
         frame.contentWindow?.postMessage({ type: 'analysis:scan', dir: repoCwd }, window.location.origin);
     }
+    if (analysisFrameReady) frame.contentWindow?.postMessage({ type: 'analysis:activate' }, window.location.origin);
 }
 
 window.addEventListener('keydown', (event) => {

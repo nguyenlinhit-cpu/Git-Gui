@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Sửa canvas graph trống khi quay lại tab Phân tích: tab cha gửi `analysis:activate`, iframe resize và invalidate canvas để vẽ lại mà giữ nguyên camera. Regression test xác nhận message kích hoạt; đồng bộ Linux, build Nix qua `installCheckPhase`, test `analysis-open.cjs`/`analysis-large-graph.cjs` và `git diff --check` qua.
+
 - Sửa đơ khi so sánh hai commit rồi chuyển sang tab dọc: tăng sequence bỏ kết quả request cũ, thay DOM diff lớn bằng placeholder tức thì rồi dọn từng lô ở nền để thao tác chuyển tab không phải gỡ cả cây diff đồng bộ. Regression test kiểm tra detach/dọn theo lô; cả 19 test frontend qua, đồng bộ Linux và build Nix qua `installCheckPhase`.
 
 - Sửa đơ khi thao tác nhanh ở graph: animation loop chỉ vẽ khi graph/camera thay đổi hoặc physics đang chạy, dừng tự redraw khi idle; thêm regression test xác nhận idle không tiếp tục lên lịch frame. Năm test frontend Phân tích Codebase và `git diff --check` qua; bản Linux và Nix đã build/cập nhật.

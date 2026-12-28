@@ -328,6 +328,9 @@ window.addEventListener('message', (event) => {
     else if (Number.isFinite(payload.factor)) renderer._zoomAt(renderer.width * 0.5, renderer.height * 0.5, payload.factor);
   } else if (payload.type === 'analysis:zoom-at' && Number.isFinite(payload.x) && Number.isFinite(payload.y) && Number.isFinite(payload.factor)) {
     renderer._zoomAt(payload.x, payload.y, payload.factor);
+  } else if (payload.type === 'analysis:activate') {
+    renderer.resize();
+    renderer._invalidate();
   } else if (payload.type === 'analysis:demo') {
     loadDemo();
   }

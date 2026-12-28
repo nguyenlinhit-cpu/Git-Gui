@@ -31,4 +31,5 @@ assert.equal(messages.length, 0, 'no stale scan message is needed after loading 
 context.repoCwd = '/repo/third';
 vm.runInContext('openAnalysisView(true)', context);
 assert.equal(messages[0].dir, '/repo/third', 'loaded iframe receives later repo changes');
+assert.equal(messages[1].type, 'analysis:activate', 'returning to Analysis asks the hidden iframe to repaint');
 console.log('PASS: Codebase Analysis opens the latest repo even when the iframe is still loading');
