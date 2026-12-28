@@ -131,6 +131,34 @@ function openAnalysisView(forceScan = false) {
     }
 }
 
+window.addEventListener('keydown', (event) => {
+    if (!document.querySelector('[data-side-tab="analysis"].active') || (!event.ctrlKey && !event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    const frame = $('analysis-frame');
+    if (key === '0' || event.code === 'Numpad0') {
+        event.preventDefault();
+        frame.contentWindow?.postMessage({ type: 'analysis:zoom', fit: true }, window.location.origin);
+    } else if (key === '+' || key === '=' || event.code === 'NumpadAdd') {
+        event.preventDefault();
+        frame.contentWindow?.postMessage({ type: 'analysis:zoom', factor: 1.2 }, window.location.origin);
+    } else if (key === '-' || key === '_' || event.code === 'NumpadSubtract') {
+        event.preventDefault();
+        frame.contentWindow?.postMessage({ type: 'analysis:zoom', factor: 1 / 1.2 }, window.location.origin);
+    }
+}, { capture: true });
+window.addEventListener('wheel', (event) => {
+    if (!document.querySelector('[data-side-tab="analysis"].active') || (!event.ctrlKey && !event.metaKey)) return;
+    event.preventDefault();
+    const frame = $('analysis-frame');
+    const rect = frame.getBoundingClientRect();
+    frame.contentWindow?.postMessage({
+        type: 'analysis:zoom-at',
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+        factor: Math.exp(-event.deltaY * 0.0014),
+    }, window.location.origin);
+}, { capture: true, passive: false });
+
 function switchSideTab(name) {
     sideTabBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.sideTab === name));
     const isAnalysis = name === 'analysis';

@@ -2,6 +2,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const inspectorCss = fs.readFileSync('frontend/public/analysis/inspector.css', 'utf8');
+assert.match(inspectorCss, /\.inspector\s*\{[^}]*position:\s*fixed/s);
+assert.match(inspectorCss, /\.inspector\.is-file\s*\{\s*width:\s*500px;\s*max-width:\s*calc\(100vw - 28px\);\s*\}/);
 
 const source = fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export class ConstellationGraph', 'class ConstellationGraph')
@@ -22,4 +25,11 @@ assert.equal(graph.canvas.width, 1800);
 context.window.devicePixelRatio = 1;
 graph.resize();
 assert.equal(graph.dpr, 2, 'WebView canvas keeps a two-times backing resolution for crisp zoom');
+graph.camera = {x: 0, y: 0, zoom: 1};
+graph.targetCamera = {x: 8};
+graph._zoomAt(100, 50, 2);
+assert.deepEqual(JSON.parse(JSON.stringify(graph.camera)), {x: -100, y: -50, zoom: 2});
+assert.equal(graph.targetCamera, null, 'manual zoom stops an in-progress fit animation');
+graph._zoomAt(100, 50, 100);
+assert.equal(graph.camera.zoom, 3.5, 'manual zoom remains within the supported maximum');
 console.log('PASS: fit-to-view scales large graphs and canvas resolution tracks WebView scale');

@@ -325,6 +325,11 @@ window.addEventListener('message', (event) => {
     const dir = payload.dir.trim();
     document.getElementById('pathInput').value = dir;
     loadLocalPath(dir, typeof payload.file === 'string' ? payload.file : null);
+  } else if (payload.type === 'analysis:zoom') {
+    if (payload.fit === true) renderer.fitToView(true);
+    else if (Number.isFinite(payload.factor)) renderer._zoomAt(renderer.width * 0.5, renderer.height * 0.5, payload.factor);
+  } else if (payload.type === 'analysis:zoom-at' && Number.isFinite(payload.x) && Number.isFinite(payload.y) && Number.isFinite(payload.factor)) {
+    renderer._zoomAt(payload.x, payload.y, payload.factor);
   } else if (payload.type === 'analysis:demo') {
     loadDemo();
   }

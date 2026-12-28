@@ -178,6 +178,15 @@ export class ConstellationGraph {
     this._animateCameraToBounds(minX - 60, minY - 60, maxX + 60, maxY + 60, animate);
   }
 
+  _zoomAt(sx, sy, factor) {
+    this.targetCamera = null;
+    const nextZoom = Math.min(3.5, Math.max(0.14, this.camera.zoom * factor));
+    const ratio = nextZoom / this.camera.zoom;
+    this.camera.x = sx - (sx - this.camera.x) * ratio;
+    this.camera.y = sy - (sy - this.camera.y) * ratio;
+    this.camera.zoom = nextZoom;
+  }
+
   exportPNG() {
     const a = document.createElement('a');
     a.href = this.canvas.toDataURL('image/png');
@@ -415,12 +424,29 @@ export class ConstellationGraph {
       e.preventDefault(); this.targetCamera = null;
       const r = this.canvas.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
-      const nextZoom = Math.min(3.5, Math.max(0.14, this.camera.zoom * Math.exp(-e.deltaY * 0.0014)));
-      const ratio = nextZoom / this.camera.zoom;
-      this.camera.x = sx - (sx - this.camera.x) * ratio;
-      this.camera.y = sy - (sy - this.camera.y) * ratio;
-      this.camera.zoom = nextZoom;
+      this._zoomAt(sx, sy, Math.exp(-e.deltaY * 0.0014));
     }, { passive: false });
+
+    window.addEventListener('wheel', (e) => {
+      if ((!e.ctrlKey && !e.metaKey) || this.canvas.contains(e.target)) return;
+      e.preventDefault();
+      const r = this.canvas.getBoundingClientRect();
+      this._zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0014));
+    }, { passive: false, capture: true });
+    window.addEventListener('keydown', (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      const key = e.key.toLowerCase();
+      if (key === '0' || e.code === 'Numpad0') {
+        e.preventDefault();
+        this.fitToView(true);
+      } else if (key === '+' || key === '=' || e.code === 'NumpadAdd') {
+        e.preventDefault();
+        this._zoomAt(this.width * 0.5, this.height * 0.5, 1.2);
+      } else if (key === '-' || key === '_' || e.code === 'NumpadSubtract') {
+        e.preventDefault();
+        this._zoomAt(this.width * 0.5, this.height * 0.5, 1 / 1.2);
+      }
+    }, { capture: true });
 
     const panMini = (e) => {
       const b = this._minimapBounds;

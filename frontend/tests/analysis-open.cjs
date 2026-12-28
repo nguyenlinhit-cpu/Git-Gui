@@ -17,7 +17,7 @@ const frame = {
 ids['analysis-frame'] = frame;
 const context = vm.createContext({
     repoCwd: '/repo/first',
-    window: {location: {origin: 'http://127.0.0.1'}},
+    window: {location: {origin: 'http://127.0.0.1'}, addEventListener() {}},
     $: id => ids[id],
 });
 vm.runInContext(app.slice(start, end), context);
