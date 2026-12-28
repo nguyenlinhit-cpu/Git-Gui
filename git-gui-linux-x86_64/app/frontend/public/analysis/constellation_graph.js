@@ -5,6 +5,9 @@ import { stepClusterPhysics } from './step_physics_service.js';
 import { renderConstellationCanvas } from './render_canvas_service.js';
 import { renderMinimap } from './render_minimap_service.js';
 
+const MAX_PHYSICS_NODES = 500;
+const canvasPixelRatio = () => Math.min(3, Math.max(window.devicePixelRatio || 1, 2));
+
 function hydrateGraph(rawGraph) {
   const folderMap = new Map(rawGraph.folders.map(f => [f.id, f]));
   const nodeMap = new Map(rawGraph.nodes.map(n => [n.id, n]));
@@ -59,7 +62,7 @@ export class ConstellationGraph {
     this.panStart = { x: 0, y: 0 };
     this.pointerMoved = false;
     this.alpha = 0;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = canvasPixelRatio();
 
     this._bindEvents();
     this.resize();
@@ -89,14 +92,17 @@ export class ConstellationGraph {
     this.radii = initializeHierarchicalLayout(this.graph);
     this._applyFilters();
 
-    this.alpha = 1.0;
-    for (let i = 0; i < 140; i++) {
-      stepClusterPhysics(this.graph, this.radii, this.alpha);
-      this.alpha *= 0.972;
+    // shortcut: larger graphs keep the radial layout, raise the limit when collision physics is spatially indexed.
+    if (this.graph.nodes.length <= MAX_PHYSICS_NODES) {
+      this.alpha = 1.0;
+      for (let i = 0; i < 140; i++) {
+        stepClusterPhysics(this.graph, this.radii, this.alpha);
+        this.alpha *= 0.972;
+      }
     }
     this.hulls = computeNestedHulls(this.graph);
     this.fitToView(false);
-    this.alpha = 0.25;
+    this.alpha = this.graph.nodes.length <= MAX_PHYSICS_NODES ? 0.25 : 0;
     this._paintNow();
     return this.graph;
   }
@@ -172,6 +178,15 @@ export class ConstellationGraph {
     this._animateCameraToBounds(minX - 60, minY - 60, maxX + 60, maxY + 60, animate);
   }
 
+  _zoomAt(sx, sy, factor) {
+    this.targetCamera = null;
+    const nextZoom = Math.min(3.5, Math.max(0.14, this.camera.zoom * factor));
+    const ratio = nextZoom / this.camera.zoom;
+    this.camera.x = sx - (sx - this.camera.x) * ratio;
+    this.camera.y = sy - (sy - this.camera.y) * ratio;
+    this.camera.zoom = nextZoom;
+  }
+
   exportPNG() {
     const a = document.createElement('a');
     a.href = this.canvas.toDataURL('image/png');
@@ -180,6 +195,7 @@ export class ConstellationGraph {
   }
 
   resize() {
+    this.dpr = canvasPixelRatio();
     this.width = this.canvas.clientWidth || window.innerWidth;
     this.height = this.canvas.clientHeight || window.innerHeight;
     this.canvas.width = Math.round(this.width * this.dpr);
@@ -194,7 +210,7 @@ export class ConstellationGraph {
     const bw = Math.max(120, maxX - minX);
     const bh = Math.max(120, maxY - minY);
     const padX = this.width > 720 ? 150 : 50;
-    const zoom = Math.min(2.2, Math.max(0.18, Math.min((this.width - padX * 2) / bw, (this.height - 180) / bh)));
+    const zoom = Math.min(2.2, (this.width - padX * 2) / bw, (this.height - 180) / bh);
     const hasFileDrawer = this.selectedNode && this.selectedNode.kind === 'file';
     const bias = this.width > 1050 ? (hasFileDrawer ? -110 : 75) : 0;
     const target = {
@@ -209,7 +225,8 @@ export class ConstellationGraph {
   _syncCanvasSize() {
     const cw = this.canvas.clientWidth || window.innerWidth;
     const ch = this.canvas.clientHeight || window.innerHeight;
-    if (cw > 0 && ch > 0 && (cw !== this.width || ch !== this.height)) {
+    const dpr = canvasPixelRatio();
+    if (cw > 0 && ch > 0 && (cw !== this.width || ch !== this.height || dpr !== this.dpr)) {
       this.resize();
     }
   }
@@ -366,7 +383,7 @@ export class ConstellationGraph {
         this.draggingNode.vx = 0; this.draggingNode.vy = 0;
         if (this.draggingNode.kind === 'folder') this._moveSubtree(this.draggingNode.id, dx, dy);
         this.hulls = computeNestedHulls(this.graph);
-        this.alpha = Math.max(this.alpha, 0.08);
+        this.alpha = this.graph.nodes.length <= MAX_PHYSICS_NODES ? Math.max(this.alpha, 0.08) : 0;
         return;
       }
       if (this.isPanning) {
@@ -407,12 +424,41 @@ export class ConstellationGraph {
       e.preventDefault(); this.targetCamera = null;
       const r = this.canvas.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
-      const nextZoom = Math.min(3.5, Math.max(0.14, this.camera.zoom * Math.exp(-e.deltaY * 0.0014)));
-      const ratio = nextZoom / this.camera.zoom;
-      this.camera.x = sx - (sx - this.camera.x) * ratio;
-      this.camera.y = sy - (sy - this.camera.y) * ratio;
-      this.camera.zoom = nextZoom;
+      this._zoomAt(sx, sy, Math.exp(-e.deltaY * 0.0014));
     }, { passive: false });
+    this.canvas.addEventListener('gesturestart', (e) => {
+      e.preventDefault();
+      this.gestureScale = e.scale || 1;
+    }, { passive: false });
+    this.canvas.addEventListener('gesturechange', (e) => {
+      e.preventDefault();
+      const scale = e.scale || 1;
+      const rect = this.canvas.getBoundingClientRect();
+      this._zoomAt((e.clientX || rect.width / 2) - rect.left, (e.clientY || rect.height / 2) - rect.top, scale / (this.gestureScale || scale));
+      this.gestureScale = scale;
+    }, { passive: false });
+    this.canvas.addEventListener('gestureend', () => { this.gestureScale = 1; });
+
+    window.addEventListener('wheel', (e) => {
+      if ((!e.ctrlKey && !e.metaKey) || this.canvas.contains(e.target)) return;
+      e.preventDefault();
+      const r = this.canvas.getBoundingClientRect();
+      this._zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0014));
+    }, { passive: false, capture: true });
+    window.addEventListener('keydown', (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      const key = e.key.toLowerCase();
+      if (key === '0' || e.code === 'Numpad0') {
+        e.preventDefault();
+        this.fitToView(true);
+      } else if (key === '+' || key === '=' || e.code === 'NumpadAdd') {
+        e.preventDefault();
+        this._zoomAt(this.width * 0.5, this.height * 0.5, 1.2);
+      } else if (key === '-' || key === '_' || e.code === 'NumpadSubtract') {
+        e.preventDefault();
+        this._zoomAt(this.width * 0.5, this.height * 0.5, 1 / 1.2);
+      }
+    }, { capture: true });
 
     const panMini = (e) => {
       const b = this._minimapBounds;

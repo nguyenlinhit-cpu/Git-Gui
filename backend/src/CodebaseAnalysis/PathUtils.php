@@ -22,7 +22,7 @@ final class PathUtils
 
     /** @var array<string, true> */
     public const IGNORED_DIRS = [
-        'node_modules' => true, '.git' => true, '.svn' => true, '.hg' => true,
+        'node_modules' => true, '.git' => true, '.svn' => true, '.hg' => true, 'target' => true,
         'vendor' => true, 'dist' => true, 'build' => true, '.next' => true,
         '.nuxt' => true, '.cache' => true, '__pycache__' => true, 'coverage' => true,
     ];

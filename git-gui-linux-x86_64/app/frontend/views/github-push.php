@@ -19,7 +19,7 @@
     <div id="gh-push-tree" class="restore-tree" aria-label="Cây chọn tệp để gửi" hidden></div>
     <p id="gh-push-selection-count" class="muted" role="status"></p>
     </fieldset>
-    <details open>
+    <details>
       <summary id="gh-push-files-summary">Tệp trong các commit</summary>
       <pre id="gh-push-files" style="white-space:pre-wrap;overflow-wrap:anywhere;"></pre>
     </details>

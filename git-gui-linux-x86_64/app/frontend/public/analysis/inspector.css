@@ -20,7 +20,7 @@
 }
 
 .inspector.visible { display: flex; }
-.inspector.is-file { width: min(500px, calc(100vw - 28px)); }
+.inspector.is-file { width: 500px; max-width: calc(100vw - 28px); }
 
 .inspector-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .inspector-title { font-family: var(--mono); font-size: 13px; font-weight: 600; color: #f8fafc; word-break: break-all; }
