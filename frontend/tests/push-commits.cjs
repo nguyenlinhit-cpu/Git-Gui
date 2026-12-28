@@ -24,7 +24,7 @@ let preview = {source:'main', branch:'main', head:'a'.repeat(40), target:'b'.rep
 const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(){}},
     syncGitHubBranchPickers(){},
     buildFileTree:files=>files, renderRestoreTree:files=>({checks:files.map(path=>({dataset:{path},checked:false}))}),
-    ghActiveRepo:{owner:'owner',repo:'repo'}, repoCwd:'/local', ghAuthenticated:true,
+    ghActiveRepo:{owner:'owner',repo:'repo',isOwner:false,canPush:true}, repoCwd:'/local', ghAuthenticated:true,
     Option:function(text, value){ this.textContent=text; this.value=value; }, setStatus(){}, hideMsg(el){el.hidden=true;}, showMsg(el,text){el.hidden=false;el.textContent=text;},
     async api(url, body) {
         if (url.startsWith('/api/github/push-status')) {
@@ -113,7 +113,7 @@ const run = code => vm.runInContext(code,context);
     await new Promise(setImmediate);
     assert.equal($('gh-push-branch').value,'feature');
     assert.match($('gh-push-summary').textContent,/feature/);
-    context.ghActiveRepo.isOwner=false;context.api=async()=>{throw Error('Foreign repo must not load Push');};
+    context.ghActiveRepo.canPush=false;context.api=async()=>{throw Error('Foreign repo must not load Push');};
     await run('refreshGitHubPushStatus()');$('gh-push-panel').hidden=true;$('github-push-btn').click();assert.equal($('gh-push-panel').hidden,true);
     console.log('PASS: Push readiness, preview, destination edits, stale replies, failures, duplicate submission and navigation');
 })().catch(error=>{console.error(error);process.exitCode=1;});
