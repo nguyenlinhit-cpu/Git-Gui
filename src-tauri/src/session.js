@@ -4,13 +4,21 @@
 
     const fetchPage = window.fetch.bind(window);
     window.fetch = (input, options) => {
-        const request = new Request(input, options);
-        const url = new URL(request.url);
+        const rawUrl = input instanceof Request ? input.url : String(input);
+        const url = new URL(rawUrl, location.href);
         if (url.origin !== origin || !url.pathname.startsWith('/api/')) {
-            return fetchPage(request);
+            return fetchPage(input, options);
         }
 
-        request.headers.set('X-Git-Gui-Desktop', '__DESKTOP_TOKEN__');
-        return fetchPage(new Request(request, { redirect: 'error' }));
+        const headers = new Headers(input instanceof Request ? input.headers : undefined);
+        if (options && options.headers) {
+            new Headers(options.headers).forEach((value, key) => headers.set(key, value));
+        }
+        headers.set('X-Git-Gui-Desktop', '__DESKTOP_TOKEN__');
+
+        if (input instanceof Request) {
+            return fetchPage(new Request(input, { ...options, headers, redirect: 'error' }));
+        }
+        return fetchPage(input, { ...options, headers, redirect: 'error' });
     };
 })();

@@ -29,6 +29,11 @@ final class GitHubCliClient
         return $this->binary !== null;
     }
 
+    public function binaryPath(): ?string
+    {
+        return $this->binary;
+    }
+
     /**
      * Khởi chạy `gh auth login --web` chạy nền và đọc mã xác nhận 1 lần (XXXX-XXXX).
      *
@@ -310,9 +315,12 @@ final class GitHubCliClient
         $pid = escapeshellarg($this->pidFile);
 
         // Chạy nền tách biệt stdin/stdout/stderr để PHP trả về ngay mã xác nhận 1 lần mà không bị nghẽn.
+        $noopBrowser = escapeshellarg(self::noopBrowser());
         $cmd = sprintf(
-            'GH_CONFIG_DIR=%s GH_BROWSER=/bin/true BROWSER=/bin/true GH_PROMPT_DISABLED=0 sh -c %s',
+            'GH_CONFIG_DIR=%s GH_BROWSER=%s BROWSER=%s GH_PROMPT_DISABLED=0 sh -c %s',
             $cfg,
+            $noopBrowser,
+            $noopBrowser,
             escapeshellarg("printf '\\n' | {$bin} auth login --hostname github.com --git-protocol https --web --skip-ssh-key --insecure-storage >{$log} 2>&1 </dev/null & echo \$! >{$pid}"),
         );
         @exec($cmd);
@@ -444,30 +452,46 @@ final class GitHubCliClient
         $env = getenv();
         $result = is_array($env) ? array_filter($env, 'is_string') : [];
         $result['GH_CONFIG_DIR'] = $this->configDir;
-        $result['GH_BROWSER'] = DIRECTORY_SEPARATOR === '\\' ? 'cmd /c exit 0' : '/bin/true';
+        $result['GH_BROWSER'] = self::noopBrowser();
         $result['BROWSER'] = $result['GH_BROWSER'];
         $result['GH_PROMPT_DISABLED'] = '1';
 
         return $result;
     }
 
+    private static function noopBrowser(): string
+    {
+        if (DIRECTORY_SEPARATOR === '\\') {
+            return 'cmd /c exit 0';
+        }
+
+        return is_executable('/bin/true') ? '/bin/true' : 'true';
+    }
+
     private static function locateBinary(): ?string
     {
         $pathEnv = getenv('PATH');
-        if (!is_string($pathEnv) || $pathEnv === '') {
-            return null;
-        }
         $names = DIRECTORY_SEPARATOR === '\\' ? ['gh.exe', 'gh.cmd', 'gh'] : ['gh'];
-        foreach (explode(PATH_SEPARATOR, $pathEnv) as $dir) {
-            $dir = trim($dir);
-            if ($dir === '') {
-                continue;
-            }
-            foreach ($names as $name) {
-                $candidate = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . $name;
-                if (is_file($candidate) && (DIRECTORY_SEPARATOR === '\\' || is_executable($candidate))) {
-                    return $candidate;
+        if (is_string($pathEnv) && $pathEnv !== '') {
+            foreach (explode(PATH_SEPARATOR, $pathEnv) as $dir) {
+                $dir = trim($dir);
+                if ($dir === '') {
+                    continue;
                 }
+                foreach ($names as $name) {
+                    $candidate = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . $name;
+                    if (is_file($candidate) && (DIRECTORY_SEPARATOR === '\\' || is_executable($candidate))) {
+                        return $candidate;
+                    }
+                }
+            }
+        }
+
+        $bundled = getenv('GIT_GUI_BUNDLED_GH');
+        if (is_string($bundled)) {
+            $bundled = trim($bundled);
+            if ($bundled !== '' && is_file($bundled) && (DIRECTORY_SEPARATOR === '\\' || is_executable($bundled))) {
+                return $bundled;
             }
         }
 

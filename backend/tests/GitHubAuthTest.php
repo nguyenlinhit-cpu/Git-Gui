@@ -351,6 +351,62 @@ SH
         self::assertFileDoesNotExist($this->tmpDir . '/gh/hosts.yml');
     }
 
+    public function testGitHubCliPrefersUserPathAndFallsBackToBundledBinary(): void
+    {
+        if (DIRECTORY_SEPARATOR !== '/') {
+            self::markTestSkipped('Kiểm tra đường dẫn thực thi chỉ chạy trên Unix.');
+        }
+
+        $userBinDir = $this->tmpDir . '/user-bin';
+        $bundledBinDir = $this->tmpDir . '/bundled-bin';
+        mkdir($userBinDir, 0700, true);
+        mkdir($bundledBinDir, 0700, true);
+
+        $userGh = $userBinDir . '/gh';
+        $bundledGh = $bundledBinDir . '/gh';
+        file_put_contents($userGh, "#!/bin/sh\necho user-gh\n");
+        file_put_contents($bundledGh, "#!/bin/sh\necho bundled-gh\n");
+        chmod($userGh, 0700);
+        chmod($bundledGh, 0700);
+
+        $prevPath = getenv('PATH');
+        $prevBundled = getenv('GIT_GUI_BUNDLED_GH');
+        try {
+            // 1. Máy người dùng có sẵn gh trong PATH -> ưu tiên gh của người dùng
+            putenv('PATH=' . $userBinDir . PATH_SEPARATOR . $bundledBinDir);
+            putenv('GIT_GUI_BUNDLED_GH=' . $bundledGh);
+            $cli = new GitHubCliClient(null, $this->tmpDir);
+            self::assertTrue($cli->isAvailable());
+            self::assertSame($userGh, $cli->binaryPath());
+
+            // 2. Máy người dùng không có gh -> dùng bản gh nhúng qua hậu tố PATH
+            putenv('PATH=/nonexistent' . PATH_SEPARATOR . $bundledBinDir);
+            putenv('GIT_GUI_BUNDLED_GH');
+            $cliViaSuffix = new GitHubCliClient(null, $this->tmpDir);
+            self::assertSame($bundledGh, $cliViaSuffix->binaryPath());
+
+            // 3. PATH không có gh nhưng có GIT_GUI_BUNDLED_GH -> dùng bản nhúng
+            putenv('PATH=/nonexistent');
+            putenv('GIT_GUI_BUNDLED_GH=' . $bundledGh);
+            $cliViaEnv = new GitHubCliClient(null, $this->tmpDir);
+            self::assertSame($bundledGh, $cliViaEnv->binaryPath());
+
+            // 4. Không có cả PATH lẫn bản nhúng -> báo không khả dụng
+            putenv('PATH=/nonexistent');
+            putenv('GIT_GUI_BUNDLED_GH');
+            $cliMissing = new GitHubCliClient(null, $this->tmpDir);
+            self::assertFalse($cliMissing->isAvailable());
+            self::assertNull($cliMissing->binaryPath());
+        } finally {
+            putenv($prevPath === false ? 'PATH' : 'PATH=' . $prevPath);
+            putenv($prevBundled === false ? 'GIT_GUI_BUNDLED_GH' : 'GIT_GUI_BUNDLED_GH=' . $prevBundled);
+            @unlink($userGh);
+            @unlink($bundledGh);
+            @rmdir($userBinDir);
+            @rmdir($bundledBinDir);
+        }
+    }
+
     public function testListGitHubRepositoriesSupportsTokenCliAndRequiresLogin(): void
     {
         $store = new GitHubSessionStore($this->sessionFile);

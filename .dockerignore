@@ -1,5 +1,8 @@
 vendor/
 .git/
+.aws/
+.codex/
+.agents/
 .phpunit.cache/
 .idea/
 .vscode/

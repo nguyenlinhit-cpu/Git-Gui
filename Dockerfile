@@ -18,7 +18,10 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-interaction --no-progress --no-scripts --no-autoloader
-COPY . .
+COPY backend ./backend
+COPY frontend ./frontend
+COPY desktop/router.php ./desktop/router.php
+COPY phpunit.xml.dist README.md LICENSE ./
 RUN composer dump-autoload --optimize
 
 # Cho phép API thao tác với repo mount vào /repo (xem README).
