@@ -56,7 +56,7 @@ function renderInspector(node, opts = {}) {
 }
 
 function ensureGraphStats(graph) {
-  if (graph.stats) return graph;
+  const stats = graph.stats || {};
   const nodes = graph.nodes || [];
   const folders = graph.folders || [];
   const edges = graph.edges || [];
@@ -66,10 +66,11 @@ function ensureGraphStats(graph) {
     if (node.kind !== 'folder' && Object.prototype.hasOwnProperty.call(langCounts, node.lang)) langCounts[node.lang]++;
   }
   graph.stats = {
-    totalFiles: files.length,
-    totalFolders: Math.max(0, folders.length - 1),
-    totalDependencies: edges.filter(edge => edge.kind === 'dependency').length,
-    langCounts,
+    ...stats,
+    totalFiles: stats.totalFiles ?? files.length,
+    totalFolders: stats.totalFolders ?? Math.max(0, folders.length - 1),
+    totalDependencies: stats.totalDependencies ?? edges.filter(edge => edge.kind === 'dependency').length,
+    langCounts: {...langCounts, ...(stats.langCounts || {})},
   };
   return graph;
 }
