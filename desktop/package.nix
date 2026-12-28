@@ -79,7 +79,7 @@ pkgs.stdenvNoCC.mkDerivation {
   postFixup = ''
     makeWrapper "$out/libexec/git-gui/git-gui-desktop" "$out/bin/git-gui" \
       "''${gappsWrapperArgs[@]}" \
-      --suffix PATH : ${lib.makeBinPath [ pkgs.git pkgs.gh pkgs.zenity ]} \
+      --suffix PATH : ${lib.makeBinPath [ pkgs.git pkgs.gh pkgs.zenity pkgs.glib ]} \
       --set-default SSL_CERT_FILE ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
   '';
   doInstallCheck = true;

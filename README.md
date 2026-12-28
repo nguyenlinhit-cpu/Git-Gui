@@ -58,6 +58,8 @@ Trong tab **Khôi phục**, chọn **Nhiều tệp**, chọn commit đích rồi
 
 Ứng dụng mở giao diện trong WebViewGTK và tự chạy backend PHP trên một cổng riêng ở `127.0.0.1`. Khi thoát ứng dụng, backend được dừng. Bản desktop dùng Git trên máy. Tính năng chọn thư mục dùng Zenity hoặc KDialog khi có sẵn.
 
+Nút **Mở trình duyệt GitHub** mở trang xác nhận bằng trình duyệt mặc định. Trên Linux cần lệnh `gio` (Debian/Ubuntu: `libglib2.0-bin`); gói Nix đã kèm lệnh này. Nếu không mở được, ứng dụng báo lỗi; bạn có thể tự mở `https://github.com/login/device` và nhập mã đang hiển thị.
+
 Để build, chuẩn bị Rust 1.92 trở lên, PHP CLI 8.2 trở lên, Composer và các thư viện phát triển Linux của Tauri. Trên Debian hoặc Ubuntu, làm theo [danh sách gói Tauri](https://v2.tauri.app/start/prerequisites/#linux). Chọn PHP executable của bản phân phối đích, hoặc đặt `PHP_EXECUTABLE` trỏ tới executable phù hợp nếu `php` trong PATH là wrapper.
 
 ```bash
