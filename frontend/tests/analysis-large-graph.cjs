@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 let physicsCalls = 0;
+let scheduledFrames = 0;
 const source = fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export class ConstellationGraph', 'class ConstellationGraph')
     + '\nthis.Graph = ConstellationGraph;';
@@ -17,7 +18,7 @@ const context = vm.createContext({
     stepClusterPhysics() { physicsCalls++; },
     renderConstellationCanvas() {},
     renderMinimap() {},
-    requestAnimationFrame() {},
+    requestAnimationFrame() { scheduledFrames++; },
 });
 vm.runInContext(source, context);
 
@@ -58,4 +59,8 @@ assert.equal(src._hidden, false, 'collapsed folder remains visible');
 assert.equal(file._hidden, true, 'files inside a collapsed folder are hidden');
 collapsible.setFolderCollapsed('dir:src', false);
 assert.equal(file._hidden, false, 'expanding the folder shows its files again');
-console.log('PASS: large graphs skip blocking physics and collapsed folders hide descendants');
+const beforeIdleLoop = scheduledFrames;
+Object.assign(large, {graph: null, dirty: false, framePending: false, targetCamera: null, alpha: 0});
+large._loop();
+assert.equal(scheduledFrames, beforeIdleLoop, 'idle graph does not keep scheduling full-canvas redraws');
+console.log('PASS: large graphs skip blocking physics, collapse descendants, and stop idle redraws');

@@ -12,7 +12,7 @@ assert.match(inspectorCss, /\.inspector\.is-file\s*\{\s*width:\s*500px;\s*max-wi
 const source = fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export class ConstellationGraph', 'class ConstellationGraph')
     + '\nthis.Graph = ConstellationGraph;';
-const context = vm.createContext({window: {devicePixelRatio: 1, innerWidth: 1200, innerHeight: 800}});
+const context = vm.createContext({window: {devicePixelRatio: 1, innerWidth: 1200, innerHeight: 800}, requestAnimationFrame() {}});
 vm.runInContext(source, context);
 const graph = Object.create(context.Graph.prototype);
 Object.assign(graph, {width: 1200, height: 800, selectedNode: null});

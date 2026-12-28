@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Sửa đơ khi thao tác nhanh ở graph: animation loop chỉ vẽ khi graph/camera thay đổi hoặc physics đang chạy, dừng tự redraw khi idle; thêm regression test xác nhận idle không tiếp tục lên lịch frame. Năm test frontend Phân tích Codebase và `git diff --check` qua; bản Linux và Nix đã build/cập nhật.
+
 - Cây folder đồng bộ với graph: thu gọn folder ẩn các node con, file và cạnh nối; mở lại sẽ hiện chúng. Bỏ nút `Hide` và nút mở bảng tương ứng. Regression test folder collapse qua; đồng bộ bản Linux, build Nix qua `installCheckPhase`, năm test frontend Phân tích Codebase và `git diff --check` qua.
 
 - Zoom Phân tích Codebase trong WebView: Ctrl/⌘ + `+`/`-`/`0`, con lăn có Ctrl/⌘ và pinch gesture WebKit bị chặn ở capture phase của window iframe rồi điều khiển camera graph, kể cả khi gesture bắt đầu trên overlay; viewport không cho page scale. Inspector bên phải giữ 500px (giới hạn theo viewport). Giảm khựng graph lớn bằng lưới không gian dò va chạm nhãn; canvas giữ backing resolution tối thiểu 2×. Đồng bộ bản Linux và Nix; build Nix qua `installCheckPhase`, năm test frontend Phân tích Codebase và `git diff --check` qua.
