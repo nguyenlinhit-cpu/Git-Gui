@@ -48,6 +48,12 @@ const large = renderer();
 large.setGraph(buildGraph(501));
 assert.equal(physicsCalls, 0, 'large graphs skip quadratic force relaxation');
 assert.equal(large.alpha, 0, 'large graphs do not schedule repeated force-relaxation frames');
+Object.assign(large, {width: 1200, height: 800});
+large.selectNodeById('file:0');
+assert.equal(large.targetCamera, null, 'large graphs focus immediately without a long redraw animation');
+Object.assign(small, {width: 1200, height: 800});
+small.selectNodeById('file:0');
+assert.ok(small.targetCamera, 'small graphs retain animated focus');
 
 const root = {id: 'dir:', kind: 'folder', depth: 0, parentId: null, childFolderIds: ['dir:src'], directFileIds: []};
 const src = {id: 'dir:src', kind: 'folder', depth: 1, parentId: 'dir:', childFolderIds: [], directFileIds: ['file:src/a.js']};

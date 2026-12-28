@@ -244,7 +244,7 @@ export class ConstellationGraph {
       x: this.width * 0.5 + bias - ((minX + maxX) * 0.5) * zoom,
       y: this.height * 0.5 - ((minY + maxY) * 0.5) * zoom,
     };
-    if (animate) {
+    if (animate && (!this.graph || this.graph.nodes.length <= MAX_PHYSICS_NODES)) {
       this.targetCamera = target;
       this._scheduleFrame();
     } else { this.camera = target; this.targetCamera = null; this._invalidate(); }

@@ -3,17 +3,21 @@
 import { LANG_STYLE, DIR_OUT_COLOR, DIR_IN_COLOR } from './node_styles.js';
 import { drawFolderDiamond, drawLeafNode } from './draw_nodes_service.js';
 
-function traceSmoothClosedPolygon(ctx, pts) {
-  const n = pts.length;
-  if (n < 3) return;
-  ctx.beginPath();
-  ctx.moveTo((pts[n - 1].x + pts[0].x) * 0.5, (pts[n - 1].y + pts[0].y) * 0.5);
+const hullPaths = new WeakMap();
+
+function hullPath(points) {
+  let path = hullPaths.get(points);
+  if (path) return path;
+  path = new Path2D();
+  const n = points.length;
+  path.moveTo((points[n - 1].x + points[0].x) * 0.5, (points[n - 1].y + points[0].y) * 0.5);
   for (let i = 0; i < n; i++) {
-    const curr = pts[i];
-    const next = pts[(i + 1) % n];
-    ctx.quadraticCurveTo(curr.x, curr.y, (curr.x + next.x) * 0.5, (curr.y + next.y) * 0.5);
+    const curr = points[i], next = points[(i + 1) % n];
+    path.quadraticCurveTo(curr.x, curr.y, (curr.x + next.x) * 0.5, (curr.y + next.y) * 0.5);
   }
-  ctx.closePath();
+  path.closePath();
+  hullPaths.set(points, path);
+  return path;
 }
 
 function drawCosmicBackdrop(ctx, w, h) {
@@ -77,17 +81,17 @@ function drawNestedHulls(ctx, graph, hulls, camera, options, hl) {
     const isRoot = folder.depth === 0;
 
     ctx.save();
-    traceSmoothClosedPolygon(ctx, hull);
+    const path = hullPath(hull);
     ctx.globalAlpha = isLit ? (isFocused ? 1.0 : (isRoot ? 0.42 : Math.max(0.55, 0.95 - folder.depth * 0.08))) : 0.22;
     ctx.fillStyle = isRoot ? 'rgba(56, 189, 248, 0.025)' : folder.color.fill;
-    ctx.fill();
+    ctx.fill(path);
 
     const dashLen = isRoot ? 9 : Math.max(4, 7 - folder.depth);
     ctx.setLineDash([dashLen * invZ, (isRoot ? 7 : 5) * invZ]);
     ctx.strokeStyle = isRoot ? 'rgba(100, 145, 195, 0.32)' : folder.color.stroke;
     ctx.globalAlpha = isLit ? (isFocused ? 0.95 : (isRoot ? 0.5 : 0.56)) : 0.16;
     ctx.lineWidth = (isFocused ? 2.0 : isRoot ? 1.15 : 1.35) * invZ;
-    ctx.stroke();
+    ctx.stroke(path);
     ctx.restore();
 
     if (camera.zoom > 0.25 && folder.totalFiles > 0) {
@@ -122,26 +126,34 @@ function drawEdges(ctx, graph, camera, options, hl, focusedEdge, view) {
   const invZ = 1 / Math.sqrt(camera.zoom);
 
   if (options.showStructure) {
+    const batches = new Map();
     for (let i = 0; i < edges.length; i++) {
       const e = edges[i];
       if (e.kind === 'dependency') continue;
-      const s = nodeMap.get(e.source);
-      const t = nodeMap.get(e.target);
+      const s = nodeMap.get(e.source), t = nodeMap.get(e.target);
       if (!s || !t || s._hidden || t._hidden) continue;
       if (Math.max(s.x, t.x) < view.left || Math.min(s.x, t.x) > view.right
         || Math.max(s.y, t.y) < view.top || Math.min(s.y, t.y) > view.bottom) continue;
-      const isLit = !hl || hl.litEdges.has(i);
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(s.x, s.y);
-      ctx.lineTo(t.x, t.y);
-      ctx.strokeStyle = e.kind === 'hierarchy'
-        ? (isLit ? 'rgba(52, 211, 153, 0.22)' : 'rgba(52, 211, 153, 0.04)')
-        : (isLit ? 'rgba(130, 170, 215, 0.14)' : 'rgba(130, 170, 215, 0.03)');
-      ctx.lineWidth = (e.kind === 'hierarchy' ? 1.1 : 0.85) * invZ;
-      ctx.stroke();
-      ctx.restore();
+      const hierarchy = e.kind === 'hierarchy';
+      const lit = !hl || hl.litEdges.has(i);
+      const key = `${hierarchy}:${lit}`;
+      if (!batches.has(key)) batches.set(key, {hierarchy, lit, segments: []});
+      batches.get(key).segments.push(s, t);
     }
+    ctx.save();
+    for (const {hierarchy, lit, segments} of batches.values()) {
+      ctx.beginPath();
+      for (let i = 0; i < segments.length; i += 2) {
+        ctx.moveTo(segments[i].x, segments[i].y);
+        ctx.lineTo(segments[i + 1].x, segments[i + 1].y);
+      }
+      ctx.strokeStyle = hierarchy
+        ? (lit ? 'rgba(52, 211, 153, 0.22)' : 'rgba(52, 211, 153, 0.04)')
+        : (lit ? 'rgba(130, 170, 215, 0.14)' : 'rgba(130, 170, 215, 0.03)');
+      ctx.lineWidth = (hierarchy ? 1.1 : 0.85) * invZ;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   if (!options.showDeps) return;
