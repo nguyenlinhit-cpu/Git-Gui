@@ -49,6 +49,7 @@ export class ConstellationGraph {
       enabledLangs: new Set(['php', 'js', 'html', 'css', 'sql', 'db', 'api', 'other']),
       searchQuery: '',
       focusedFolderId: null,
+      collapsedFolders: new Set(),
     };
 
     this.hoveredNode = null;
@@ -111,11 +112,17 @@ export class ConstellationGraph {
     if (!this.graph) return;
     const q = this.options.searchQuery.trim().toLowerCase();
     for (const n of this.graph.nodes) {
+      let folderId = n.kind === 'folder' ? this.graph.folderMap.get(n.id)?.parentId : n.folderId;
+      let hiddenByCollapse = false;
+      while (folderId) {
+        if (this.options.collapsedFolders.has(folderId)) { hiddenByCollapse = true; break; }
+        folderId = this.graph.folderMap.get(folderId)?.parentId;
+      }
       if (n.kind === 'file' || n.kind === 'api' || n.kind === 'db') {
-        n._hidden = !this.options.enabledLangs.has(n.lang);
+        n._hidden = hiddenByCollapse || !this.options.enabledLangs.has(n.lang);
         n._matched = q ? (n.name.toLowerCase().includes(q) || n.path.toLowerCase().includes(q)) : false;
       } else {
-        n._hidden = false;
+        n._hidden = hiddenByCollapse;
         n._matched = q ? n.name.toLowerCase().includes(q) : false;
       }
     }
@@ -123,6 +130,11 @@ export class ConstellationGraph {
   }
 
   setOptions(partial) { Object.assign(this.options, partial); this._applyFilters(); }
+  setFolderCollapsed(folderId, collapsed) {
+    if (collapsed) this.options.collapsedFolders.add(folderId);
+    else this.options.collapsedFolders.delete(folderId);
+    this._applyFilters();
+  }
   setFocusedEdge(sourceId, targetId) { this.focusedEdge = (sourceId && targetId) ? { source: sourceId, target: targetId } : null; }
 
   toggleLanguage(lang) {

@@ -8,7 +8,6 @@ import { readBrowserFileList, readDroppedFolderItems, isBinaryPath } from './rea
 import { renderNodeInspector } from './render_inspector_ui.js';
 import { downloadSingleHtml, saveSeparateWebFiles } from './download_export_service.js';
 
-const sidebar = document.getElementById('sidebar');
 const folderListEl = document.getElementById('folderList');
 const toastEl = document.getElementById('toast');
 const dropOverlay = document.getElementById('dropOverlay');
@@ -107,7 +106,8 @@ function renderSidebar() {
     activeNodeId: renderer.selectedNode?.id || null,
     focusedFolderId: renderer.options.focusedFolderId,
     actions: {
-      onFocusFolder: (id) => {
+      onFocusFolder: (id, isOpen) => {
+        if (id) renderer.setFolderCollapsed(id, !isOpen);
         renderer.focusFolder(id);
         const folderNode = id ? state.graph?.nodeMap.get(id) || null : null;
         renderer.selectedNode = folderNode;
@@ -262,8 +262,6 @@ document.getElementById('scanForm').addEventListener('submit', (e) => {
 document.getElementById('searchInput').addEventListener('input', (e) => renderer.setOptions({ searchQuery: e.target.value }));
 document.getElementById('btnDemo').addEventListener('click', () => loadDemo());
 document.getElementById('btnFit').addEventListener('click', () => renderer.fitToView(true));
-document.getElementById('btnHideSidebar').addEventListener('click', () => sidebar.classList.add('collapsed'));
-document.getElementById('btnShowSidebar').addEventListener('click', () => sidebar.classList.remove('collapsed'));
 document.getElementById('btnCloseInsp').addEventListener('click', () => { renderer.selectedNode = null; renderInspector(null); });
 document.getElementById('btnResetFocus').addEventListener('click', () => { renderer.focusFolder(null); syncExplorerSelection(folderListEl, null); });
 document.getElementById('btnNewRootFile').addEventListener('click', () => openInlineTreePrompt(folderListEl, 'ten-file...', (n) => mutateCreateFile('', n)));

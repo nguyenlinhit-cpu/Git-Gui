@@ -46,4 +46,16 @@ const large = renderer();
 large.setGraph(buildGraph(501));
 assert.equal(physicsCalls, 0, 'large graphs skip quadratic force relaxation');
 assert.equal(large.alpha, 0, 'large graphs do not schedule repeated force-relaxation frames');
-console.log('PASS: large codebases render without quadratic physics blocking the WebView');
+
+const root = {id: 'dir:', kind: 'folder', depth: 0, parentId: null, childFolderIds: ['dir:src'], directFileIds: []};
+const src = {id: 'dir:src', kind: 'folder', depth: 1, parentId: 'dir:', childFolderIds: [], directFileIds: ['file:src/a.js']};
+const file = {id: 'file:src/a.js', kind: 'file', folderId: 'dir:src', lang: 'other', name: 'a.js', path: 'src/a.js'};
+const nestedGraph = {rootFolderId: root.id, folders: [root, src], nodes: [root, src, file], edges: [], folderMap: new Map([[root.id, root], [src.id, src]]), nodeMap: new Map([[root.id, root], [src.id, src], [file.id, file]])};
+const collapsible = renderer();
+Object.assign(collapsible, {graph: nestedGraph, options: {enabledLangs: new Set(['other']), searchQuery: '', collapsedFolders: new Set()}});
+collapsible.setFolderCollapsed('dir:src', true);
+assert.equal(src._hidden, false, 'collapsed folder remains visible');
+assert.equal(file._hidden, true, 'files inside a collapsed folder are hidden');
+collapsible.setFolderCollapsed('dir:src', false);
+assert.equal(file._hidden, false, 'expanding the folder shows its files again');
+console.log('PASS: large graphs skip blocking physics and collapsed folders hide descendants');

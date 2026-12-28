@@ -41,6 +41,7 @@ export function computeNestedHulls(graph) {
   const visit = (folderId) => {
     const folder = folderMap.get(folderId);
     if (!folder) return [];
+    if (nodeMap.get(folderId)?._hidden) { hulls.set(folderId, []); return []; }
 
     const pts = [];
     const hub = nodeMap.get(folder.id);
