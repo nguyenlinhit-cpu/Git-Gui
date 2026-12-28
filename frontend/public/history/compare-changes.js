@@ -9,6 +9,14 @@ function syncDiffInputs() {
     $('diff-selected-only').disabled = !selectedFile;
 }
 
+function clearDiffView() {
+    diffSeq++;
+    $('diff-output').replaceChildren();
+    $('diff-output').hidden = true;
+    $('diff-summary').textContent = '';
+    hideMsg($('diff-error'));
+}
+
 function syncDiffCommitOptions() {
     for (const id of ['diff-from', 'diff-to']) {
         const input = $(id);
