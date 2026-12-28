@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Bỏ tên nhánh nguồn khỏi dòng tóm tắt Push commits; chỉ hiện repo, nhánh đích và số tệp nên không còn hiện “Logic-(vỹ)” ở đây. Test Push và `git diff --check` qua.
+
 - Màn hình Push commits mặc định thu gọn danh sách tệp dài; vẫn mở danh sách khi người dùng bấm tiêu đề. Kiểm tra `frontend/tests/push-commits.cjs` và `git diff --check` qua.
 
 - Sửa lỗi bấm Commit ở tab Changes trong WebView và đổi nhãn nút thành `Commit` cố định: sửa `src-tauri/src/session.js` tránh bọc `new Request(request, { redirect: 'error' })` hai lần khi gọi `POST` có body (nguyên nhân làm hỏng/mất body hoặc header trên WebKitGTK), đổi nút `#commit` trong `frontend/public/changes/manage-changes.js` luôn hiển thị `Commit`, bổ sung sự kiện `compositionend`/`change` cho bộ gõ tiếng Việt và trạng thái bận khi commit, sửa race `loadIdentity()` không ghi đè danh tính local của repo trong `open-repository.js`, tự làm mới trạng thái khi chuyển sang tab Changes (`app.js`), và thêm `min-height: 0` / `flex-shrink: 0` cho `.side-body`/`.commit-box`. Đã kiểm tra cú pháp JS, 14 bộ test frontend (gồm `frontend/tests/changes-commit.cjs` mới) và build lại `dist/git-gui-nix` qua cả `installCheckPhase`. Chưa tự bấm thử trong cửa sổ WebView đồ họa thật.

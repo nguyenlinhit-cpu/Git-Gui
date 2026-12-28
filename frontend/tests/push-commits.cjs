@@ -60,6 +60,7 @@ const run = code => vm.runInContext(code,context);
     assert.equal($('gh-repo-detail').hidden,true);
     assert.equal($('gh-push-messages').value,'Commit from Changes');
     assert.equal($('gh-push-files').textContent,'file.txt');
+    assert.doesNotMatch($('gh-push-summary').textContent,/Logic|→/i);
     assert.equal($('gh-push-send').disabled,false);
     modes[2].click();
     assert.equal($('gh-push-tree').hidden,false);
