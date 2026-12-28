@@ -56,7 +56,7 @@ Trong tab **Khôi phục**, chọn **Nhiều tệp**, chọn commit đích rồi
 
 ## Ứng dụng desktop Tauri trên Linux x86_64
 
-Ứng dụng mở giao diện trong WebViewGTK và tự chạy backend PHP trên một cổng riêng ở `127.0.0.1`. Khi thoát ứng dụng, backend được dừng. Bản desktop dùng Git trên máy. Tính năng chọn thư mục dùng Zenity hoặc KDialog khi có sẵn.
+Ứng dụng mở giao diện trong WebViewGTK và tự chạy backend PHP trên một cổng riêng ở `127.0.0.1`. Khi thoát ứng dụng, backend được dừng. Bản desktop dùng Git trên máy. Tính năng chọn thư mục dùng Zenity hoặc KDialog khi có sẵn. Trên Linux, tác vụ dài như Push không chặn các yêu cầu đọc khác. Mỗi lần chỉ chạy một thao tác thay đổi dữ liệu; thao tác ghi đồng thời sẽ báo bận để tránh xung đột Git.
 
 Nút **Mở trình duyệt GitHub** mở trang xác nhận bằng trình duyệt mặc định. Trên Linux cần lệnh `gio` (Debian/Ubuntu: `libglib2.0-bin`); gói Nix đã kèm lệnh này. Nếu không mở được, ứng dụng báo lỗi; bạn có thể tự mở `https://github.com/login/device` và nhập mã đang hiển thị.
 

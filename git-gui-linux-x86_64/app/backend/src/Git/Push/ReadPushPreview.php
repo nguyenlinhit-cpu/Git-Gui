@@ -27,10 +27,16 @@ final class ReadPushPreview
             $result = $repo->runner->run(['ls-remote', '--heads', $url, 'refs/heads/' . $branch], $repo->path, 60, $env);
             if (!$result->isSuccess()) throw new GitException('Không đọc được nhánh trên remote. Kiểm tra kết nối và quyền truy cập.', $result->exitCode, $result->stderr);
             if (trim($result->stdout) !== '') {
-                $ref = 'refs/git-gui/push/' . $branch;
-                $result = $repo->runner->run(['fetch', '--no-tags', '--no-write-fetch-head', $url, '+refs/heads/' . $branch . ':' . $ref], $repo->path, 60, $env);
-                if (!$result->isSuccess()) throw new GitException('Không tải được trạng thái nhánh đích.', $result->exitCode, $result->stderr);
-                $target = trim($repo->runOrFail(['rev-parse', '--verify', $ref])->stdout);
+                // Concurrent previews must not overwrite each other's destination snapshot.
+                $ref = 'refs/git-gui/push/' . bin2hex(random_bytes(12));
+                try {
+                    $result = $repo->runner->run(['fetch', '--no-tags', '--no-write-fetch-head', $url, '+refs/heads/' . $branch . ':' . $ref], $repo->path, 60, $env);
+                    if (!$result->isSuccess()) throw new GitException('Không tải được trạng thái nhánh đích.', $result->exitCode, $result->stderr);
+                    $target = trim($repo->runOrFail(['rev-parse', '--verify', $ref])->stdout);
+                } finally {
+                    $removed = $repo->run(['update-ref', '-d', $ref]);
+                    if (!$removed->isSuccess()) error_log('Git GUI: không dọn được ref tạm của bản xem trước (git exit ' . $removed->exitCode . ').');
+                }
             }
         } else {
             $result = $repo->run(['rev-parse', '--verify', 'refs/remotes/' . $remote . '/' . $branch]);

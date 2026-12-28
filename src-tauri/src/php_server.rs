@@ -73,6 +73,7 @@ impl PhpServer {
                 .arg(project.join("../runtime/php.ini"))
                 .env("GIT_GUI_BUNDLED_GIT", project.join("../runtime/git/git"))
                 .env("GIT_GUI_BUNDLED_GH", project.join("../runtime/bin/gh"))
+                .env("PHP_CLI_SERVER_WORKERS", "2")
                 .process_group(0);
         }
 
@@ -93,6 +94,7 @@ impl PhpServer {
                     "GIT_GUI_BUNDLED_GH",
                     runtime_dir.join("gh").join("gh.exe"),
                 )
+                .env_remove("PHP_CLI_SERVER_WORKERS")
                 .creation_flags(CREATE_NO_WINDOW);
         }
 
@@ -101,7 +103,6 @@ impl PhpServer {
             .arg(project.join("frontend/public"))
             .arg(project.join("desktop/router.php"))
             .current_dir(project)
-            .env_remove("PHP_CLI_SERVER_WORKERS")
             .env("PHP_INI_SCAN_DIR", "")
             .env("GIT_GUI_DESKTOP_TOKEN", &token)
             .stdin(Stdio::null())
