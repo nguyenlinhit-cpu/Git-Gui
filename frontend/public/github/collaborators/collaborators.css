@@ -1,9 +1,41 @@
+/*
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE (collaborators/collaborators.css)
+ * ============================================================================
+ * - Quy định giao diện (bố cục, khoảng cách, viền, ảnh đại diện tròn, hộp thoại
+ *   xác nhận và đáp ứng màn hình nhỏ) cho menu "Quản lý" và màn hình quản lý
+ *   cộng tác viên (Collaborators & Invitations) trên GitHub.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được nạp bởi giao diện chính của ứng dụng và dùng cho các phần tử HTML/DOM
+ *   do `collaborators/manage-collaborators.js` điều khiển (`#github-manage-wrap`,
+ *   `#gh-collaborators-panel`, `#gh-collaborators-confirm`).
+ * - Sử dụng các biến màu chủ đề chung (`--border`, `--panel`, `--panel-2`,
+ *   `--text`, `--bg`, `--hover`, `--accent`).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * - Gồm 5 nhóm kiểu dáng chính: (1) Menu thả xuống nút Quản lý, (2) Khung tiêu
+ *   đề + biểu mẫu mời cộng tác viên + thanh lọc, (3) Danh sách thành viên/lời
+ *   mời kèm ảnh đại diện, (4) Hộp thoại xác nhận & viền focus tiếp cận, và
+ *   (5) Responsive cho màn hình hẹp dưới 650px.
+ * ============================================================================
+ */
+
+/* --- 1. Menu thả xuống của nút "Quản lý" ở thanh thao tác bên trái --- */
 .gh-manage-wrap { position: relative; }.gh-manage-wrap > .btn { width: 100%; }.gh-manage-menu { position: absolute; top: calc(100% + 5px); left: 0; right: 0; padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); z-index: 30; box-shadow: 0 8px 24px #0004; }.gh-manage-menu button { display: block; width: 100%; text-align: left; padding: 9px; border: 0; border-radius: 4px; color: var(--text); background: transparent; cursor: pointer; }.gh-manage-menu button:hover { background: var(--hover); }
+
+/* --- 2. Bố cục chính màn hình Collaborators, khung mời người mới và thanh lọc --- */
 .gh-collaborators { max-width: 1000px; margin: 0 auto; padding: 24px 28px 40px; }.gh-collaborators-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }.gh-collaborators h2 { margin: 0; font-size: 22px; }.gh-collaborators h3 { font-size: 14px; margin-top: 24px; }.gh-collaborators-heading p { margin: 6px 0 16px; overflow-wrap: anywhere; }
 .gh-collaborators-add { border: 1px solid var(--border); border-radius: 7px; padding: 16px; margin: 18px 0; }.gh-collaborators-add > label { font-weight: 600; font-size: 13px; }.gh-collaborators-add > div { display: flex; gap: 8px; margin-top: 10px; }.gh-collaborators-add p { font-size: 12px; margin: 10px 0 0; line-height: 1.6; }
 .gh-collaborators input { padding: 8px 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--text); font: inherit; min-width: 0; }#gh-collaborators-username { flex: 1; }.gh-collaborators-toolbar { display: flex; gap: 8px; justify-content: space-between; }.gh-collaborators-toolbar input { flex: 1; }
+
+/* --- 3. Danh sách thành viên/lời mời và ảnh đại diện tròn --- */
 .gh-collaborators-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }.gh-collaborators-list:empty { display: none; }.gh-collaborator-row { display: flex; align-items: center; gap: 10px; padding: 13px 15px; }.gh-collaborator-row + .gh-collaborator-row { border-top: 1px solid var(--border); }.gh-collaborator-identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }.gh-collaborator-identity p { margin: 5px 0 0; font-size: 12px; }
 .gh-collaborator-avatar { display: inline-flex; position: relative; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; overflow: hidden; background: var(--panel-2); }.gh-collaborator-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }.gh-collaborator-pending { color: #d29922; }.gh-collaborators-note { font-size: 12px; line-height: 1.6; margin-top: 24px; }
+
+/* --- 4. Hộp thoại xác nhận và viền focus bàn phím --- */
 .gh-collaborators-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }#gh-collaborators-confirm { width: min(500px, calc(100vw - 32px)); }#gh-collaborators-confirm-message { overflow-wrap: anywhere; line-height: 1.6; }
 .gh-collaborators :focus-visible, .gh-manage-wrap :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* --- 5. Bố cục tự xuống dòng trên màn hình hẹp (<= 650px) --- */
 @media (max-width: 650px) { .gh-collaborators { padding: 16px; }.gh-collaborators-heading, .gh-collaborators-add > div, .gh-collaborators-toolbar { flex-wrap: wrap; }#gh-collaborators-username { flex-basis: 100%; }.gh-collaborator-row { flex-wrap: wrap; }.gh-collaborator-row > button { margin-left: auto; } }

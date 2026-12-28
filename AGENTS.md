@@ -1,12 +1,23 @@
 # AGENTS.md
 
+## Size Limits
+These apply to every source file and folder, new and existing. Generated files and database migrations are exempt. The numbers are warning signs: never split only to hit a number.
+
+- One file has one responsibility. If you cannot describe it in one short sentence, split it.
+- Lines per file: aim for under 300, not counting tests. Over 400, review it.
+- Functions per service file: 1 public main function plus private helpers, ideally no more than 7 in total. Over 10, review it.
+- Repositories and utility files may have more functions if they all serve the same object.
+- Source files per folder: up to 7, tests not counted. From the 8th file, look for a group to move out.
+
 ## Folder Structure
 - Organize by business domain, not by file type.
-- Split a large part into smaller folders. If a subfolder is still large, split it again.
-- "Large" means more than 7 source files (tests not counted), or 2 or more feature groups.
-- Don't split until it is large.
+- A folder is large when it directly holds more than 7 source files, or files from 2 or more unrelated feature groups.
+- Split a large part into smaller folders. If a subfolder is still large, split it again, level by level.
+- Split only when each new folder can have a clear name.
+- Keep each domain's data access and UI code in their own subfolders of that domain.
+- If the framework requires a certain layout, follow the framework and group by domain inside it.
 
-Example:
+Example (shortened, only some services shown):
 
 ```
 src/
@@ -36,7 +47,7 @@ src/
 - Each function has one clear purpose.
 - Reuse existing code before writing new code.
 - Comments explain why, not what.
-- Remove unused and commented-out code.
+- Remove code that your change makes unused. Don't leave commented-out code.
 
 ## Errors and Logging
 - Never silently ignore an error.
@@ -74,7 +85,14 @@ While coding:
 - Ask before adding a library, deleting files or changing the database schema.
 
 After coding:
+- Check the files and folders you touched against the Size Limits.
 - Build and run the tests.
 - Report what changed and what was not verified. Never claim something works without running it.
 - Update `PROGRESS.md`: done, in progress, next.
 - Update `README.md` if setup or usage changed.
+
+## Project Review
+- When a feature is finished, check the whole project against the Size Limits and Folder Structure.
+- If any part is still large, list it and propose how to split it further.
+- Wait for approval before moving files.
+- Split one part at a time, then build and run the tests.

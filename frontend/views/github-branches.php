@@ -1,3 +1,25 @@
+<?php
+/*
+ * ============================================================================
+ * FILE: frontend/views/github-branches.php
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Cung cấp giao diện quản lý các nhánh (Branches) trên một kho GitHub trực
+ *   tuyến: xem danh sách nhánh, lọc tìm nhánh, tạo nhánh mới, gộp nhánh (merge),
+ *   cùng hộp thoại xác nhận cho các thao tác quan trọng (đổi tên, xóa, đặt nhánh mặc định).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được nhúng vào `#view-github` trong `frontend/views/workspace.php`.
+ *   - Được điều khiển bởi `frontend/public/github/manage-branches.js`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   Mặc định panel `#gh-branches-panel` ở trạng thái ẩn (`hidden`). Khi người
+ *   dùng bấm nút "Branch" từ chi tiết kho GitHub, panel hiện ra kèm 2 form ẩn/hiện
+ *   (Tạo nhánh & Gộp nhánh), danh sách nhánh và hộp thoại xác nhận `#gh-branch-dialog`.
+ * ============================================================================
+ */
+?>
+<?php /* Khối chính quản lý nhánh GitHub: thanh nút Tạo/Gộp/Tải lại, form tạo/gộp, ô lọc và danh sách nhánh */ ?>
 <section id="gh-branches-panel" class="gh-branches" hidden aria-labelledby="gh-branches-title">
   <button id="gh-branches-back" class="btn" type="button">← Repository</button>
   <h2 id="gh-branches-title">Branches</h2>
@@ -7,6 +29,7 @@
     <button id="gh-branch-show-merge" class="btn" type="button" aria-expanded="false" aria-controls="gh-branch-merge-form" disabled>Gộp nhánh</button>
     <button id="gh-branches-refresh" class="btn" type="button">↻ Tải lại</button>
   </div>
+<?php /* Form tạo nhánh mới từ một nhánh gốc sẵn có */ ?>
   <form id="gh-branch-create-form" class="gh-branch-form gh-form" hidden>
     <h3>Tạo nhánh mới</h3>
     <label for="gh-branch-new-name">Tên nhánh mới</label>
@@ -15,6 +38,7 @@
     <select id="gh-branch-create-source" required aria-label="Chọn nhánh gốc"></select>
     <button id="gh-branch-create-submit" class="btn btn-commit" type="submit">Tạo nhánh</button>
   </form>
+<?php /* Form gộp thay đổi từ nhánh nguồn sang nhánh đích */ ?>
   <form id="gh-branch-merge-form" class="gh-branch-form gh-form" hidden>
     <h3>Gộp nhánh</h3>
     <label for="gh-branch-merge-source">Nhánh nguồn — lấy thay đổi từ</label>
@@ -26,6 +50,7 @@
   </form>
   <div id="gh-branches-error" class="msg-error" role="alert" hidden></div>
   <div id="gh-branches-result" class="msg-ok" role="status" hidden></div>
+<?php /* Thanh lọc tìm kiếm nhánh và danh sách tất cả các nhánh hiện có */ ?>
   <div class="toolbar gh-branches-toolbar">
     <input id="gh-branches-filter" type="search" aria-label="Tìm trong danh sách nhánh" placeholder="Tìm nhánh…">
     <span id="gh-branches-summary" class="muted" role="status"></span>
@@ -33,6 +58,7 @@
   <ul id="gh-branches-list" class="gh-branches-list"></ul>
 </section>
 
+<?php /* Hộp thoại xác nhận thao tác trên nhánh (đổi tên nhánh, xóa nhánh, gộp nhánh, đổi nhánh mặc định) */ ?>
 <dialog id="gh-branch-dialog" aria-labelledby="gh-branch-dialog-title">
   <form id="gh-branch-confirm-form" class="gh-form">
     <h3 id="gh-branch-dialog-title"></h3>

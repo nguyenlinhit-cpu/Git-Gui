@@ -1,3 +1,25 @@
+/*
+ * ==============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ * - Bảng kiểu nền tảng (Base CSS) của giao diện Codebase Constellation: khai báo
+ *   bảng màu tối vũ trụ (`:root` CSS variables), phông chữ, kiểu chữ mặc định,
+ *   khung Canvas toàn màn hình, thanh công cụ nổi phía trên (`.topbar`), nút bấm
+ *   dùng chung (`.btn`), lưới thống kê (`.stats-grid`) và đường sáng chân trời.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được nạp đầu tiên bởi `./index.html` để cung cấp các biến màu (`--void`,
+ *   `--panel-bg`, `--cyan`, `--mono`...) cho 3 file CSS còn lại (`explorer.css`,
+ *   `inspector.css`, `overlays.css`).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. Định nghĩa biến màu và phông chữ dùng chung trong `:root`.
+ * 2. Đặt khung nền tràn màn hình không cuộn trang, cố định `#graphCanvas` làm lớp nền.
+ * 3. Dựng kiểu thanh công cụ kính mờ (`backdrop-filter: blur`) nổi trên cùng và
+ *    thu gọn tự động trên màn hình hẹp (`@media max-width: 768px`).
+ * ==============================================================================
+ */
+
+/* --- Biến màu sắc và phông chữ dùng chung toàn bộ công cụ Phân tích Mã nguồn --- */
 :root {
   --void: #050914;
   --panel-bg: rgba(9, 14, 27, 0.84);
@@ -14,6 +36,7 @@
   --sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
+/* --- Đặt lại lề mặc định và khóa khung trang toàn màn hình --- */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
@@ -27,8 +50,10 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* --- Tấm Canvas chính phủ kín 100% cửa sổ (tắt chạm cuộn mặc định để tự xử lý kéo/zoom) --- */
 #graphCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
 
+/* --- Thanh công cụ nổi ở giữa phía trên cùng (logo, tìm kiếm, nút thao tác) --- */
 .topbar {
   position: fixed;
   top: 14px;
@@ -47,6 +72,7 @@ html, body {
   max-width: calc(100vw - 28px);
 }
 
+/* Biểu tượng hình thoi xanh phát sáng và tên công cụ Constellation */
 .brand {
   display: flex;
   align-items: center;
@@ -69,6 +95,7 @@ html, body {
   flex-shrink: 0;
 }
 
+/* Ô nhập từ khóa tìm kiếm file/thư mục trên thanh công cụ */
 .search-input {
   background: rgba(5, 9, 20, 0.72);
   border: 1px solid rgba(118, 152, 202, 0.2);
@@ -85,6 +112,7 @@ html, body {
 .search-input:focus { border-color: var(--panel-border-strong); }
 .search-input::placeholder { color: var(--muted); }
 
+/* --- Hệ thống nút bấm dùng chung (thường, nổi bật primary, trong suốt ghost, cỡ siêu nhỏ xs) --- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -108,6 +136,7 @@ html, body {
 .btn-ghost:hover { color: var(--text); background: rgba(118, 152, 202, 0.1); }
 .btn-xs { padding: 2px 7px; font-size: 10.5px; border-radius: 5px; }
 
+/* --- Tiêu đề mục nhỏ và lưới 3 ô số liệu thống kê (dùng ở cả Sidebar lẫn Inspector) --- */
 .section-label {
   font-family: var(--mono);
   font-size: 10.5px;
@@ -130,6 +159,7 @@ html, body {
 .stat-val { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text); }
 .stat-key { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
 
+/* --- Dải ánh sáng trang trí mỏng 2px chạy dọc cạnh dưới cùng màn hình --- */
 .horizon-bar {
   position: fixed;
   left: 0;
@@ -141,6 +171,7 @@ html, body {
   pointer-events: none;
 }
 
+/* --- Tự động thu gọn thanh công cụ trên màn hình nhỏ (< 768px) --- */
 @media (max-width: 768px) {
   .search-input { width: 120px; }
   .brand span { display: none; }

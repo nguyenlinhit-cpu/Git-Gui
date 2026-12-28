@@ -1,5 +1,28 @@
+/*
+ * ==============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ * - Định dạng ngăn kéo Chi tiết (`.inspector`) nổi ở cạnh phải màn hình, gồm:
+ *   + Khung xem và chỉnh sửa mã nguồn (`.code-box`, `.code-editor`), tô sáng
+ *     dòng code có liên kết (`.code-line.linked`) và hiệu ứng chớp vàng (`.flash`).
+ *   + Danh sách các nút liên kết (`.dep-link`) và viên thuốc màu phân biệt
+ *     phương thức HTTP/SQL (`.method-pill.m-get`, `m-post`, `m-delete`...).
+ *   + Thẻ chi tiết điểm cuối API (`.api-card`) và thẻ lược đồ cột bảng CSDL (`.db-card`).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được nạp bởi `./index.html`, kế thừa các biến CSS từ `./base.css`.
+ * - Các class trong file được tạo và bật/tắt bởi `./render_inspector_ui.js` và
+ *   `./render_code_viewer_ui.js`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. Mặc định `.inspector` ẩn (`display: none`), chỉ hiện khi có `.visible` và tự
+ *    nới rộng từ 316px lên 500px khi đang xem file mã nguồn (`.is-file`).
+ * 2. Vùng nội dung `.inspector-scroll` cuộn độc lập trong khi tiêu đề và thống kê giữ nguyên ở trên.
+ * 3. Mỗi loại thẻ (Code, Dependency, API, Database) có bảng màu nhấn riêng dễ phân biệt ngay lập tức.
+ * ==============================================================================
+ */
 /* Right floating Inspector, Code Viewer, DB Schema Card, and API Endpoint Card */
 
+/* --- Khung ngăn kéo Inspector nổi bên phải (chừa chỗ cho Minimap phía dưới) --- */
 .inspector {
   position: fixed;
   right: 14px;
@@ -22,10 +45,12 @@
 .inspector.visible { display: flex; }
 .inspector.is-file { width: 500px; max-width: calc(100vw - 28px); }
 
+/* Phần đầu hiển thị tên nút, nút đóng và đường dẫn phụ */
 .inspector-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .inspector-title { font-family: var(--mono); font-size: 13px; font-weight: 600; color: #f8fafc; word-break: break-all; }
 .inspector-path { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: -6px; word-break: break-all; }
 
+/* Vùng cuộn thân Inspector và thanh cuộn tối mảnh dùng chung cho code & bảng DB */
 .inspector-scroll {
   flex: 1;
   min-height: 0;
@@ -42,6 +67,7 @@
   border-radius: 4px;
 }
 
+/* --- Khung đọc mã nguồn và ô soạn thảo trực tiếp (Code Viewer / Editor) --- */
 .code-section { display: flex; flex-direction: column; min-height: 180px; flex: 1 1 auto; }
 .code-header-actions { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -76,6 +102,7 @@
   tab-size: 2;
 }
 
+/* Từng dòng mã nguồn: đánh dấu nổi dòng có gọi liên kết (.linked) và chớp vàng khi nhảy tới (.flash) */
 .code-line {
   display: flex;
   align-items: flex-start;
@@ -93,6 +120,7 @@
 .code-body { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; color: #cbd5e1; }
 .code-line.linked .code-body { color: #f8fafc; }
 
+/* Huy hiệu liên kết gắn cuối dòng code (vd: [import] → app.js) */
 .code-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 8px; vertical-align: middle; }
 .conn-badge {
   display: inline-flex;
@@ -112,6 +140,7 @@
 .conn-badge:hover { background: rgba(56, 189, 248, 0.35); }
 .conn-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
 
+/* --- Danh sách các liên kết phụ thuộc đi ra / đi vào (.dep-group, .dep-link) --- */
 .dep-group { margin-top: 2px; }
 .dep-link {
   display: flex;
@@ -136,6 +165,7 @@
 .dep-sub { display: block; font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dep-link-lines { color: var(--cyan); font-size: 10px; flex-shrink: 0; }
 
+/* --- Viên thuốc màu (pill) phân biệt phương thức HTTP, SQL và loại liên kết --- */
 .method-pill {
   display: inline-block;
   padding: 1px 5px;
@@ -157,6 +187,7 @@
 .method-pill.m-db { background: rgba(20, 184, 166, 0.18); color: #5eead4; border-color: rgba(20, 184, 166, 0.45); }
 .method-pill.m-code { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.28); }
 
+/* --- Thẻ hiển thị danh sách URL đầy đủ khi chọn nút API Endpoint --- */
 .api-card {
   background: rgba(42, 10, 34, 0.35);
   border: 1px solid rgba(244, 114, 182, 0.32);
@@ -170,6 +201,7 @@
 }
 .api-url-line { color: #fbcfe8; word-break: break-all; }
 
+/* --- Thẻ hiển thị cấu trúc cột, khóa chính PK và khóa ngoại FK khi chọn bảng CSDL --- */
 .db-card {
   background: rgba(7, 34, 38, 0.42);
   border: 1px solid rgba(20, 184, 166, 0.35);

@@ -1,8 +1,40 @@
+/**
+ * ==============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ * - Dựng nội dung cho ngăn kéo Chi tiết (Inspector) trượt ra từ bên phải khi người
+ *   dùng chọn bất kỳ một nút nào trên sơ đồ hoặc cây thư mục.
+ * - Tùy theo loại nút được chọn, bảng Inspector sẽ tự biến hình cho phù hợp:
+ *   1. Thư mục (`folder`): hiện số mục, số cụm con, danh sách file/thư mục bên trong.
+ *   2. Bảng CSDL (`db`): hiện danh sách cột, khóa chính PK, khóa ngoại FK (bấm nhảy sang bảng liên kết)
+ *      và danh sách các file code/SQL truy vấn tới bảng đó.
+ *   3. Điểm cuối API (`api`): hiện danh sách URL đầy đủ, phương thức HTTP và file nào đang gọi tới.
+ *   4. File mã nguồn (`file`): mở rộng bảng, hiện khung đọc/sửa code có gắn huy hiệu liên kết
+ *      cùng 4 nhóm liên kết: DB, API/Form, Phụ thuộc code (gọi đi) và Được gọi từ (gọi đến).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được gọi từ `./main.js` trong hàm `renderInspector()`.
+ * - Gọi `renderCodeViewer` và `formatRefTag` từ `./render_code_viewer_ui.js`.
+ * - Đọc bảng nhãn ngôn ngữ `LANG_STYLE` từ `./node_styles.js`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. Tắt nổi bật cạnh cũ; nếu `node` rỗng thì đóng ngăn kéo và thoát.
+ * 2. Điền tiêu đề, đường dẫn và bật class `.is-file` (mở rộng khung) nếu là nút file.
+ * 3. Rẽ nhánh theo `node.kind` (`folder`, `db`, `api`, `file`) để dựng thẻ thống kê,
+ *    nội dung chính (`codeWrap`) và các nhóm nút liên kết (`depsWrap`) bằng `buildLinkSection`.
+ * ==============================================================================
+ */
 // Renders the right-hand Inspector drawer for Folder, Database Table, API Endpoint, and File nodes.
 
 import { LANG_STYLE } from './node_styles.js';
 import { renderCodeViewer, formatRefTag } from './render_code_viewer_ui.js';
 
+/**
+ * Chức năng: Chọn lớp màu CSS phù hợp cho viên thuốc nhãn (pill) của một kiểu gọi HTTP/SQL/Code.
+ * Đầu vào / Đầu ra: nhận chuỗi `tag` (vd `'GET'`, `'POST'`, `'DELETE'`, `'FK'`, `'import'`) -> trả về tên class CSS (`m-get`, `m-post`...).
+ * Gọi đến đâu: không gọi hàm ngoài (khớp các class định nghĩa trong `./inspector.css`).
+ * Cách hoạt động: đổi sang chữ hoa rồi phân nhóm màu: xanh lá (GET/SELECT), xanh dương (POST/INSERT),
+ *   vàng (PUT/PATCH/UPDATE), đỏ (DELETE), ngọc (FK/VIEW/DDL), hồng (API/WS/CURL), xám (code khác).
+ */
 function methodPillClass(tag) {
   const t = (tag || '').toUpperCase();
   if (t === 'GET' || t === 'SELECT' || t.endsWith(' GET')) return 'm-get';
@@ -14,6 +46,20 @@ function methodPillClass(tag) {
   return 'm-code';
 }
 
+/**
+ * Chức năng: Dựng một nhóm danh sách các nút liên kết (như "PHỤ THUỘC CODE (OUT)" hoặc "ĐƯỢC GỌI TỪ (IN)")
+ *   cho phép rê chuột để làm sáng đường nối và bấm vào để nhảy tới nút đích (hoặc nhảy tới đúng dòng code).
+ * Đầu vào / Đầu ra:
+ * - Nhận: `graph`, `title` (tên nhóm), `items` (mảng mô tả từng liên kết), `onSelectNode` (hàm nhảy sang nút khác).
+ * - Trả về: thẻ DOM `.dep-group` chứa tiêu đề và các nút `.dep-link`.
+ * Gọi đến đâu: gọi `methodPillClass`, tra `graph.nodeMap`, và gắn các callback `item.onHover`,
+ *   `item.onLeave`, `item.onLineClick`, `onSelectNode`.
+ * Cách hoạt động:
+ * - Bước 1: Tạo tiêu đề nhóm kèm số lượng mục.
+ * - Bước 2: Với mỗi mục, tạo nút gồm: nhãn phương thức (`method-pill`), đường dẫn kèm ký hiệu loại nút
+ *   (`◆` thư mục, `⬡` API, `⛁` bảng DB), chú thích phụ (`subtitle`) và danh sách số dòng (`L12, L25`).
+ * - Bước 3: Bấm vào số dòng thì cuộn tới dòng code hiện tại (`onLineClick`), bấm vào cả hàng thì chuyển sang nút đích.
+ */
 function buildLinkSection(graph, title, items, onSelectNode) {
   const box = document.createElement('div');
   box.className = 'dep-group';
@@ -71,6 +117,23 @@ function buildLinkSection(graph, title, items, onSelectNode) {
   return box;
 }
 
+/**
+ * Chức năng: Hiển thị (hoặc ẩn) ngăn kéo Inspector bên phải với đầy đủ thông tin chi tiết của nút đang chọn.
+ * Đầu vào / Đầu ra:
+ * - Nhận đối tượng `{ elements, node, graph, opts, callbacks }`.
+ * - Trả về: không trả về giá trị; cập nhật trực tiếp nội dung và trạng thái hiển thị của `#inspector`.
+ * Gọi đến đâu: gọi `buildLinkSection`, `renderCodeViewer`, `formatRefTag` (`render_code_viewer_ui.js`),
+ *   `LANG_STYLE` (`node_styles.js`) và `callbacks.onHoverEdge / onSelectNode / onSaveCode`.
+ * Cách hoạt động:
+ * - Bước 1: Nếu không có `node` hoặc `graph`, gỡ lớp `.visible` để ẩn bảng.
+ * - Bước 2: Mở bảng, gán tiêu đề & mô tả phụ theo loại nút, xóa sạch nội dung cũ.
+ * - Bước 3: Xử lý theo 4 loại nút:
+ *   + `folder`: hiển thị tổng mục, số cụm con, tầng độ sâu và liệt kê file trực tiếp + thư mục con.
+ *   + `db`: hiển thị hệ quản trị CSDL, danh sách cột (PK/FK bấm nhảy bảng được) và 4 nhóm liên kết FK/SQL.
+ *   + `api`: hiển thị loại API (Nội bộ/Ngoài), HTTP method, các URL đầy đủ (có thoát `<` chống XSS) và file gọi tới.
+ *   + `file`: tách liên kết gọi ra thành DB / API / Code, dựng trình xem & sửa code (`renderCodeViewer`),
+ *     sau đó gắn 4 danh sách liên kết có tính năng bấm số dòng nhảy tới dòng code (`flashLine`).
+ */
 export function renderNodeInspector({ elements, node, graph, opts = {}, callbacks }) {
   const { panel, titleEl, pathEl, metaEl, codeWrap, depsWrap } = elements;
   callbacks.onHoverEdge(null, null);
@@ -91,10 +154,12 @@ export function renderNodeInspector({ elements, node, graph, opts = {}, callback
   codeWrap.innerHTML = '';
   depsWrap.innerHTML = '';
 
+  // Hàm phụ: chỉ thêm nhóm liên kết vào bảng khi có ít nhất 1 phần tử
   const addSection = (title, items) => {
     if (items.length > 0) depsWrap.appendChild(buildLinkSection(graph, title, items, callbacks.onSelectNode));
   };
 
+  // Nhánh 1: Nút thư mục
   if (node.kind === 'folder') {
     const f = graph.folderMap.get(node.id);
     metaEl.innerHTML = `
@@ -107,9 +172,11 @@ export function renderNodeInspector({ elements, node, graph, opts = {}, callback
     return;
   }
 
+  // Lọc sẵn các cạnh phụ thuộc đi ra (outEdges) và đi vào (inEdges) của nút đang xem
   const outEdges = graph.edges.filter(e => e.kind === 'dependency' && e.source === node.id);
   const inEdges = graph.edges.filter(e => e.kind === 'dependency' && e.target === node.id);
 
+  // Nhánh 2: Nút bảng cơ sở dữ liệu (Database Table / View)
   if (node.kind === 'db') {
     const fkIn = inEdges.filter(e => e.edgeType === 'db-fk' || e.edgeType === 'db-view');
     const queries = inEdges.filter(e => e.edgeType === 'sql-query');
@@ -154,6 +221,7 @@ export function renderNodeInspector({ elements, node, graph, opts = {}, callback
     return;
   }
 
+  // Nhánh 3: Nút điểm cuối API (API Endpoint)
   if (node.kind === 'api') {
     metaEl.innerHTML = `
       <div class="stat-cell"><div class="stat-val" style="color:#f472b6">${node.isExternal ? 'Ngoài' : 'Nội bộ'}</div><div class="stat-key">Loại API</div></div>
@@ -162,6 +230,7 @@ export function renderNodeInspector({ elements, node, graph, opts = {}, callback
     `;
     const card = document.createElement('div');
     card.className = 'api-card';
+    // Thoát ký tự `<` để chuỗi URL endpoint không thể chèn thẻ HTML ngoài ý muốn
     card.innerHTML = `<div class="section-label" style="margin:0"><span>ENDPOINT ĐẦY ĐỦ</span></div>` +
       (node.endpoints || []).map(ep => `<div class="api-url-line">${ep.replace(/</g, '&lt;')}</div>`).join('');
     codeWrap.appendChild(card);
@@ -169,6 +238,7 @@ export function renderNodeInspector({ elements, node, graph, opts = {}, callback
     return;
   }
 
+  // Nhánh 4: Nút file mã nguồn — phân loại các cạnh đi ra theo API, DB và Code thường
   const apiOut = outEdges.filter(e => e.isApi || graph.nodeMap.get(e.target)?.kind === 'api');
   const dbOut = outEdges.filter(e => !apiOut.includes(e) && graph.nodeMap.get(e.target)?.kind === 'db');
   const codeOut = outEdges.filter(e => !apiOut.includes(e) && !dbOut.includes(e));

@@ -2,6 +2,42 @@
 
 declare(strict_types=1);
 
+/*
+ * ============================================================================
+ * TỔNG QUAN FILE: ReadGitHubRepository.php
+ * ============================================================================
+ *
+ * 1. CHỨC NĂNG CỦA FILE:
+ *    - Đóng vai trò "trình duyệt xem kho lưu trữ GitHub" thu nhỏ ngay bên trong ứng dụng Git GUI.
+ *    - Cung cấp trọn bộ 4 nghiệp vụ chính của màn hình xem chi tiết repo kiểu GitHub:
+ *      (a) `readOverview()`: tải tổng quan repo (quyền owner/push/fork, mô tả, sao/fork/license,
+ *          danh sách nhánh, số lượng tag, commit mới nhất, cây thư mục/tệp, người đóng góp,
+ *          thanh tỷ lệ ngôn ngữ theo đúng nhánh đang chọn, và nội dung tệp README).
+ *      (b) `readFile()`: đọc nội dung một tệp văn bản bất kỳ trong repo (giới hạn 1 MB,
+ *          tự nhận diện tệp nhị phân để không in ký tự rác).
+ *      (c) `downloadZip()`: tải tệp nén `.zip` của đúng nhánh đang xem (`<repo>-<nhánh>.zip`).
+ *      (d) `cloneBranch()`: tự động chạy `git clone --branch <nhánh> --single-branch` về máy
+ *          kèm cơ chế xác thực tạm thời (không ghi lộ token vào `.git/config`).
+ *
+ * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *    - Được gọi từ `App\Http\ApiController` trong 4 API:
+ *      `GET /api/github/repo`, `GET /api/github/file`, `GET /api/github/zip`, `POST /api/github/clone`.
+ *    - Gọi tới:
+ *      + `GitHubSessionStore::loadToken()` & `loadPublic()` & `path()`: kiểm tra đăng nhập và tên người đang xem.
+ *      + `GitHubApiClient::getJson()` & `downloadBinary()`: đọc dữ liệu JSON và tải ZIP qua HTTP.
+ *      + `GitHubCliClient::apiGetJson()`, `apiGetRaw()`, `readAuthToken()`: đọc dữ liệu/ZIP/token khi dùng phiên `gh-cli`.
+ *      + `App\Git\GitRunner::run()`: thực thi lệnh `git clone` về máy trong `cloneBranch()`.
+ *      + Tệp từ điển `github-languages.json` cùng thư mục: nhận diện ngôn ngữ lập trình và mã màu cho nhánh phụ.
+ *      + `GitHubException`: báo lỗi xác thực (401), dữ liệu sai (400), trùng thư mục (409), tệp quá lớn (413), lỗi mạng/git (502).
+ *
+ * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *    - Mọi hàm đầu vào đều kiểm tra chặt chẽ `owner`, `repo`, `ref`, `path` để ngăn đường dẫn độc hại (`..`, ký tự điều khiển).
+ *    - Với thống kê ngôn ngữ: nhánh mặc định dùng thẳng API `/languages` của GitHub; còn nhánh khác sẽ
+ *      quét cây Git đệ quy (`git/trees/...?recursive=1`), bỏ qua thư mục thư viện (`node_modules/`, `vendor/`...)
+ *      và đối chiếu từ điển Linguist (`github-languages.json`) để phản ánh đúng mã nguồn của riêng nhánh đó.
+ * ============================================================================
+ */
+
 namespace App\GitHub;
 
 use App\Git\GitRunner;
@@ -26,6 +62,15 @@ final class ReadGitHubRepository
     private readonly GitHubSessionStore $store;
     private readonly GitHubCliClient $cli;
 
+    /**
+     * Chức năng: Khởi tạo dịch vụ đọc thông tin repository GitHub với API client, bộ lưu phiên và CLI client.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$client` (tùy chọn), `$store` (tùy chọn), `$cli` (tùy chọn).
+     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `ReadGitHubRepository`).
+     * Gọi đến đâu: Khởi tạo mặc định `GitHubApiClient`, `GitHubSessionStore`, `GitHubCliClient` và gọi `$this->store->path()`.
+     * Cách hoạt động:
+     *   - Tự tạo các thành phần mặc định nếu không được truyền vào, dùng chung thư mục lưu phiên với `$store`.
+     */
     public function __construct(
         ?GitHubApiClient $client = null,
         ?GitHubSessionStore $store = null,
@@ -37,6 +82,19 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Tải toàn bộ dữ liệu trang tổng quan một repository GitHub tại nhánh và đường dẫn thư mục đang chọn.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$owner` (chủ sở hữu), `$repo` (tên repo), `$ref` (nhánh/tag đang xem, `null` để lấy nhánh mặc định), `$path` (thư mục con đang mở, `''` là thư mục gốc).
+     *   - Đầu ra: Mảng dữ liệu đầy đủ gồm `repository` (metadata & quyền `isOwner`/`canPush`/`canFork`), `branch`, `path`, `branches`, `tagsCount`, `latestCommit`, `entries`, `contributors`, `languages`, `readme`.
+     * Gọi đến đâu: `$this->validateSegment()`, `$this->validateRef()`, `$this->validatePath()`, `$this->requireToken()`, `$this->apiGet()`,
+     *   `$this->fetchEntries()`, `$this->fetchLatestCommit()`, `$this->fetchBranches()`, `$this->fetchTagsCount()`,
+     *   `$this->fetchContributors()`, `$this->fetchLanguages()`, `$this->fetchReadme()`, `$this->store->loadPublic()`.
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra hợp lệ `owner`, `repo`, `ref`, `path` và xác nhận phiên đăng nhập.
+     *   - Bước 2: Gọi `repos/<owner>/<repo>` lấy thông tin gốc và xác định nhánh mặc định (`defaultBranch`) cũng như nhánh đang xem (`activeBranch`).
+     *   - Bước 3: Lần lượt lấy danh sách tệp/thư mục (`entries`), commit mới nhất tại đường dẫn, danh sách nhánh, số tag, top 10 contributors, thống kê ngôn ngữ theo nhánh, và README (chỉ khi đang ở thư mục gốc).
+     *   - Bước 4: Tính toán các cờ quyền (`isOwner`, `canPush`, `canFork`) và ghép thành cấu trúc phản hồi hoàn chỉnh cho giao diện.
+     *
      * @return array<string, mixed>
      */
     public function readOverview(string $owner, string $repo, ?string $ref = null, string $path = ''): array
@@ -59,6 +117,7 @@ final class ReadGitHubRepository
         // Các khối sidebar/metadata chỉ cần tải đủ (best-effort để repo rỗng không bị lỗi)
         $branchInfo = $this->fetchBranches($token, $owner, $repo, $activeBranch);
         $branches = $branchInfo['names'];
+        // Tìm SHA của nhánh đang xem để tra Git Tree chính xác khi tính ngôn ngữ cho nhánh không phải mặc định.
         $branchSha = $branchInfo['shas'][$activeBranch]
             ?? ($cleanPath === '' && is_array($latestCommit) && $latestCommit['sha'] !== '' ? $latestCommit['sha'] : null);
         $tagsCount = $this->fetchTagsCount($token, $owner, $repo);
@@ -71,6 +130,7 @@ final class ReadGitHubRepository
             $defaultBranch,
             $branchSha,
         );
+        // Chỉ tải README khi người dùng đang đứng ở thư mục gốc của repository.
         $readme = $cleanPath === '' ? $this->fetchReadme($token, $owner, $repo, $activeBranch, $entries) : null;
 
         $ownerInfo = is_array($repoData['owner'] ?? null) ? $repoData['owner'] : [];
@@ -115,6 +175,18 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Đọc nội dung một tệp cụ thể trong repository GitHub để hiển thị trên trình xem mã nguồn.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$owner`, `$repo`, `$path` (đường dẫn tệp bắt buộc), `$ref` (nhánh/tag, tùy chọn).
+     *   - Đầu ra: Mảng `['name', 'path', 'size', 'isBinary', 'content', 'htmlUrl']` (nếu là tệp nhị phân thì `content` rỗng và `isBinary => true`).
+     * Gọi đến đâu: `$this->validateSegment()`, `$this->validatePath()`, `$this->validateRef()`, `$this->requireToken()`,
+     *   `self::encodeRepoPath()`, `$this->apiGet()`, `GitHubException`.
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra hợp lệ tham số và gọi `GET repos/<owner>/<repo>/contents/<path>?ref=...`.
+     *   - Bước 2: Nếu đường dẫn trỏ tới thư mục -> báo lỗi 400; nếu kích thước vượt quá 1 MB (`MAX_FILE_BYTES`) -> báo lỗi 413.
+     *   - Bước 3: Giải mã nội dung từ Base64 (GitHub luôn trả nội dung tệp mã hóa Base64 có chèn xuống dòng).
+     *   - Bước 4: Kiểm tra ký tự NUL (`"\0"`) để phát hiện tệp nhị phân (ảnh, file thực thi, nén...) rồi trả kết quả sạch.
+     *
      * @return array{name: string, path: string, size: int, isBinary: bool, content: string, htmlUrl: string}
      */
     public function readFile(string $owner, string $repo, string $path, ?string $ref = null): array
@@ -143,6 +215,7 @@ final class ReadGitHubRepository
         }
 
         $raw = '';
+        // GitHub chia chuỗi base64 thành nhiều dòng bằng \n, cần xóa \r/\n trước khi base64_decode.
         if (($data['encoding'] ?? null) === 'base64' && is_string($data['content'] ?? null)) {
             $decoded = base64_decode(str_replace(["\r", "\n"], '', $data['content']), true);
             $raw = is_string($decoded) ? $decoded : '';
@@ -150,6 +223,7 @@ final class ReadGitHubRepository
             $raw = $data['content'];
         }
 
+        // Dấu hiệu chuẩn để nhận diện tệp nhị phân: sự xuất hiện của byte NUL (\0).
         $isBinary = str_contains($raw, "\0");
 
         return [
@@ -163,7 +237,16 @@ final class ReadGitHubRepository
     }
 
     /**
-     * Tải tệp ZIP của đúng nhánh đang chọn với tên tệp `<repo>-<nhánh>.zip`.
+     * Chức năng: Tải tệp nén ZIP của đúng nhánh đang chọn với tên tệp an toàn dạng `<repo>-<nhánh>.zip`.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$owner`, `$repo`, `$ref` (tên nhánh/tag, nếu `null` sẽ tự lấy nhánh mặc định của repo).
+     *   - Đầu ra: Mảng `['filename' => string, 'contentType' => 'application/zip', 'body' => string]` (dữ liệu nhị phân của tệp ZIP).
+     * Gọi đến đâu: `$this->validateSegment()`, `$this->validateRef()`, `$this->requireToken()`, `$this->apiGet()`,
+     *   `self::encodeRepoPath()`, `$this->cli->readAuthToken()`, `$this->cli->apiGetRaw()`, `$this->client->downloadBinary()`, `self::buildBranchLabel()`.
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra hợp lệ tham số và đăng nhập; nếu `$ref` trống thì gọi API lấy `default_branch`.
+     *   - Bước 2: Tạo endpoint `repos/<owner>/<repo>/zipball/<ref>` rồi tải dữ liệu nhị phân (ưu tiên tải qua `downloadBinary` dùng token thực để xử lý tốt chuyển hướng 302; dự phòng `gh api` raw).
+     *   - Bước 3: Đặt tên tệp `<repo>-<nhánh>.zip` qua `buildBranchLabel()` và trả dữ liệu ZIP về controller.
      *
      * @return array{filename: string, contentType: string, body: string}
      */
@@ -183,6 +266,7 @@ final class ReadGitHubRepository
 
         $endpoint = "repos/{$owner}/{$repo}/zipball/" . self::encodeRepoPath($cleanRef);
         if ($token === 'gh-cli') {
+            // Ưu tiên lấy token thực của gh để tải bằng HTTP client (theo 302 ổn định hơn), không được mới dùng `gh api` raw.
             $realToken = $this->cli->readAuthToken();
             $body = $realToken !== null
                 ? $this->client->downloadBinary($realToken, $endpoint)
@@ -199,7 +283,17 @@ final class ReadGitHubRepository
     }
 
     /**
-     * Tự động chạy `git clone --branch <nhánh> --single-branch` về thư mục người dùng chọn.
+     * Chức năng: Tự động chạy `git clone --branch <nhánh> --single-branch` tải đúng nhánh đang xem về thư mục người dùng chọn.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$runner` (`GitRunner`), `$owner`, `$repo`, `$ref` (nhánh cần clone hoặc `null` để lấy nhánh mặc định), `$parentDir` (thư mục cha sẽ chứa bản clone), `$remoteUrlOverride` (URL ghi đè, chủ yếu dùng cho kiểm thử).
+     *   - Đầu ra: Mảng `['path' => string, 'folderName' => string, 'branch' => string, 'repository' => string]`.
+     * Gọi đến đâu: `$this->validateSegment()`, `$this->validateRef()`, `$this->requireToken()`, `$this->apiGet()`,
+     *   `self::buildBranchLabel()`, `$this->cli->readAuthToken()`, `$runner->run()` (`git clone`), `GitHubException`.
+     * Cách hoạt động:
+     *   - Bước 1: Xác thực `owner`, `repo`, `ref`, kiểm tra đăng nhập và kiểm tra `$parentDir` tồn tại.
+     *   - Bước 2: Nếu chưa chỉ định nhánh thì hỏi GitHub lấy `default_branch`, tạo tên thư mục `<repo>-<nhánh>` và báo lỗi 409 nếu đã trùng tên.
+     *   - Bước 3: Nếu đang clone từ `https://github.com/` và có token thật, truyền header xác thực tạm qua `GIT_CONFIG_*` (chỉ tồn tại trong tiến trình clone, không lưu xuống `.git/config`).
+     *   - Bước 4: Chạy `git clone --branch <ref> --single-branch -- <url> <targetPath>` (timeout 120 giây); nếu thất bại thì ẩn chuỗi token thành `***` trước khi báo lỗi 502.
      *
      * @return array{path: string, folderName: string, branch: string, repository: string}
      */
@@ -254,6 +348,7 @@ final class ReadGitHubRepository
 
         if (!$result->isSuccess()) {
             $detail = trim($result->stderr !== '' ? $result->stderr : $result->stdout);
+            // Che dấu token (nếu lỡ xuất hiện trong thông báo lỗi của git) trước khi hiển thị ra giao diện.
             if ($realToken !== null && $realToken !== '') {
                 $detail = str_replace($realToken, '***', $detail);
             }
@@ -272,10 +367,18 @@ final class ReadGitHubRepository
     }
 
     /**
-     * Ghép tên an toàn `<repo>-<nhánh>` cho tệp ZIP và thư mục clone (xử lý ký tự cấm như `/`, `\`, `:`, ...).
+     * Chức năng: Ghép tên an toàn dạng `<repo>-<nhánh>` cho tên tệp ZIP và thư mục clone (thay thế ký tự cấm trong tên tệp hệ điều hành như `/`, `\`, `:`, `*`, `?`...).
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$repo` (tên repository), `$branch` (tên nhánh, ví dụ `feature/login`).
+     *   - Đầu ra: Chuỗi an toàn để đặt tên tệp/thư mục (ví dụ `my-app-feature-login`).
+     * Gọi đến đâu: `preg_replace()`, `trim()`.
+     * Cách hoạt động:
+     *   - Bước 1: Thay tất cả ký tự cấm của Windows/Unix và ký tự điều khiển bằng dấu `-`, rồi gộp nhiều dấu `-` liền nhau thành 1 dấu.
+     *   - Bước 2: Nếu sau khi làm sạch kết quả bị rỗng hoặc là `.`/`..` thì thay bằng `'branch'`, rồi nối `<repo>-<cleanBranch>`.
      */
     public static function buildBranchLabel(string $repo, string $branch): string
     {
+        // Thay mọi ký tự cấm đặt tên tệp (/, \, :, *, ?, ", <, >, |, ký tự điều khiển) bằng '-'.
         $cleanBranch = preg_replace('/[\/\\\\:*?"<>|\x00-\x1f]+/', '-', trim($branch));
         $cleanBranch = is_string($cleanBranch) ? trim(preg_replace('/-+/', '-', $cleanBranch) ?? '', " .-\t\r\n") : '';
         if ($cleanBranch === '' || $cleanBranch === '.' || $cleanBranch === '..') {
@@ -286,6 +389,16 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Lấy danh sách các thư mục và tệp tin con bên trong một đường dẫn cụ thể của nhánh, sắp xếp thư mục đứng trước tệp và theo thứ tự ABC.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$token`, `$owner`, `$repo`, `$branch`, `$path` (`''` là thư mục gốc).
+     *   - Đầu ra: Danh sách các mục `['name', 'path', 'type', 'size']` đã sắp xếp.
+     * Gọi đến đâu: `self::encodeRepoPath()`, `$this->apiGet()`, `usort()`.
+     * Cách hoạt động:
+     *   - Bước 1: Gọi `repos/<owner>/<repo>/contents/<path>?ref=<branch>`. Nếu repo còn trống hoàn toàn (404 ở gốc) thì trả mảng rỗng `[]` thay vì báo lỗi.
+     *   - Bước 2: Chuẩn hóa từng phần tử thành `name`, `path`, `type`, `size`.
+     *   - Bước 3: Sắp xếp bằng `usort()`: đưa tất cả `dir` lên trước `file`, cùng loại thì xếp theo bảng chữ cái không phân biệt hoa thường (`strcasecmp`).
+     *
      * @return list<array{name: string, path: string, type: string, size: int}>
      */
     private function fetchEntries(string $token, string $owner, string $repo, string $branch, string $path): array
@@ -295,6 +408,7 @@ final class ReadGitHubRepository
         try {
             $raw = $this->apiGet($token, $endpoint);
         } catch (GitHubException $ex) {
+            // Repo mới tạo chưa có commit nào sẽ trả 404 ở thư mục gốc -> coi như danh sách trống.
             if ($ex->status === 404 && $path === '') {
                 return [];
             }
@@ -318,6 +432,7 @@ final class ReadGitHubRepository
             ];
         }
 
+        // Sắp xếp giống GitHub web: thư mục (dir) luôn đứng trên tệp (file), cùng nhóm xếp theo tên A->Z.
         usort($entries, static function (array $a, array $b): int {
             $aDir = $a['type'] === 'dir' ? 0 : 1;
             $bDir = $b['type'] === 'dir' ? 0 : 1;
@@ -332,6 +447,15 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Lấy thông tin commit mới nhất trên nhánh đang xem (và giới hạn theo thư mục con nếu đang mở thư mục con).
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$token`, `$owner`, `$repo`, `$branch`, `$path`.
+     *   - Đầu ra: Mảng `['sha', 'shortSha', 'message', 'author', 'authorAvatar', 'date']`, hoặc `null` nếu repo rỗng / không lấy được.
+     * Gọi đến đâu: `$this->apiGet()`.
+     * Cách hoạt động:
+     *   - Bước 1: Gọi `repos/<owner>/<repo>/commits?sha=<branch>&per_page=1` (kèm `&path=...` nếu có); nếu lỗi thì trả `null`.
+     *   - Bước 2: Lấy dòng đầu tiên của lời nhắn commit làm tiêu đề (`subject`), rút gọn mã SHA còn 7 ký tự đầu (`shortSha`), ưu tiên tên đăng nhập GitHub làm `author` rồi trả về.
+     *
      * @return array{sha: string, shortSha: string, message: string, author: string, authorAvatar: string, date: ?string}|null
      */
     private function fetchLatestCommit(string $token, string $owner, string $repo, string $branch, string $path): ?array
@@ -353,6 +477,7 @@ final class ReadGitHubRepository
         $authorObj = is_array($first['author'] ?? null) ? $first['author'] : [];
         $commitAuthor = is_array($commit['author'] ?? null) ? $commit['author'] : [];
         $fullMessage = is_string($commit['message'] ?? null) ? trim($commit['message']) : '';
+        // Chỉ lấy dòng tiêu đề đầu tiên của commit message để hiển thị gọn trên 1 dòng.
         $subject = $fullMessage !== '' ? (explode("\n", $fullMessage, 2)[0]) : '';
 
         return [
@@ -368,6 +493,15 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Lấy danh sách tối đa 100 nhánh của repository kèm mã SHA commit đầu nhánh của từng nhánh.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$token`, `$owner`, `$repo`, `$fallbackBranch` (nhánh đang chọn hiện tại để luôn đảm bảo xuất hiện trong danh sách).
+     *   - Đầu ra: Mảng `['names' => list<string>, 'shas' => array<string, string>]`.
+     * Gọi đến đâu: `$this->apiGet()`.
+     * Cách hoạt động:
+     *   - Bước 1: Gọi `repos/<owner>/<repo>/branches?per_page=100`; nếu lỗi (ví dụ repo rỗng) thì trả danh sách chỉ chứa `$fallbackBranch`.
+     *   - Bước 2: Thu thập tên nhánh và `commit.sha` tương ứng; nếu `$fallbackBranch` chưa có trong danh sách (ví dụ repo có >100 nhánh) thì chèn lên đầu danh sách.
+     *
      * @return array{names: list<string>, shas: array<string, string>}
      */
     private function fetchBranches(string $token, string $owner, string $repo, string $fallbackBranch): array
@@ -396,6 +530,7 @@ final class ReadGitHubRepository
         if ($names === []) {
             return ['names' => [$fallbackBranch], 'shas' => []];
         }
+        // Đảm bảo nhánh hiện đang xem luôn xuất hiện trong hộp chọn nhánh.
         if (!in_array($fallbackBranch, $names, true)) {
             array_unshift($names, $fallbackBranch);
         }
@@ -403,6 +538,15 @@ final class ReadGitHubRepository
         return ['names' => $names, 'shas' => $shas];
     }
 
+    /**
+     * Chức năng: Đếm số lượng tag (tối đa 100) của repository để hiển thị ở thanh thông tin trên cùng.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$token`, `$owner`, `$repo`.
+     *   - Đầu ra: Số nguyên là số lượng tag đếm được (`0` nếu repo chưa có tag hoặc lỗi).
+     * Gọi đến đâu: `$this->apiGet()`.
+     * Cách hoạt động:
+     *   - Gọi `repos/<owner>/<repo>/tags?per_page=100` (best-effort) và trả về độ dài mảng.
+     */
     private function fetchTagsCount(string $token, string $owner, string $repo): int
     {
         try {
@@ -415,6 +559,14 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Lấy danh sách tối đa 10 người đóng góp (contributors) hàng đầu của repository để hiện ở thanh bên.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$token`, `$owner`, `$repo`.
+     *   - Đầu ra: Danh sách các mảng `['login', 'avatarUrl', 'contributions', 'htmlUrl']` (trả `[]` nếu repo rỗng hoặc lỗi).
+     * Gọi đến đâu: `$this->apiGet()`.
+     * Cách hoạt động:
+     *   - Gọi `repos/<owner>/<repo>/contributors?per_page=10` (best-effort), bỏ qua mục thiếu `login` và chuẩn hóa trường dữ liệu.
+     *
      * @return list<array{login: string, avatarUrl: string, contributions: int, htmlUrl: string}>
      */
     private function fetchContributors(string $token, string $owner, string $repo): array
@@ -445,9 +597,16 @@ final class ReadGitHubRepository
     }
 
     /**
-     * Tính phân bố ngôn ngữ theo nhánh đang chọn:
-     * - Nhánh mặc định: dùng `/languages` (Linguist của GitHub).
-     * - Nhánh khác: đọc Git Tree đệ quy của đúng nhánh đó để phản ánh chính xác mã nguồn của nhánh.
+     * Chức năng: Tính phân bố ngôn ngữ lập trình theo đúng nhánh đang chọn để vẽ thanh màu ngôn ngữ ở sidebar.
+     *   - Nhánh mặc định: dùng thẳng endpoint `/languages` (Linguist chính thức của GitHub).
+     *   - Nhánh khác: đọc Git Tree đệ quy của đúng nhánh đó để phản ánh chính xác mã nguồn riêng của nhánh.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$token`, `$owner`, `$repo`, `$activeBranch`, `$defaultBranch`, `$commitSha` (tùy chọn).
+     *   - Đầu ra: Danh sách các ngôn ngữ đã tính phần trăm và gắn mã màu (`name`, `bytes`, `percent`, `color`).
+     * Gọi đến đâu: `$this->fetchLanguagesFromTree()`, `$this->apiGet()`, `self::formatLanguageStats()`.
+     * Cách hoạt động:
+     *   - Bước 1: Nếu đang xem nhánh khác nhánh mặc định -> ưu tiên gọi `fetchLanguagesFromTree()` để tự quét mã nguồn của nhánh đó.
+     *   - Bước 2: Nếu đang ở nhánh mặc định (hoặc quét cây thất bại) -> gọi `repos/<owner>/<repo>/languages`, lọc số byte > 0 và chuẩn hóa qua `formatLanguageStats()`.
      *
      * @return list<array{name: string, bytes: int, percent: float}>
      */
@@ -486,6 +645,16 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Tự tính thống kê dung lượng theo ngôn ngữ cho một nhánh bất kỳ bằng cách đọc toàn bộ Git Tree đệ quy của nhánh đó.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$token`, `$owner`, `$repo`, `$treeRef` (SHA commit hoặc tên nhánh).
+     *   - Đầu ra: Danh sách thống kê ngôn ngữ đã định dạng, hoặc `null` nếu không đọc được cây Git.
+     * Gọi đến đâu: `self::encodeRepoPath()`, `$this->apiGet()`, `self::isVendoredOrMinified()`, `self::detectLanguageFromPath()`, `self::formatLanguageStats()`.
+     * Cách hoạt động:
+     *   - Bước 1: Gọi `repos/<owner>/<repo>/git/trees/<treeRef>?recursive=1` để lấy danh sách mọi tệp (`blob`) và kích thước (`size`) trong nhánh.
+     *   - Bước 2: Bỏ qua thư mục, tệp rỗng và tệp thư viện/nén (`isVendoredOrMinified()`), rồi nhận diện ngôn ngữ từng tệp qua `detectLanguageFromPath()` và cộng dồn số byte.
+     *   - Bước 3: Định dạng thành tỷ lệ phần trăm + màu sắc bằng `formatLanguageStats()`.
+     *
      * @return list<array{name: string, bytes: int, percent: float, color: ?string}>|null
      */
     private function fetchLanguagesFromTree(string $token, string $owner, string $repo, string $treeRef): ?array
@@ -502,6 +671,7 @@ final class ReadGitHubRepository
 
         $bytesByLang = [];
         foreach ($tree as $node) {
+            // Chỉ tính các nút kiểu 'blob' (tệp thật), bỏ qua 'tree' (thư mục) và 'commit' (submodule).
             if (!is_array($node) || ($node['type'] ?? null) !== 'blob') {
                 continue;
             }
@@ -520,6 +690,15 @@ final class ReadGitHubRepository
         return self::formatLanguageStats($bytesByLang);
     }
 
+    /**
+     * Chức năng: Kiểm tra xem một đường dẫn tệp có thuộc thư viện bên thứ ba hoặc mã nén (minified) cần loại trừ khỏi thống kê ngôn ngữ hay không.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$path` (đường dẫn tệp tương đối trong repo).
+     *   - Đầu ra: `true` nếu nên bỏ qua (`.min.js`, `.min.css`, hoặc nằm trong `vendor/`, `node_modules/`, `bower_components/`, `dist/`, `target/`), ngược lại `false`.
+     * Gọi đến đâu: Chỉ dùng các hàm xử lý chuỗi cơ bản của PHP.
+     * Cách hoạt động:
+     *   - Đổi đường dẫn sang chữ thường, chuẩn hóa dấu `/` rồi kiểm tra đuôi tệp nén và các thư mục thư viện phổ biến.
+     */
     private static function isVendoredOrMinified(string $path): bool
     {
         $lower = strtolower(str_replace('\\', '/', $path));
@@ -535,6 +714,17 @@ final class ReadGitHubRepository
         return false;
     }
 
+    /**
+     * Chức năng: Nhận diện tên ngôn ngữ lập trình của một tệp dựa vào tên tệp hoặc phần mở rộng (tra từ điển GitHub Linguist).
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$path` (đường dẫn tệp trong repo).
+     *   - Đầu ra: Tên ngôn ngữ (ví dụ `'PHP'`, `'JavaScript'`, `'Dockerfile'`), hoặc `null` nếu không nhận diện được.
+     * Gọi đến đâu: `self::languageCatalog()`.
+     * Cách hoạt động:
+     *   - Bước 1: Lấy tên tệp (`basename`) viết thường; tra khớp chính xác tên tệp đặc biệt (`Makefile`, `CMakeLists.txt`...) hoặc tiền tố `dockerfile.` / `makefile.`.
+     *   - Bước 2: Quét phần mở rộng kép trước (ví dụ `.blade.php`, `.zig.zon`) để tránh bị phần mở rộng đơn cuối cùng ghi đè nhầm.
+     *   - Bước 3: Cuối cùng mới tra phần mở rộng đơn sau dấu chấm cuối cùng trong bảng `extensions`.
+     */
     private static function detectLanguageFromPath(string $path): ?string
     {
         $catalog = self::languageCatalog();
@@ -573,6 +763,15 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Tải (và lưu cache trong bộ nhớ) bộ từ điển ngôn ngữ & màu sắc từ tệp `github-languages.json`.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: Không có.
+     *   - Đầu ra: Mảng gồm 4 bảng tra cứu: `colors`, `filenames`, `compoundExtensions`, `extensions`.
+     * Gọi đến đâu: `is_file()`, `file_get_contents()`, `json_decode()` trên `__DIR__ . '/github-languages.json'`.
+     * Cách hoạt động:
+     *   - Bước 1: Nếu đã nạp vào biến tĩnh `$languageCatalogCache` trong cùng tiến trình thì trả lại ngay để không phải đọc đĩa lại.
+     *   - Bước 2: Đọc và giải mã `github-languages.json`; nếu thiếu tệp hoặc hỏng JSON thì lưu bộ rỗng làm dự phòng an toàn.
+     *
      * @return array{colors: array<string, string>, filenames: array<string, string>, compoundExtensions: array<string, string>, extensions: array<string, string>}
      */
     private static function languageCatalog(): array
@@ -603,6 +802,15 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Quy đổi bảng `[ngôn ngữ => số byte]` thành danh sách đã sắp xếp giảm dần kèm tỷ lệ phần trăm và mã màu chính thức của GitHub.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$bytesByLang` (mảng `tenNgonNgu => tongSoByte`).
+     *   - Đầu ra: Danh sách các mảng `['name', 'bytes', 'percent', 'color']`.
+     * Gọi đến đâu: `array_sum()`, `arsort()`, `self::languageCatalog()`.
+     * Cách hoạt động:
+     *   - Bước 1: Tính tổng dung lượng; nếu <= 0 thì trả `[]`.
+     *   - Bước 2: Sắp xếp giảm dần theo dung lượng, tính phần trăm làm tròn 1 chữ số thập phân (ngôn ngữ quá nhỏ vẫn hiện tối thiểu `0.1%`) và tra mã màu từ từ điển.
+     *
      * @param array<string, int> $bytesByLang
      * @return list<array{name: string, bytes: int, percent: float, color: ?string}>
      */
@@ -630,6 +838,16 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Tìm và đọc nội dung tệp README (`README`, `README.md`, `README.txt` không phân biệt hoa thường) ở thư mục gốc của repository.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$token`, `$owner`, `$repo`, `$branch`, `$entries` (danh sách tệp ở thư mục gốc đã tải trước).
+     *   - Đầu ra: Mảng `['name' => string, 'content' => string]`, hoặc `null` nếu không có README / quá 128 KB / là tệp nhị phân / rỗng.
+     * Gọi đến đâu: `$this->readFile()`.
+     * Cách hoạt động:
+     *   - Bước 1: Dò trong `$entries` tệp đầu tiên có tên khớp `/^readme(\.md|\.txt)?$/i`.
+     *   - Bước 2: Bỏ qua nếu không thấy hoặc lớn hơn `MAX_README_BYTES` (128 KB).
+     *   - Bước 3: Gọi `readFile()` (best-effort); bỏ qua nếu tệp nhị phân hoặc chỉ toàn khoảng trắng.
+     *
      * @param list<array{name: string, path: string, type: string, size: int}> $entries
      * @return array{name: string, content: string}|null
      */
@@ -662,6 +880,14 @@ final class ReadGitHubRepository
     }
 
     /**
+     * Chức năng: Hàm gọi GET trung gian giúp tự động chọn đúng kênh (`gh api` khi phiên là `'gh-cli'` hoặc `GitHubApiClient::getJson` khi dùng token).
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$token` (token hoặc `'gh-cli'`), `$endpoint` (đường dẫn GitHub REST API).
+     *   - Đầu ra: Mảng dữ liệu JSON đã giải mã.
+     * Gọi đến đâu: `$this->cli->apiGetJson()` hoặc `$this->client->getJson()`.
+     * Cách hoạt động:
+     *   - Rẽ nhánh đơn giản dựa vào `$token === 'gh-cli'`.
+     *
      * @return array<mixed>
      */
     private function apiGet(string $token, string $endpoint): array
@@ -671,6 +897,15 @@ final class ReadGitHubRepository
             : $this->client->getJson($token, $endpoint);
     }
 
+    /**
+     * Chức năng: Đảm bảo người dùng đã đăng nhập GitHub và trả về token phiên (hoặc ném lỗi 401 nếu chưa đăng nhập).
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: Không có.
+     *   - Đầu ra: Chuỗi token không rỗng (hoặc `'gh-cli'`).
+     * Gọi đến đâu: `$this->store->loadToken()`, `GitHubException`.
+     * Cách hoạt động:
+     *   - Gọi `loadToken()`; nếu `null` thì ném lỗi 401 yêu cầu đăng nhập trước.
+     */
     private function requireToken(): string
     {
         $token = $this->store->loadToken();
@@ -681,6 +916,15 @@ final class ReadGitHubRepository
         return $token;
     }
 
+    /**
+     * Chức năng: Kiểm tra tính hợp lệ của một phân đoạn đường dẫn đơn như `owner` hoặc `repo`.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$value` (giá trị người dùng gửi), `$field` (tên trường để báo lỗi rõ ràng).
+     *   - Đầu ra: Chuỗi đã cắt khoảng trắng nếu hợp lệ; sai thì ném `GitHubException` mã 400.
+     * Gọi đến đâu: `GitHubException`.
+     * Cách hoạt động:
+     *   - Chặn chuỗi rỗng, `.`, `..` và mọi ký tự ngoài `[A-Za-z0-9_.-]` để ngăn chèn đường dẫn lạ vào URL API.
+     */
     private function validateSegment(string $value, string $field): string
     {
         $clean = trim($value);
@@ -691,6 +935,15 @@ final class ReadGitHubRepository
         return $clean;
     }
 
+    /**
+     * Chức năng: Kiểm tra tên nhánh hoặc tag (`ref`) đầu vào có an toàn trước khi đưa vào URL API hoặc lệnh `git clone`.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$ref` (chuỗi hoặc `null`).
+     *   - Đầu ra: Chuỗi `ref` đã làm sạch, hoặc `null` nếu không truyền / rỗng; sai định dạng thì ném lỗi 400.
+     * Gọi đến đâu: `GitHubException`.
+     * Cách hoạt động:
+     *   - Chặn khoảng trắng, ký tự điều khiển (`\x00-\x1f`) và chuỗi `..` (vốn là ký tự đặc biệt trong Git revision và path traversal).
+     */
     private function validateRef(?string $ref): ?string
     {
         if ($ref === null) {
@@ -707,6 +960,16 @@ final class ReadGitHubRepository
         return $clean;
     }
 
+    /**
+     * Chức năng: Chuẩn hóa và kiểm tra an toàn đường dẫn tệp/thư mục tương đối bên trong repository.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$path` (đường dẫn tương đối, có thể dùng `\` hoặc `/`).
+     *   - Đầu ra: Đường dẫn chuẩn hóa dùng `/`, không có `/` đầu/cuối (`''` nếu là thư mục gốc); sai thì ném lỗi 400.
+     * Gọi đến đâu: `GitHubException`.
+     * Cách hoạt động:
+     *   - Bước 1: Đổi `\` sang `/` và cắt dấu `/` thừa hai đầu.
+     *   - Bước 2: Chặn ký tự điều khiển và kiểm tra từng đoạn con sau khi tách theo `/` không được rỗng, không phải `.` hay `..`.
+     */
     private function validatePath(string $path): string
     {
         $clean = trim(str_replace('\\', '/', $path), '/');
@@ -716,6 +979,7 @@ final class ReadGitHubRepository
         if (preg_match('/[\x00-\x1f]/', $clean) === 1) {
             throw new GitHubException('Đường dẫn tệp không hợp lệ.', 400);
         }
+        // Chặn mọi phân đoạn rỗng (//) hoặc tương đối (., ..) để ngăn nhảy ra ngoài đường dẫn repo.
         foreach (explode('/', $clean) as $part) {
             if ($part === '' || $part === '.' || $part === '..') {
                 throw new GitHubException('Đường dẫn tệp không hợp lệ.', 400);
@@ -725,6 +989,15 @@ final class ReadGitHubRepository
         return $clean;
     }
 
+    /**
+     * Chức năng: Mã hóa URL từng phân đoạn tên thư mục/tệp nhưng vẫn giữ nguyên dấu `/` ngăn cách (phù hợp với đường dẫn GitHub API).
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$path` (ví dụ `docs/tài liệu/readme.md` hoặc `feature/a b`).
+     *   - Đầu ra: Chuỗi đã mã hóa từng phần (ví dụ `docs/t%C3%A0i%20li%E1%BB%87u/readme.md`).
+     * Gọi đến đâu: `explode()`, `array_map('rawurlencode', ...)`, `implode()`.
+     * Cách hoạt động:
+     *   - Tách theo `/`, áp dụng `rawurlencode` cho từng phần rồi ghép lại bằng `/`.
+     */
     private static function encodeRepoPath(string $path): string
     {
         return implode('/', array_map('rawurlencode', explode('/', $path)));
