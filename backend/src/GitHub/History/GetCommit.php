@@ -24,6 +24,20 @@ final class GetCommit
                 'additions' => (int) ($file['additions'] ?? 0), 'deletions' => (int) ($file['deletions'] ?? 0),
                 'patch' => is_string($file['patch'] ?? null) ? $file['patch'] : null];
         }
-        return ['commit' => $commit, 'files' => $files, 'hasNext' => count($files) === 100 && $page < 30, 'limited' => count($files) === 100 && $page === 30];
+        $parents = null;
+        if (array_key_exists('parents', $data)) {
+            if (!is_array($data['parents']) || !array_is_list($data['parents'])) throw new GitHubException('GitHub trả về danh sách parent không hợp lệ.', 502);
+            $parents = [];
+            foreach ($data['parents'] as $parent) {
+                if (!is_string($parent['sha'] ?? null) || !preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/i', $parent['sha'])) throw new GitHubException('GitHub trả về parent thiếu SHA hợp lệ.', 502);
+                $parents[] = $parent['sha'];
+            }
+        }
+        $stats = null;
+        if (array_key_exists('stats', $data)) {
+            foreach (['additions', 'deletions', 'total'] as $field) if (!is_int($data['stats'][$field] ?? null) || $data['stats'][$field] < 0) throw new GitHubException('GitHub trả về thống kê commit không hợp lệ.', 502);
+            $stats = array_intersect_key($data['stats'], array_flip(['additions', 'deletions', 'total']));
+        }
+        return ['commit' => $commit, 'parents' => $parents, 'stats' => $stats, 'files' => $files, 'hasNext' => count($files) === 100 && $page < 30, 'limited' => count($files) === 100 && $page === 30];
     }
 }

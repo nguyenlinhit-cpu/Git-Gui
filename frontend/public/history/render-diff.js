@@ -6,6 +6,7 @@ function appendDiffRow(body, before, after, changed = false) {
         const number = row.insertCell();
         number.className = 'diff-number';
         number.textContent = entry?.number ?? '';
+        if (entry) { number.dataset.line = String(entry.number); number.dataset.side = style === 'del' ? 'old' : 'new'; }
         const code = row.insertCell();
         code.className = 'diff-code';
         code.textContent = entry?.text ?? '';

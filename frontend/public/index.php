@@ -47,6 +47,7 @@ declare(strict_types=1);
   <script src="github/history/read-history.js" defer></script>
   <script src="github/history/commit-checks.js" defer></script>
   <script src="github/history/commit-detail.js" defer></script>
+  <script src="github/history/commit-files.js" defer></script>
   <script src="github/create-repository.js" defer></script>
   <script src="github/push-commits.js" defer></script>
   <script src="github/manage-branches.js" defer></script>

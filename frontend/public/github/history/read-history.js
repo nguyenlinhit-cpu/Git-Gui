@@ -6,6 +6,7 @@ function resetGitHubHistory() {
     ghHistoryContext?.observer?.disconnect();
     ghHistoryContext=null;
     $('gh-history-page').hidden=true;
+    $('gh-history-page').classList.remove('gh-commit-active');$('gh-history-page').setAttribute('aria-labelledby','gh-history-title');
     $('gh-repo-detail').classList.remove('gh-history-active');
     if($('gh-history-checks-dialog').open)$('gh-history-checks-dialog').close();
 }
@@ -31,15 +32,15 @@ function historyAvatar(commit) {
     return avatar;
 }
 
-async function copyGitHubCommitSha(sha) {
+async function copyGitHubHistoryText(text,status=$('gh-history-copy-status'),errorOutput=$('gh-history-error')) {
     try {
-        if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(sha);
+        if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);
         else {
-            const input=document.createElement('textarea');input.value=sha;input.readOnly=true;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();
+            const input=document.createElement('textarea');input.value=text;input.readOnly=true;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();
             try {if(!document.execCommand('copy'))throw Error('Trình duyệt không cho phép sao chép.');}finally {input.remove();}
         }
-        $('gh-history-copy-status').textContent='Copied '+sha;
-    } catch(error) {showMsg($('gh-history-error'),'Không chép được SHA: '+error.message,true);}
+        status.textContent='Copied '+text;
+    } catch(error) {showMsg(errorOutput,'Không chép được: '+error.message,true);}
 }
 
 function appendGitHubHistoryCommit(context,commit) {
@@ -68,7 +69,7 @@ function appendGitHubHistoryCommit(context,commit) {
     const checks=document.createElement('button');checks.type='button';checks.className='gh-history-checks';checks.textContent='⋯';checks.title='Đang tải trạng thái kiểm tra';checks.setAttribute('aria-label','Xem checks cho '+commit.sha.slice(0,7));checks.addEventListener('click',()=>openGitHubHistoryChecks(commit.sha));meta.append(' · ',checks);content.appendChild(meta);
     const actions=document.createElement('div');actions.className='gh-history-row-actions';
     if(commit.verified) {const verified=document.createElement('span');verified.className='gh-history-verified';verified.textContent='Verified';verified.title=commit.verificationReason||'GitHub verified signature';actions.appendChild(verified);}
-    for(const [label,display,handler] of [['Xem commit '+commit.sha,commit.sha.slice(0,7),()=>openGitHubHistoryCommit(commit.sha)],['Chép SHA đầy đủ','⧉',()=>copyGitHubCommitSha(commit.sha)],['Xem thay đổi commit','‹›',()=>openGitHubHistoryCommit(commit.sha)]]) {
+    for(const [label,display,handler] of [['Xem commit '+commit.sha,commit.sha.slice(0,7),()=>openGitHubHistoryCommit(commit.sha)],['Chép SHA đầy đủ','⧉',()=>copyGitHubHistoryText(commit.sha)],['Xem thay đổi commit','‹›',()=>openGitHubHistoryCommit(commit.sha)]]) {
         const button=document.createElement('button');button.type='button';button.className='gh-history-icon-button'+(display===commit.sha.slice(0,7)?' gh-history-sha':'');button.textContent=display;button.title=label;button.setAttribute('aria-label',label);button.addEventListener('click',handler);actions.appendChild(button);
     }
     row.append(content,actions);list.appendChild(row);

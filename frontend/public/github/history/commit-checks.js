@@ -8,11 +8,14 @@ function renderGitHubHistoryChecksButton(button,data) {
 }
 
 function observeGitHubHistoryChecks(context,sha,button) {
-    context.checksButtons.set(sha,button);
+    const previous=button.dataset.checksSha;
+    if(previous&&previous!==sha)context.checksButtons.get(previous)?.delete(button);
+    if(!context.checksButtons.has(sha))context.checksButtons.set(sha,new Set());
+    context.checksButtons.get(sha).add(button);button.dataset.checksSha=sha;
     const cached=context.checks.get(sha);
     if(cached){renderGitHubHistoryChecksButton(button,cached);return;}
     const seq=context.seq;
-    const enqueue=()=>{if(!isGitHubHistoryCurrent(context,seq))return;context.checksQueue.push({sha,button,seq});drainGitHubHistoryChecks(context);};
+    const enqueue=()=>{if(!isGitHubHistoryCurrent(context,seq))return;context.checksQueue.push({sha,seq});drainGitHubHistoryChecks(context);};
     if(typeof IntersectionObserver==='undefined'){enqueue();return;}
     if(!context.observer)context.observer=new IntersectionObserver(entries=>{
         for(const entry of entries)if(entry.isIntersecting){context.observer.unobserve(entry.target);entry.target.enqueueChecks();}
@@ -30,12 +33,13 @@ function fetchGitHubHistoryChecks(context,sha) {
 
 function drainGitHubHistoryChecks(context) {
     while(context===ghHistoryContext&&!$('gh-history-page').hidden&&!$('gh-repo-detail').hidden&&context.checksActive<3&&context.checksQueue.length) {
-        const {sha,button,seq}=context.checksQueue.shift();
+        const {sha,seq}=context.checksQueue.shift();
         if(seq!==context.seq)continue;
         context.checksActive++;
         fetchGitHubHistoryChecks(context,sha).then(data=>{
             if(!isGitHubHistoryCurrent(context,seq))return;
-            context.checks.set(sha,data);renderGitHubHistoryChecksButton(button,data);
+            context.checks.set(sha,data);
+            for(const target of context.checksButtons.get(sha)||[])renderGitHubHistoryChecksButton(target,data);
             if(context.checksSha===sha&&$('gh-history-checks-dialog').open)renderGitHubHistoryChecksDialog(data);
         }).finally(()=>{if(context.seq===seq){context.checksActive--;drainGitHubHistoryChecks(context);}});
     }
@@ -56,7 +60,7 @@ async function openGitHubHistoryChecks(sha,refresh=false) {
     if(!data||refresh)data=await fetchGitHubHistoryChecks(context,sha);
     if(context!==ghHistoryContext||context.checksSha!==sha||!$('gh-history-checks-dialog').open)return;
     context.checks.set(sha,data);
-    const button=context.checksButtons.get(sha);if(button)renderGitHubHistoryChecksButton(button,data);
+    for(const button of context.checksButtons.get(sha)||[])renderGitHubHistoryChecksButton(button,data);
     renderGitHubHistoryChecksDialog(data);
 }
 $('gh-history-checks-close').addEventListener('click',()=>{$('gh-history-checks-dialog').close();});

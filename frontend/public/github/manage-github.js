@@ -540,14 +540,9 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
                     img.alt = '';
                     li.appendChild(img);
                 }
-                const a = document.createElement('a');
-                a.textContent = c.login;
-                if (c.htmlUrl && /^https:\/\//i.test(c.htmlUrl)) {
-                    a.href = c.htmlUrl;
-                    a.target = '_blank';
-                    a.rel = 'noopener noreferrer';
-                }
-                li.appendChild(a);
+                const name = document.createElement('span');
+                name.textContent = c.login;
+                li.appendChild(name);
                 contribList.appendChild(li);
             }
         }

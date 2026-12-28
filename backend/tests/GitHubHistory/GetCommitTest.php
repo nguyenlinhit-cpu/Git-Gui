@@ -33,6 +33,25 @@ final class GetCommitTest extends TestCase
         }
         self::assertSame([], $this->historyRequests);
     }
+    public function testGlobalStatsAndParentsAreReturnedIndependentlyOfFilePage(): void
+    {
+        $this->historyCommit['parents'] = [['sha' => str_repeat('b', 40)], ['sha' => str_repeat('c', 64)]];
+        $this->historyCommit['stats'] = ['additions' => 2943, 'deletions' => 73, 'total' => 3016];
+        $service = new GetCommit($this->access);$data = $service->run('owner', 'repo', $this->historyCommit['sha']);
+        self::assertSame([str_repeat('b', 40), str_repeat('c', 64)], $data['parents']);self::assertSame(2943, $data['stats']['additions']);self::assertSame(73, $data['stats']['deletions']);
+        $this->historyCommit['parents'] = [];
+        self::assertSame([], $service->run('owner', 'repo', $this->historyCommit['sha'])['parents']);
+    }
+    public function testUnknownMetadataIsNotInventedAndMalformedMetadataIsRejected(): void
+    {
+        $service = new GetCommit($this->access);$data = $service->run('owner', 'repo', $this->historyCommit['sha']);
+        self::assertNull($data['parents']);self::assertNull($data['stats']);
+        foreach ([['parents' => 'bad'], ['parents' => [['sha' => 'main']]], ['stats' => ['additions' => -1, 'deletions' => 0, 'total' => 0]], ['stats' => ['additions' => '1', 'deletions' => 0, 'total' => 1]]] as $invalid) {
+            unset($this->historyCommit['parents'], $this->historyCommit['stats']);$this->historyCommit += $invalid;
+            try {$service->run('owner', 'repo', $this->historyCommit['sha']);self::fail('Malformed metadata accepted');}
+            catch (GitHubException $error) {self::assertSame(502, $error->status);}
+        }
+    }
     public function testApiFailureIsReported(): void
     {
         $this->historyFailures['commits/' . $this->historyCommit['sha']] = 404;
