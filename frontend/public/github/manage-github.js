@@ -9,6 +9,7 @@ let ghAuthenticated = false;
 let ghRepos = [];
 let ghReposLoaded = false;
 let ghReposSeq = 0;
+let ghProfile = null;
 let ghActiveRepo = null; // { owner, repo, branch, path, cloneUrl, htmlUrl, entries }
 let ghDetailSeq = 0;
 
@@ -146,7 +147,8 @@ function renderGitHubRepos() {
         return;
     }
 
-    const q = (filterInput?.value || '').trim().toLowerCase();
+    const query = (filterInput?.value || '').trim().toLowerCase();
+    const q = query.includes('/') || query.startsWith('@') ? '' : query;
     const vis = visSelect?.value || 'all';
     const filtered = ghRepos.filter((r) => {
         if (vis === 'public' && r.private) return false;
@@ -161,7 +163,7 @@ function renderGitHubRepos() {
     if (summaryEl) {
         summaryEl.textContent = q || vis !== 'all'
             ? `Hiển thị ${filtered.length} / ${ghRepos.length} repository`
-            : `Tổng cộng ${ghRepos.length} repository của tài khoản này`;
+            : (ghProfile ? `Đã tải ${ghRepos.length} repository công khai` : `Tổng cộng ${ghRepos.length} repository của tài khoản này`);
     }
 
     listEl.replaceChildren();
@@ -170,7 +172,7 @@ function renderGitHubRepos() {
         emptyEl.hidden = false;
         $('gh-repos-empty-title').textContent = ghRepos.length === 0 ? 'Chưa có repository nào' : 'Không tìm thấy repository phù hợp';
         $('gh-repos-empty-desc').textContent = ghRepos.length === 0
-            ? 'Tài khoản GitHub này chưa tạo repository nào.'
+            ? (ghProfile ? 'Không có repository công khai để hiển thị.' : 'Tài khoản GitHub này chưa tạo repository nào.')
             : 'Thử đổi từ khóa tìm kiếm hoặc bộ lọc Public/Private.';
         return;
     }
@@ -240,6 +242,9 @@ function formatBytes(size) {
 }
 
 function showGitHubReposList() {
+    if (typeof resetGitHubFork === 'function') resetGitHubFork();
+    if (typeof syncGitHubRepoActions === 'function') syncGitHubRepoActions(null);
+    if (typeof closeGitHubSuggestions === 'function') closeGitHubSuggestions();
     if(typeof resetGitHubCollaborators==='function')resetGitHubCollaborators();
     $('github-manage-btn').disabled=true;
     if(typeof resetGitHubHistory==='function')resetGitHubHistory();
@@ -409,6 +414,10 @@ function showGitHubCloneSuccess(clone) {
 }
 
 async function openGitHubRepo(owner, repo, ref = null, path = '') {
+    if (typeof resetGitHubFork === 'function') resetGitHubFork();
+    if (typeof syncGitHubRepoActions === 'function') syncGitHubRepoActions(null);
+    if (typeof closeGitHubSuggestions === 'function') closeGitHubSuggestions();
+    ghReposSeq++;
     if(typeof resetGitHubCollaborators==='function')resetGitHubCollaborators();
     $('github-manage-btn').disabled=true;
     if(typeof resetGitHubHistory==='function')resetGitHubHistory();
@@ -455,10 +464,13 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
             cloneUrl: info.cloneUrl,
             htmlUrl: info.htmlUrl,
             entries: Array.isArray(data.entries) ? data.entries : [],
+            isOwner: info.isOwner === true,
+            canFork: info.canFork !== false,
         };
         $('github-manage-btn').disabled = false;
         $('github-branch-btn').disabled = false;
         $('github-issue-btn').disabled = false;
+        if (typeof syncGitHubRepoActions === 'function') syncGitHubRepoActions(ghActiveRepo);
         if (typeof refreshGitHubPushStatus === 'function') refreshGitHubPushStatus();
 
         // Header
@@ -649,6 +661,7 @@ async function openGitHubFile(owner, repo, branch, filePath) {
 }
 
 async function loadGitHubRepos(force = false) {
+    if (ghAuthenticated && ghProfile) return loadGitHubProfile(ghProfile.login);
     if (!ghAuthenticated) {
         ghRepos = [];
         ghReposLoaded = false;
@@ -683,13 +696,14 @@ async function loadGitHubRepos(force = false) {
         if (summaryEl) summaryEl.textContent = 'Không tải được danh sách repository.';
         showMsg($('gh-repos-error'), err.message, true);
     } finally {
-        if (refreshBtn) refreshBtn.disabled = !ghAuthenticated;
+        if (refreshBtn && seq === ghReposSeq) refreshBtn.disabled = !ghAuthenticated;
     }
 }
 
 function renderGitHubState(github) {
     const loggedIn = Boolean(github && github.authenticated && github.user);
     ghAuthenticated = loggedIn;
+    if (typeof syncGitHubDiscovery === 'function') syncGitHubDiscovery();
     $('badge-github').hidden = !loggedIn;
     $('github-logged-out').hidden = loggedIn;
     $('github-logged-in').hidden = !loggedIn;
@@ -701,6 +715,7 @@ function renderGitHubState(github) {
     $('github-edit-client-btn').hidden = cliAvailable || !deviceReady || hasEnvClient || ghEditingClientId;
 
     if (!loggedIn) {
+        if (typeof resetGitHubDiscovery === 'function') resetGitHubDiscovery();
         showGitHubReposList();
         $('gh-create-form').reset();
         $('gh-create-description-count').textContent = '0 / 350 characters';
@@ -837,14 +852,17 @@ $('github-find-repo').addEventListener('click', () => {
     $('gh-repos-filter').focus();
 });
 
-$('gh-repos-filter').addEventListener('input', renderGitHubRepos);
 $('gh-repos-visibility').addEventListener('change', renderGitHubRepos);
-$('gh-repos-refresh').addEventListener('click', () => {
-    loadGitHubRepos(true)
-        .then(() => setStatus('ok', 'Đã tải lại danh sách repository GitHub.'))
-        .catch(() => {});
+$('gh-repos-refresh').addEventListener('click', async () => {
+    await loadGitHubRepos(true);
+    const error = $('gh-repos-error');
+    setStatus(error.hidden ? 'ok' : 'error', error.hidden ? 'Đã tải lại danh sách repository GitHub.' : error.textContent);
 });
-$('gh-detail-back').addEventListener('click', showGitHubReposList);
+$('gh-detail-back').addEventListener('click', () => {
+    showGitHubReposList();
+    if (ghProfile && !ghRepos.length) loadGitHubProfile(ghProfile.login);
+    else if (!ghProfile && !ghReposLoaded) loadGitHubRepos();
+});
 $('gh-detail-branch').addEventListener('change', () => {
     if (!ghActiveRepo) return;
     openGitHubRepo(ghActiveRepo.owner, ghActiveRepo.repo, $('gh-detail-branch').value, '');

@@ -145,10 +145,11 @@
               <button id="github-logout-btn" class="btn btn-danger" type="button" style="width:100%;">Đăng xuất</button>
             </div>
             <div id="github-repo-actions" class="gh-form" hidden>
-              <button id="github-push-btn" class="btn btn-primary" type="button" disabled title="Chưa có commit để push">Push</button>
-              <button id="github-branch-btn" class="btn" type="button" disabled title="Mở repository để quản lý nhánh">Branch</button>
+              <button id="github-push-btn" class="btn btn-primary" type="button" hidden disabled title="Chưa có commit để push">Push</button>
+              <button id="github-branch-btn" class="btn" type="button" hidden disabled title="Mở repository để quản lý nhánh">Branch</button>
               <button id="github-issue-btn" class="btn" type="button" disabled title="Mở repository để xem Issues và Labels">Issue</button>
-              <div id="github-manage-wrap" class="gh-manage-wrap"><button id="github-manage-btn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" disabled title="Quản lý repository">Manage ▾</button><div id="github-manage-menu" class="gh-manage-menu" role="menu" hidden><button id="github-collaborators-btn" type="button" role="menuitem">Collaborators</button></div></div>
+              <button id="github-fork-btn" class="btn" type="button" disabled hidden>Fork</button>
+              <div id="github-manage-wrap" class="gh-manage-wrap" hidden><button id="github-manage-btn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" disabled title="Quản lý repository">Manage ▾</button><div id="github-manage-menu" class="gh-manage-menu" role="menu" hidden><button id="github-collaborators-btn" type="button" role="menuitem">Collaborators</button></div></div>
             </div>
           </div>
 
@@ -250,17 +251,29 @@
       <section id="view-github" class="view-pane is-hidden">
         <?php require __DIR__ . '/github/issues/index.php'; ?>
         <?php require __DIR__ . '/github/collaborators/index.php'; ?>
+        <?php require __DIR__ . '/github/forks/index.php'; ?>
         <?php require __DIR__ . '/github-branches.php'; ?>
         <?php require __DIR__ . '/github-push.php'; ?>
         <?php require __DIR__ . '/github-create.php'; ?>
         <div id="gh-repos-panel">
+          <div id="gh-profile" class="gh-profile" hidden></div>
           <div class="gh-repos-header">
             <div>
-              <h3 class="gh-repos-title">Repository GitHub của bạn</h3>
+              <h3 id="gh-repos-title" class="gh-repos-title">Repository GitHub của bạn</h3>
               <div id="gh-repos-summary" class="muted">Đăng nhập GitHub ở cột bên trái để xem danh sách repository.</div>
             </div>
             <div class="gh-repos-controls toolbar" style="margin:0;">
-              <input id="gh-repos-filter" type="search" placeholder="Tìm repository..." style="width:210px;">
+              <button id="gh-profile-back" class="btn" type="button" hidden>Repo của tôi</button>
+              <form id="gh-discovery-form" class="gh-discovery-form" role="search">
+                <div class="gh-discovery-field">
+                  <input id="gh-repos-filter" class="filter-input" type="search" placeholder="Tên repo, username hoặc link GitHub…" aria-label="Tìm repository, tài khoản hoặc link GitHub" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="gh-discovery-options" aria-expanded="false" aria-describedby="gh-discovery-hint">
+                  <div id="gh-discovery-popup" class="gh-discovery-popup" hidden>
+                    <div id="gh-discovery-status" class="muted" role="status"></div>
+                    <div id="gh-discovery-options" role="listbox" aria-label="Gợi ý repository và tài khoản"></div>
+                  </div>
+                </div>
+                <button id="gh-discovery-submit" class="btn btn-primary" type="submit">Tìm</button>
+              </form>
               <select id="gh-repos-visibility" aria-label="Lọc chế độ hiển thị">
                 <option value="all">Tất cả</option>
                 <option value="public">Public</option>
@@ -269,6 +282,7 @@
               <button id="gh-repos-refresh" class="btn" type="button">↻ Tải lại</button>
             </div>
           </div>
+          <p id="gh-discovery-hint" class="muted gh-discovery-hint">Nhập tên để lọc và xem gợi ý GitHub; dùng owner/repo hoặc @username rồi Enter để mở trực tiếp.</p>
           <div id="gh-repos-error" class="msg-error" hidden></div>
           <div id="gh-repos-empty" class="empty-state" hidden>
             <div class="empty-card">
@@ -278,6 +292,7 @@
             </div>
           </div>
           <ul id="gh-repos-list" class="gh-repos-grid" hidden></ul>
+          <button id="gh-profile-more" class="btn" type="button" hidden>Tải thêm repo</button>
         </div>
 
         <div id="gh-repo-detail" hidden>

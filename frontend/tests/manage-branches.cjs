@@ -127,5 +127,6 @@ const actions=name=>row(name).children.find(item=>item.className==='gh-branch-ro
     vm.runInContext('resetGitHubBranches()',context);
     resolveLoad.resolve(state);await pending;
     assert.equal($('gh-branches-panel').hidden,true);
+    context.ghActiveRepo.isOwner=false;$('gh-branches-panel').hidden=true;$('github-branch-btn').click();assert.equal($('gh-branches-panel').hidden,true);
     console.log('PASS: branch view, filter, create, directional merge confirmation/error, rename, delete confirmation/cancel, duplicate submit, permissions and stale responses');
 })().catch(error=>{console.error(error);process.exitCode=1;});

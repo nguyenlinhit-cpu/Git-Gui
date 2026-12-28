@@ -71,6 +71,8 @@ final class ApiController
         '/api/github/commit-checks' => 'githubCommitChecks',
         '/api/github/commits' => 'githubCommits',
         '/api/github/repos' => 'githubRepos',
+        '/api/github/discover' => 'githubDiscover',
+        '/api/github/profile' => 'githubProfile',
         '/api/github/issues' => 'githubIssues',
         '/api/github/issue' => 'githubIssue',
         '/api/github/issues/options' => 'githubIssueOptions',
@@ -98,6 +100,9 @@ final class ApiController
         '/api/github/push' => 'githubPush',
         '/api/github/create' => 'githubCreate',
         '/api/github/repo-options' => 'githubRepoOptions',
+        '/api/github/fork-options' => 'githubForkOptions',
+        '/api/github/forks/create' => 'githubCreateFork',
+        '/api/github/forks/status' => 'githubForkStatus',
         '/api/github/repo' => 'githubRepo',
         '/api/github/file' => 'githubFile',
         '/api/github/clone' => 'githubClone',
@@ -127,6 +132,8 @@ final class ApiController
         private readonly ?\App\GitHub\CreateGitHubRepository $githubRepoCreator = null,
         private readonly ?\App\GitHub\Branches\BranchRepository $githubBranchRepository = null,
         private readonly ?\App\GitHub\Repository\RepositoryAccess $githubRepositoryAccess = null,
+        private readonly ?\App\GitHub\Discovery\DiscoveryRepository $githubDiscovery = null,
+        private readonly ?\App\GitHub\Forks\ForkRepository $githubForks = null,
     ) {
     }
 
@@ -572,6 +579,43 @@ final class ApiController
         $service = $this->githubRepos ?? new ListGitHubRepositories();
 
         return ['repos' => $service->run()];
+    }
+
+    public function githubDiscover(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Discovery\SearchGitHub($this->githubDiscovery ?? new \App\GitHub\Discovery\DiscoveryRepository()))->run($this->request->query('q') ?? '');
+    }
+
+    public function githubForkOptions(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Forks\GetForkOptions($this->githubForks ?? new \App\GitHub\Forks\ForkRepository()))->run($this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCreateFork(): array
+    {
+        $this->request->requireMethod('POST');
+        return (new \App\GitHub\Forks\CreateFork($this->githubForks ?? new \App\GitHub\Forks\ForkRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('destination') ?? '',
+            $this->request->bodyString('name') ?? '', $this->request->bodyString('description') ?? '', $this->request->bodyBool('defaultBranchOnly'));
+    }
+
+    public function githubForkStatus(): array
+    {
+        $this->request->requireMethod('GET');
+        $id = $this->request->query('id') ?? '';
+        if (!ctype_digit($id) || strlen($id) > 15) throw new HttpException('ID fork không hợp lệ.', 400);
+        return (new \App\GitHub\Forks\GetForkStatus($this->githubForks ?? new \App\GitHub\Forks\ForkRepository()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', $this->request->query('destination') ?? '', $this->request->query('name') ?? '', (int) $id);
+    }
+
+    public function githubProfile(): array
+    {
+        $this->request->requireMethod('GET');
+        $page = $this->request->query('page') ?? '1';
+        if (!ctype_digit($page) || strlen($page) > 5) throw new HttpException('Trang danh sách repo không hợp lệ.', 400);
+        return (new \App\GitHub\Discovery\GetProfile($this->githubDiscovery ?? new \App\GitHub\Discovery\DiscoveryRepository()))->run($this->request->query('login') ?? '', (int) $page);
     }
 
     public function githubPushStatus(): array

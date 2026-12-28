@@ -577,6 +577,12 @@ SH
         ))->githubRepo();
 
         self::assertSame('Git-Gui', $overview['repository']['name']);
+        self::assertTrue($overview['repository']['isOwner']);
+        self::assertFalse($overview['repository']['canFork']);
+        $store->save('ghp_reader_token', ['login' => 'visitor'], '2026-12-27T10:00:00Z');
+        $visitorOverview = $reader->readOverview('linh', 'Git-Gui');
+        self::assertFalse($visitorOverview['repository']['isOwner']);
+        self::assertTrue($visitorOverview['repository']['canFork']);
         self::assertSame('MIT License', $overview['repository']['license']);
         self::assertSame('main', $overview['branch']);
         self::assertSame(['main', 'features', 'UX/UI-(-zig)'], $overview['branches']);

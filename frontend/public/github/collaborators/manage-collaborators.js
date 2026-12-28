@@ -66,13 +66,13 @@ function openGitHubCollaboratorConfirmation(kind,item) {
 }
 
 $('github-manage-btn').addEventListener('click',()=>{
-    if(!ghAuthenticated||!ghActiveRepo)return;
+    if(!ghAuthenticated||!ghActiveRepo||ghActiveRepo.isOwner===false)return;
     const open=$('github-manage-menu').hidden;$('github-manage-menu').hidden=!open;$('github-manage-btn').setAttribute('aria-expanded',String(open));if(open)$('github-collaborators-btn').focus();
 });
 $('github-manage-wrap').addEventListener('keydown',event=>{if(event.key==='Escape'){closeGitHubManageMenu();$('github-manage-btn').focus();}});
 document.addEventListener('click',event=>{if(!$('github-manage-wrap').contains(event.target))closeGitHubManageMenu();});
 $('github-collaborators-btn').addEventListener('click',()=>{
-    if(!ghAuthenticated||!ghActiveRepo)return;
+    if(!ghAuthenticated||!ghActiveRepo||ghActiveRepo.isOwner===false)return;
     resetGitHubCollaborators();
     for(const reset of [typeof resetGitHubHistory==='function'?resetGitHubHistory:null,typeof resetGitHubIssues==='function'?resetGitHubIssues:null,typeof resetGitHubBranches==='function'?resetGitHubBranches:null,typeof resetGitHubPush==='function'?resetGitHubPush:null])if(reset)reset();
     for(const id of ['gh-repo-detail','gh-push-panel','gh-create-panel','gh-repos-panel'])$(id).hidden=true;

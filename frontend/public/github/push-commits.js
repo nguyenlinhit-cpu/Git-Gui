@@ -50,7 +50,7 @@ async function refreshGitHubPushStatus() {
     const seq = ++ghPushStatusSeq;
     const button = $('github-push-btn');
     button.disabled = true;
-    if (!repoCwd || !ghActiveRepo || !ghAuthenticated) {
+    if (!repoCwd || !ghActiveRepo || ghActiveRepo.isOwner === false || !ghAuthenticated) {
         button.title = 'Mở repo trên máy và đăng nhập GitHub trước khi push.';
         return;
     }
@@ -109,7 +109,7 @@ async function loadGitHubPushPreview() {
 }
 
 $('github-push-btn').addEventListener('click', () => {
-    if (!repoCwd || !ghActiveRepo || ghPushBusy) return;
+    if (!repoCwd || !ghActiveRepo || ghActiveRepo.isOwner === false || ghPushBusy) return;
     if (typeof resetGitHubCollaborators === 'function') resetGitHubCollaborators();
     if (typeof resetGitHubHistory === 'function') resetGitHubHistory();
     if (typeof resetGitHubIssues === 'function') resetGitHubIssues();

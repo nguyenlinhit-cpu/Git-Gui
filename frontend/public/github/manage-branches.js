@@ -190,7 +190,7 @@ async function mutateGitHubBranch(action, payload, context, dialog = false) {
 }
 
 $('github-branch-btn').addEventListener('click', () => {
-    if (!ghAuthenticated || !ghActiveRepo || ghBranchBusy) return;
+    if (!ghAuthenticated || !ghActiveRepo || ghActiveRepo.isOwner === false || ghBranchBusy) return;
     if (typeof resetGitHubCollaborators === 'function') resetGitHubCollaborators();
     if (typeof resetGitHubHistory === 'function') resetGitHubHistory();
     if (typeof resetGitHubIssues === 'function') resetGitHubIssues();
