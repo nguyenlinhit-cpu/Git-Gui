@@ -6,6 +6,7 @@ const vm = require('node:vm');
 let physicsCalls = 0;
 let scheduledFrames = 0;
 let hullCalls = 0;
+const frames = [];
 const source = fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export class ConstellationGraph', 'class ConstellationGraph')
     + '\nthis.Graph = ConstellationGraph;';
@@ -19,7 +20,7 @@ const context = vm.createContext({
     stepClusterPhysics() { physicsCalls++; },
     renderConstellationCanvas() {},
     renderMinimap() {},
-    requestAnimationFrame() { scheduledFrames++; },
+    requestAnimationFrame(callback) { scheduledFrames++; frames.push(callback); },
 });
 vm.runInContext(source, context);
 
@@ -104,4 +105,55 @@ for (let i = 0; i < 100; i++) events.get('pointermove')({clientX: i, clientY: i}
 assert.equal(hitTests, 0, 'hover hit testing waits for the next frame');
 interactive._loop();
 assert.equal(hitTests, 1, 'a burst of hover events performs one hit test');
+frames.length = 0;
+interactive.framePending = false;
+let capturedPointer = null;
+const selections = [];
+const selected = interactive.graph.nodes[1];
+Object.assign(interactive.canvas, {
+    setPointerCapture(id) { capturedPointer = id; },
+    hasPointerCapture(id) { return capturedPointer === id; },
+    releasePointerCapture(id) {
+        capturedPointer = null;
+        events.get('lostpointercapture')({pointerId: id});
+    },
+});
+interactive.callbacks.onSelect = (node, opts) => {
+    assert.equal(capturedPointer, null, 'Inspector opens after pointer capture is released');
+    assert.equal(interactive.draggingNode, null);
+    assert.equal(interactive.isPanning, false);
+    selections.push({node, opts});
+};
+interactive._hitTest = () => selected;
+const pointer = {button: 0, pointerId: 7, clientX: 100, clientY: 100};
+const flushFrame = () => frames.splice(0).forEach(callback => callback());
+events.get('pointerdown')(pointer);
+assert.equal(capturedPointer, 7);
+events.get('pointerup')(pointer);
+assert.equal(capturedPointer, null, 'pointerup explicitly releases the canvas before opening Inspector');
+assert.equal(selections.length, 0, 'selection does not synchronously rebuild Inspector inside pointerup');
+flushFrame();
+assert.equal(selections.length, 1);
+assert.equal(selections[0].node, selected);
+events.get('pointerdown')(pointer);
+events.get('pointerup')(pointer);
+flushFrame();
+assert.equal(selections.at(-1).node, null, 'clicking a selected node closes Inspector');
+events.get('pointerdown')(pointer);
+events.get('pointercancel')(pointer);
+flushFrame();
+assert.equal(capturedPointer, null);
+assert.equal(selections.length, 2, 'cancelled input does not open Inspector');
+const latest = interactive.graph.nodes[2];
+interactive.selectNodeById(selected.id);
+interactive.selectNodeById(latest.id, {focusLine: 19});
+assert.equal(selections.length, 2);
+flushFrame();
+assert.equal(selections.length, 3, 'rapid selections only render the latest Inspector');
+assert.equal(selections.at(-1).node, latest);
+assert.equal(selections.at(-1).opts.focusLine, 19);
+interactive.selectNodeById(selected.id);
+interactive.setGraph(buildGraph(854));
+flushFrame();
+assert.equal(selections.length, 3, 'a replaced graph discards pending Inspector rendering');
 console.log('PASS: large graphs skip blocking physics, collapse descendants, and stop idle redraws');

@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Tách dựng Inspector khỏi sự kiện chọn node: nhả pointer capture rõ ràng ở pointerup/cancel/lostcapture, dọn trạng thái kéo trước khi gọi UI và đưa callback chọn sang RAF; bỏ callback cũ khi chọn nhanh hoặc thay graph. Regression xác nhận release trước callback, toggle đóng Inspector, cancel không mở Inspector, chỉ render lựa chọn mới nhất và không render graph cũ. 19 bộ frontend và 10 lượt bấm node/đóng Inspector bằng XTest trên native app/Xvfb qua; bản nền X11 cũng không treo nên chưa chứng minh nguyên nhân của phiên Wayland. Build Nix chưa hoàn tất: lần đầu bị ngắt (interrupted by the user), lần chạy lại kết thúc mã 143 trong lúc biên dịch desktop; dist/git-gui-nix vẫn trỏ bản cũ. Chưa thử lại thao tác trực tiếp của người dùng trên Wayland. Chạy lại theo yêu cầu: 19 bộ frontend qua; native X11/XTest 10 vòng click node/đóng Inspector qua, 12 got/lost capture cân bằng và captureAfterUp=false. Native Wayland mặc định với source mới, mở repo qua loadCheck: 21 lượt chọn tệp bằng JavaScript kết hợp cuộn Inspector/zoom trong 25 giây, max frame 211 ms, max timer lag 183 ms, không stall; không phải click chuột thật trên Wayland. Build lại vẫn kết thúc 143 khi biên dịch tao/WebKit, chưa tạo gói mới.
+
 - Sửa khóa desktop chặn nhầm các POST chỉ đọc: chọn thư mục, Analysis analyze/export, preview Markdown và Push Preview được đi qua khi khóa ghi bận; thao tác ghi thật vẫn 409 và kiểm tra token vẫn chạy trước. Mở file khóa với close-on-exec để không truyền descriptor vào tiến trình con. ReadPushPreview dùng ref ngẫu nhiên riêng cho mỗi lần fetch và dọn trong finally, tránh hai preview hoặc preview/Push ghi đè snapshot đích. Regression HTTP giữ khóa ngoài xác nhận các POST đọc tới được validation (400 thay vì 409), picker vẫn dùng được, ghi thật 409/token sai 403/khóa nhả khi lỗi. Regression hai fetch xen kẽ trên cùng repo, hai remote cùng nhánh xác nhận đúng SHA riêng và không còn ref tạm. 28 test Push (124 assertions), regression desktop, PHP lint, build Nix qua `installCheckPhase`, diff check và đồng bộ Linux/Nix qua. Chưa thử lại trên phiên GitHub thật; không đổi JS nên không chạy lại frontend.
 
 - Sửa backend desktop chặn mọi request khi đang Push/tác vụ dài: bật 2 PHP CLI worker trên Unix, giữ Windows không đặt worker vì PHP Windows không hỗ trợ. Desktop router dùng khóa ghi riêng theo phiên (0600), lấy khóa nonblocking cho POST/PUT/PATCH/DELETE; ghi đồng thời trả 409, request lỗi nhả khóa bằng finally, giữ kiểm tra token trước khóa. Regression `python3 desktop/tests/check-concurrency.py`: tác vụ chậm 3 giây trước sửa chặn đọc ~2,991 giây; sau sửa GET check ~57 ms, ghi song song 409, token sai 403, lỗi input 400 không giữ khóa. Build Nix qua 2 test Rust và `installCheckPhase`; mở chính native app mới trong Xvfb/X11 xác minh env 2 worker và GET check ~55 ms khi tác vụ chậm vẫn chạy. PHP lint/diff check qua, đồng bộ router bản Linux và README. Chưa push GitHub thật/kiểm tra macOS hoặc Windows; không chạy lại PHPUnit/frontend vì không đổi nghiệp vụ hoặc JS. Binary native mới nằm trong gói Nix, chưa build lại tar Linux.
@@ -215,3 +217,32 @@ Thêm Highlight.js 11.0.1 chạy offline và CSS bảng màu Dracula cho Code v�
 Đã build lại gói release Linux x86_64 chứa icon vscode-icons và tô cú pháp Dracula. Kiểm tra danh sách archive xác nhận có icon, Highlight.js, CSS Dracula, Git và Zenity. Chưa chạy WebView trên phiên đồ họa thật.
 
 Sửa lỗi History gọi filter_var không tồn tại do PHP desktop dùng -n. Gói mới kèm filter.so khi PHP chưa tích hợp filter, tạo php.ini riêng và đặt extension_dir theo vị trí runtime để chạy sau giải nén. Đã kiểm tra query limit bằng PHP tối giản có filter và 40 test PHPUnit qua.
+
+## Rà soát Size Limits / Folder Structure (2026-12-29)
+
+Không tính test, vendor, mã thư viện nhúng, build output và bản Linux được tạo từ source. Đây là cảnh báo cần rà trách nhiệm, không tự chia file để đạt số dòng. Chưa di chuyển file; cần người dùng duyệt trước. Đề xuất bắt đầu từng phần với camera/input của Analysis, rồi build/test trước phần tiếp theo.
+
+- `backend/src/Http/ApiController.php` (2066 dòng): tách controller theo Git, GitHub và Analysis; giữ dispatcher HTTP mỏng.
+- `frontend/public/github/manage-github.js` (1429 dòng): tách đăng nhập, danh sách repo và trang repo theo các domain đã có.
+- `backend/src/GitHub/ReadGitHubRepository.php` (1005 dòng): tách đọc tệp, README và thống kê ngôn ngữ.
+- `frontend/public/analysis/constellation_graph.js` (818 dòng): tách camera và xử lý input khỏi điều phối graph.
+- `backend/src/GitHub/GitHubCliClient.php` (793 dòng): tách luồng đăng nhập CLI khỏi truy vấn repository.
+- `frontend/public/style.css` (778 dòng): chuyển style theo domain, giữ nền/tokens dùng chung.
+- `backend/src/GitHub/GitHubApiClient.php` (642 dòng): tách OAuth khỏi REST transport.
+- `frontend/public/analysis/main.js` (613 dòng): tách quét dự án, thay đổi workspace và xuất dữ liệu.
+- `backend/src/Machine/FolderPicker/NativeFolderPicker.php` (577 dòng): tách triển khai chọn thư mục theo nền tảng.
+- `backend/src/CodebaseAnalysis/ParseSqlSchemaService.php` (510 dòng): tách parser table/view/foreign key khi xác nhận chúng là các trách nhiệm riêng.
+- `backend/src/GitHub/AuthenticateGitHub.php` (486 dòng): tách device flow khỏi token login/logout.
+- `frontend/views/workspace.php` (468 dòng): tách partial theo vùng giao diện như các view GitHub hiện có.
+- `frontend/public/analysis/render_canvas_service.js` (452 dòng): tách vẽ hull, edge và nhãn trong domain graph.
+- `backend/src/Http/Request.php` (451 dòng): utility cùng một đối tượng Request; rà validation, không tách chỉ vì số dòng.
+- `backend/src/CodebaseAnalysis/GraphBuilder.php` (438 dòng): rà bước tạo node/cạnh; giữ nếu vẫn là một trách nhiệm xây graph.
+- `frontend/public/app.js` (432 dòng): tách điều hướng khỏi API client/trạng thái repository.
+- `frontend/public/github/manage-branches.js` (423 dòng): tách danh sách nhánh khỏi các form thao tác nhánh.
+- `frontend/public/github/issues/issue-detail.js` (421 dòng): tách tương tác metadata khỏi nội dung chi tiết issue.
+
+Thư mục trực tiếp vượt 7 source file:
+
+- `backend/src/CodebaseAnalysis` (15): nhóm Scan, References, SQL, Graph và Export.
+- `backend/src/GitHub` (10): dùng các domain Repository/Repositories hiện có, nhóm Auth và API; rà trùng giao diện trước khi chuyển.
+- `frontend/public/analysis` (19): nhóm graph, explorer, inspector, workspace và export; UI thuộc từng nhóm đó.

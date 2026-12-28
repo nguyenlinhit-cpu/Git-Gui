@@ -311,9 +311,21 @@ export class ConstellationGraph {
     if (!node) return;
     this.selectedNode = node;
     this.focusedEdge = null;
-    this.callbacks.onSelect?.(node, opts);
+    this._notifySelection(opts);
     this._animateCameraToBounds(node.x - 220, node.y - 180, node.x + 220, node.y + 180, true);
     this._invalidate();
+  }
+
+  _notifySelection(opts) {
+    const node = this.selectedNode;
+    const graph = this.graph;
+    const request = this.selectionRequest = (this.selectionRequest || 0) + 1;
+    // Build the Inspector after the native pointer event and its capture have finished.
+    requestAnimationFrame(() => {
+      if (request === this.selectionRequest && graph === this.graph && node === this.selectedNode) {
+        this.callbacks.onSelect?.(node, opts);
+      }
+    });
   }
 
   /**
@@ -671,9 +683,11 @@ export class ConstellationGraph {
       new ResizeObserver(() => this.resize()).observe(this.canvas);
     }
     // Hủy sạch trạng thái kéo khi thao tác bị ngắt đột ngột (pointercancel)
-    const cancelDrag = () => {
+    const cancelDrag = (e) => {
       if (this.draggingNode) { this.draggingNode._pinned = false; this.draggingNode = null; }
       this.isPanning = false;
+      if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+      this._invalidate();
     };
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
@@ -721,21 +735,18 @@ export class ConstellationGraph {
     this.canvas.addEventListener('pointerup', (e) => {
       const r = this.canvas.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
-      if (this.draggingNode) {
-        const clicked = !this.pointerMoved ? this.draggingNode : null;
-        this.draggingNode._pinned = false; this.draggingNode = null;
-        if (clicked) { this.selectedNode = this.selectedNode === clicked ? null : clicked; this.callbacks.onSelect?.(this.selectedNode); }
-      } else if (this.isPanning) {
-        this.isPanning = false;
-        if (!this.pointerMoved) {
-          const hullFolder = this._hitTestFolderHull(sx, sy);
-          this.selectedNode = hullFolder && this.selectedNode !== hullFolder ? hullFolder : null;
-          this.callbacks.onSelect?.(this.selectedNode);
-        }
+      const dragged = this.draggingNode;
+      const wasPanning = this.isPanning;
+      cancelDrag(e);
+      if (!this.pointerMoved && (dragged || wasPanning)) {
+        const clicked = dragged || this._hitTestFolderHull(sx, sy);
+        this.selectedNode = clicked && this.selectedNode !== clicked ? clicked : null;
+        this._notifySelection();
       }
       this._invalidate();
     });
     this.canvas.addEventListener('pointercancel', cancelDrag);
+    this.canvas.addEventListener('lostpointercapture', cancelDrag);
     this.canvas.addEventListener('dblclick', (e) => {
       const r = this.canvas.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
