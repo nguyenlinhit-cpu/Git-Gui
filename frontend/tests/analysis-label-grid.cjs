@@ -66,4 +66,24 @@ painting.paint(hullFrame);
 assert.equal(hullBuilds, 1, 'unchanged hull geometry is reused across frames');
 painting.paint({...hullFrame, hulls: new Map([['folder', polygon.map(point => ({...point, x: point.x + 1}))]])});
 assert.equal(hullBuilds, 2, 'changed geometry builds a fresh path');
+const focusedStrokes = [];
+let blurredEdges = 0;
+const focusContext = new Proxy({...ctx,
+    stroke() { focusedStrokes.push({width: this.lineWidth, alpha: this.globalAlpha}); },
+}, {
+    get(target, key) { return key in target ? target[key] : () => {}; },
+    set(target, key, value) {
+        if (key === 'shadowBlur' && value > 0) blurredEdges++;
+        target[key] = value;
+        return true;
+    },
+});
+const farNodes = [node('source', 10, 10), node('api', 100000, -100000)];
+const focusedGraph = {nodes: farNodes, folders: [], nodeMap: new Map(farNodes.map(n => [n.id, n])),
+    edges: [{source: 'source', target: 'api', kind: 'dependency'}]};
+painting.paint({...frame, ctx: focusContext, graph: focusedGraph, camera: {x: 0, y: 0, zoom: 3.5},
+    focusedEdge: {source: 'source', target: 'api'}, options: {...frame.options, showStructure: false}});
+assert.equal(blurredEdges, 0, 'hovering a long edge does not allocate a blurred offscreen surface');
+assert.ok(focusedStrokes.some(stroke => stroke.width === 2.8 / Math.sqrt(3.5) && stroke.alpha === 1),
+    'focused edges remain thick and fully visible at high zoom');
 console.log('PASS: label overlap checks use local grid cells for large graphs');

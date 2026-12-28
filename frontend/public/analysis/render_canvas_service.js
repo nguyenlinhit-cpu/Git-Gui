@@ -197,7 +197,7 @@ function drawNestedHulls(ctx, graph, hulls, camera, options, hl) {
  * Cách hoạt động:
  * - Bước 1 (Cấu trúc): Gom các đoạn thẳng nằm trong `view` thành tối đa 4 nhóm (`hierarchy`/`lit`) rồi vẽ 1 lệnh `stroke()` mỗi nhóm.
  * - Bước 2 (Phụ thuộc): Tính điểm uốn cong `(cx, cy)`, tô màu theo chiều Gọi đi (xanh) / Được gọi (vàng) khi có nút được chọn,
- *   vẽ nét đứt cho cạnh API, phát sáng mạnh cho cạnh `focusedEdge`, và vẽ mũi tên ở đầu đích.
+ *   vẽ nét đứt cho cạnh API, tô đậm cho cạnh `focusedEdge`, và vẽ mũi tên ở đầu đích.
  * - Bước 3 (Nhãn cạnh): Đặt thẻ bo góc chứa kiểu gọi (`import`, `use`, `POST · /api/...`) tại điểm giữa đường cong Bezier.
  */
 function drawEdges(ctx, graph, camera, options, hl, focusedEdge, view) {
@@ -270,8 +270,7 @@ function drawEdges(ctx, graph, camera, options, hl, focusedEdge, view) {
     ctx.quadraticCurveTo(cx, cy, t.x, t.y);
     if (isApiEdge && !isFocused) ctx.setLineDash([5 * invZ, 3.5 * invZ]);
     if (isFocused) {
-      ctx.shadowColor = dirColor;
-      ctx.shadowBlur = 14;
+      // Zoomed edges can span far beyond the viewport; avoid oversized shadow surfaces.
       ctx.strokeStyle = dirColor;
       ctx.globalAlpha = 1.0;
       ctx.lineWidth = 2.8 * invZ;
