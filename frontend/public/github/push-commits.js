@@ -5,6 +5,7 @@ let ghPushCwd = null;
 let ghPushSnapshot = null;
 let ghPushBusy = false;
 let ghPushFileScope = 'all';
+let ghPushTreeReady = false;
 
 function selectedGitHubPushFiles() {
     if (!ghPushSnapshot) return [];
@@ -14,6 +15,13 @@ function selectedGitHubPushFiles() {
 }
 
 function updateGitHubPushSelection() {
+    if (ghPushSnapshot && ghPushFileScope === 'multiple' && !ghPushTreeReady) {
+        $('gh-push-tree').replaceChildren(renderRestoreTree(buildFileTree(ghPushSnapshot.files)));
+        ghPushTreeReady = true;
+    }
+    if (ghPushSnapshot && ghPushFileScope === 'single' && !$('gh-push-single').options.length) {
+        $('gh-push-single').replaceChildren(...ghPushSnapshot.files.map(path => new Option(path, path)));
+    }
     const files = selectedGitHubPushFiles();
     $('gh-push-single-wrap').hidden = ghPushFileScope !== 'single';
     $('gh-push-tree').hidden = ghPushFileScope !== 'multiple';
@@ -34,15 +42,29 @@ $('gh-push-file-modes').querySelectorAll('[data-push-file-scope]').forEach(butto
         updateGitHubPushSelection();
     });
 });
-$('gh-push-single').addEventListener('change', updateGitHubPushSelection);
-$('gh-push-tree').addEventListener('change', updateGitHubPushSelection);
+$('gh-push-files-controls').addEventListener('change', updateGitHubPushSelection);
+
+function clearGitHubPushChoices() {
+    ghPushTreeReady = false;
+    const retired = [];
+    for (const id of ['gh-push-tree', 'gh-push-single']) {
+        const output = $(id);
+        output.replaceWith(output.cloneNode(false));
+        for (const node of output.querySelectorAll('*')) retired.push(node);
+    }
+    // Detach first so WebKit can show the repository before disposing thousands of controls.
+    const clearBatch = () => {
+        for (let count = 0; count < 100 && retired.length; count++) retired.pop().remove();
+        if (retired.length) setTimeout(clearBatch, 0);
+    };
+    if (retired.length) setTimeout(clearBatch, 0);
+}
 
 function resetGitHubPush() {
     ghPushSeq++;
     ghPushCwd = null;
     ghPushSnapshot = null;
-    $('gh-push-tree').replaceChildren();
-    $('gh-push-single').replaceChildren();
+    clearGitHubPushChoices();
     $('github-push-btn').disabled = true;
     $('gh-push-send').disabled = true;
     updateGitHubPushSelection();
@@ -67,8 +89,7 @@ async function loadGitHubPushPreview() {
     $('gh-push-send').disabled = true;
     $('gh-push-preview').disabled = true;
     $('gh-push-summary').textContent = 'Đang kiểm tra nhánh đích…';
-    $('gh-push-tree').replaceChildren();
-    $('gh-push-single').replaceChildren();
+    clearGitHubPushChoices();
     updateGitHubPushSelection();
     $('gh-push-messages').value = '';
     $('gh-push-files').textContent = '';
@@ -84,8 +105,6 @@ async function loadGitHubPushPreview() {
         $('gh-push-messages').value = preview.latestMessage ?? preview.commits.find(commit => commit.hash === preview.head)?.message ?? '';
         $('gh-push-files').textContent = preview.files.join('\n');
         $('gh-push-files-summary').textContent = `${preview.files.length} tệp thay đổi đã commit trên máy`;
-        $('gh-push-single').replaceChildren(...preview.files.map(path => new Option(path, path)));
-        $('gh-push-tree').replaceChildren(renderRestoreTree(buildFileTree(preview.files)));
         updateGitHubPushSelection();
         if (preview.diverged) showMsg($('gh-push-error'), 'Nhánh đích có commit mới. Hãy đồng bộ lịch sử ở repo trên máy trước khi push.', true);
         else if (!preview.canPush) $('gh-push-summary').textContent += ' · Không có tệp mới để gửi.';
