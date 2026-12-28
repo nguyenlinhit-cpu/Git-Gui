@@ -108,6 +108,8 @@ final class PushCommitsTest extends \PHPUnit\Framework\TestCase
             self::fail('Remote should reject');
         } catch (GitException $error) {
             self::assertStringContainsString('đã được sửa trên máy', $error->getMessage());
+            self::assertStringContainsString('[remote rejected]', $error->stderr);
+            self::assertStringContainsString('pre-receive hook declined', $error->stderr);
         }
         self::assertSame('Edited', trim($this->repo->runOrFail(['show', '-s', '--format=%B', 'HEAD'])->stdout));
         self::assertSame($preview['target'], trim($this->repo->runner->run(['--git-dir=' . $this->remote, 'rev-parse', 'main'])->stdout));
