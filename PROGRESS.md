@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Hiện repository cộng tác trong danh sách GitHub: cả REST/PAT và CLI lấy affiliation owner, collaborator, organization_member. Overview trả `canPush` từ quyền push/admin và trạng thái archived/disabled; frontend hiện/mở/gửi Push theo quyền này thay vì chỉ cho owner, giữ giới hạn Branch/Manage cũ. Regression kiểm tra repo người khác trong danh sách, query REST/CLI, cộng tác viên có quyền ghi, repo chỉ đọc/archived/disabled và truyền quyền tới nút Push. 280 PHPUnit (2224 assertions), 19 bộ frontend, build Nix qua `installCheckPhase` và diff check qua; đồng bộ mã bản Linux. Chưa thử lời mời hoặc push thật trên GitHub/WebView.
+
 - Sửa nút **Mở trình duyệt GitHub** trong desktop: trước đây `on_new_window` chặn mọi link `_blank`; nay trang device login được mở bằng trình duyệt mặc định, báo lỗi kèm URL nhập tay nếu mở thất bại. Chỉ cho phép URL xác nhận GitHub cố định; gói Nix kèm `gio`. Hai regression test Rust qua, build Nix và `installCheckPhase` qua, `git diff --check` qua. Bản mới ở `dist/git-gui-nix/bin/git-gui`; chưa bấm thử trình duyệt trong phiên đồ họa thật hoặc build Windows/gói tar Linux.
 
 - Sửa canvas graph trống khi quay lại tab Phân tích: tab cha gửi `analysis:activate`, iframe resize và invalidate canvas để vẽ lại mà giữ nguyên camera. Regression test xác nhận message kích hoạt; đồng bộ Linux, build Nix qua `installCheckPhase`, test `analysis-open.cjs`/`analysis-large-graph.cjs` và `git diff --check` qua.

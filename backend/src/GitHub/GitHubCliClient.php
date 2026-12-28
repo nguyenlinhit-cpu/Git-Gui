@@ -191,14 +191,14 @@ final class GitHubCliClient
     }
 
     /**
-     * Lấy danh sách repository thuộc tài khoản đã đăng nhập bằng `gh api`.
+     * Lấy danh sách repository của tài khoản và repository cộng tác bằng `gh api`.
      *
      * @return list<array<string, mixed>>
      */
     public function fetchUserRepos(int $perPage = 100): array
     {
         $limit = max(1, min(100, $perPage));
-        $res = $this->runGh(['api', "user/repos?affiliation=owner&sort=updated&direction=desc&per_page={$limit}"]);
+        $res = $this->runGh(['api', "user/repos?affiliation=owner,collaborator,organization_member&sort=updated&direction=desc&per_page={$limit}"]);
         if ($res['exitCode'] !== 0) {
             $detail = trim($res['stderr']) !== '' ? trim($res['stderr']) : 'Không thể gọi GitHub CLI để lấy danh sách repository.';
             throw new GitHubException('Không tải được danh sách repository: ' . $detail, 502);

@@ -81,6 +81,8 @@ final class ReadGitHubRepository
         return [
             'repository' => [
                 'isOwner' => $isOwner,
+                'canPush' => (($repoData['permissions']['push'] ?? false) === true || ($repoData['permissions']['admin'] ?? false) === true)
+                    && empty($repoData['archived']) && empty($repoData['disabled']),
                 'canFork' => !$isOwner && empty($repoData['disabled']) && (empty($repoData['private']) || ($repoData['allow_forking'] ?? null) !== false),
                 'owner' => is_string($ownerInfo['login'] ?? null) && $ownerInfo['login'] !== '' ? $ownerInfo['login'] : $owner,
                 'ownerAvatar' => is_string($ownerInfo['avatar_url'] ?? null) ? $ownerInfo['avatar_url'] : '',

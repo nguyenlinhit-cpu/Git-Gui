@@ -171,7 +171,7 @@ final class GitHubApiClient
     }
 
     /**
-     * Lấy danh sách repository thuộc sở hữu tài khoản đã đăng nhập (sắp xếp theo cập nhật mới nhất).
+     * Lấy danh sách repository của tài khoản và repository được cấp quyền truy cập (sắp xếp theo cập nhật mới nhất).
      *
      * @return list<array<string, mixed>>
      */
@@ -184,7 +184,7 @@ final class GitHubApiClient
             'X-GitHub-Api-Version: 2022-11-28',
             'User-Agent: Git-GUI-PHP',
         ];
-        $url = self::API_BASE . "/user/repos?affiliation=owner&sort=updated&direction=desc&per_page={$limit}";
+        $url = self::API_BASE . "/user/repos?affiliation=owner,collaborator,organization_member&sort=updated&direction=desc&per_page={$limit}";
         $response = ($this->transport)($url, $headers, 'GET', null);
         $status = $response['status'];
 

@@ -142,7 +142,7 @@ function renderGitHubRepos() {
         listEl.hidden = true;
         emptyEl.hidden = false;
         $('gh-repos-empty-title').textContent = 'Chưa đăng nhập GitHub';
-        $('gh-repos-empty-desc').textContent = 'Hãy đăng nhập tài khoản GitHub ở bảng bên trái để liệt kê các repository đã tạo.';
+        $('gh-repos-empty-desc').textContent = 'Hãy đăng nhập tài khoản GitHub ở bảng bên trái để liệt kê repository của bạn và repository được cấp quyền cộng tác.';
         if (summaryEl) summaryEl.textContent = 'Đăng nhập GitHub ở cột bên trái để xem danh sách repository.';
         return;
     }
@@ -163,7 +163,7 @@ function renderGitHubRepos() {
     if (summaryEl) {
         summaryEl.textContent = q || vis !== 'all'
             ? `Hiển thị ${filtered.length} / ${ghRepos.length} repository`
-            : (ghProfile ? `Đã tải ${ghRepos.length} repository công khai` : `Tổng cộng ${ghRepos.length} repository của tài khoản này`);
+            : (ghProfile ? `Đã tải ${ghRepos.length} repository công khai` : `Tổng cộng ${ghRepos.length} repository có quyền truy cập`);
     }
 
     listEl.replaceChildren();
@@ -172,7 +172,7 @@ function renderGitHubRepos() {
         emptyEl.hidden = false;
         $('gh-repos-empty-title').textContent = ghRepos.length === 0 ? 'Chưa có repository nào' : 'Không tìm thấy repository phù hợp';
         $('gh-repos-empty-desc').textContent = ghRepos.length === 0
-            ? (ghProfile ? 'Không có repository công khai để hiển thị.' : 'Tài khoản GitHub này chưa tạo repository nào.')
+            ? (ghProfile ? 'Không có repository công khai để hiển thị.' : 'Chưa có repository được GitHub cho phép truy cập.')
             : 'Thử đổi từ khóa tìm kiếm hoặc bộ lọc Public/Private.';
         return;
     }
@@ -465,6 +465,7 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
             htmlUrl: info.htmlUrl,
             entries: Array.isArray(data.entries) ? data.entries : [],
             isOwner: info.isOwner === true,
+            canPush: info.canPush === true,
             canFork: info.canFork !== false,
         };
         $('github-manage-btn').disabled = false;

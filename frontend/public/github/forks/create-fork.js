@@ -5,7 +5,10 @@ let ghForkContext = null;
 function syncGitHubRepoActions(repo) {
     const ready = Boolean(ghAuthenticated && repo);
     const owned = ready && repo.isOwner === true;
-    for (const id of ['github-push-btn', 'github-branch-btn', 'github-manage-wrap']) $(id).hidden = !owned;
+    const canPush = ready && repo.canPush === true;
+    $('github-push-btn').hidden = !canPush;
+    if (!canPush) $('github-push-btn').disabled = true;
+    for (const id of ['github-branch-btn', 'github-manage-wrap']) $(id).hidden = !owned;
     $('github-branch-btn').disabled = !owned;
     $('github-manage-btn').disabled = !owned;
     $('github-issue-btn').disabled = !ready;
@@ -13,7 +16,6 @@ function syncGitHubRepoActions(repo) {
     $('github-fork-btn').disabled = !ready || owned || repo.canFork === false;
     $('github-fork-btn').title = ready && repo.canFork === false ? 'Repository này không cho phép fork.' : 'Tạo fork của repository này';
     if (!owned) {
-        $('github-push-btn').disabled = true;
         if (typeof closeGitHubManageMenu === 'function') closeGitHubManageMenu();
     }
 }

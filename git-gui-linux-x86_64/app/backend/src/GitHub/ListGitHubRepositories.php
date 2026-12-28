@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\GitHub;
 
 /**
- * Liệt kê danh sách repository thuộc sở hữu của tài khoản GitHub đang đăng nhập.
+ * Liệt kê danh sách repository của tài khoản GitHub đang đăng nhập và repository được cấp quyền cộng tác.
  */
 final class ListGitHubRepositories
 {

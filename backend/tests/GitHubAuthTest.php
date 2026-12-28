@@ -412,6 +412,8 @@ SH
         $store = new GitHubSessionStore($this->sessionFile);
         $client = new GitHubApiClient(static function (string $url): array {
             if (str_contains($url, '/user/repos')) {
+                parse_str(parse_url($url, PHP_URL_QUERY), $query);
+                self::assertSame('owner,collaborator,organization_member', $query['affiliation']);
                 return [
                     'status' => 200,
                     'body' => json_encode([
@@ -430,7 +432,7 @@ SH
                         ],
                         [
                             'name' => 'secret-notes',
-                            'full_name' => 'dev/secret-notes',
+                            'full_name' => 'other/secret-notes',
                             'description' => null,
                             'private' => true,
                             'fork' => false,
@@ -466,6 +468,18 @@ SH
         self::assertSame('PHP', $repos[0]['language']);
         self::assertSame(12, $repos[0]['stars']);
         self::assertTrue($repos[1]['private']);
+        self::assertSame('other/secret-notes', $repos[1]['fullName']);
+        $binary = $this->tmpDir . '/fake-gh';
+        file_put_contents($binary, <<<'SH'
+#!/bin/sh
+case "$2" in
+  *'affiliation=owner,collaborator,organization_member&'*) printf '%s' '[{"name":"shared","full_name":"other/shared"}]' ;;
+  *) exit 1 ;;
+esac
+SH);
+        chmod($binary, 0700);
+        $cli = new GitHubCliClient($binary, $this->tmpDir);
+        self::assertSame('other/shared', $cli->fetchUserRepos()[0]['full_name']);
 
         // Kiểm tra qua ApiController::githubRepos()
         $guard = new PathGuard([$this->tmpDir]);
@@ -503,11 +517,17 @@ SH
         $store = new GitHubSessionStore($this->sessionFile);
         $store->save('ghp_reader_token', ['login' => 'linh', 'name' => 'Linh', 'email' => null, 'avatarUrl' => '', 'profileUrl' => 'https://github.com/linh'], '2026-12-27T10:00:00Z');
 
-        $client = new GitHubApiClient(static function (string $url): array {
+        $permissions = [];
+        $archived = false;
+        $disabled = false;
+        $client = new GitHubApiClient(static function (string $url) use (&$permissions, &$archived, &$disabled): array {
             if (str_ends_with($url, '/repos/linh/Git-Gui')) {
                 return [
                     'status' => 200,
                     'body' => json_encode([
+                        'permissions' => $permissions,
+                        'archived' => $archived,
+                        'disabled' => $disabled,
                         'name' => 'Git-Gui',
                         'full_name' => 'linh/Git-Gui',
                         'description' => 'Công cụ Git GUI viết bằng PHP',
@@ -639,6 +659,21 @@ SH
         $visitorOverview = $reader->readOverview('linh', 'Git-Gui');
         self::assertFalse($visitorOverview['repository']['isOwner']);
         self::assertTrue($visitorOverview['repository']['canFork']);
+        self::assertFalse($visitorOverview['repository']['canPush']);
+        foreach ([['push' => true], ['admin' => true]] as $permissions) {
+            $collaboratorOverview = $reader->readOverview('linh', 'Git-Gui');
+            self::assertFalse($collaboratorOverview['repository']['isOwner']);
+            self::assertTrue($collaboratorOverview['repository']['canPush']);
+        }
+        $archived = true;
+        self::assertFalse($reader->readOverview('linh', 'Git-Gui')['repository']['canPush']);
+        $archived = false;
+        $disabled = true;
+        self::assertFalse($reader->readOverview('linh', 'Git-Gui')['repository']['canPush']);
+        $disabled = false;
+        $permissions = ['push' => 'true'];
+        self::assertFalse($reader->readOverview('linh', 'Git-Gui')['repository']['canPush']);
+
         self::assertSame('MIT License', $overview['repository']['license']);
         self::assertSame('main', $overview['branch']);
         self::assertSame(['main', 'features', 'UX/UI-(-zig)'], $overview['branches']);
