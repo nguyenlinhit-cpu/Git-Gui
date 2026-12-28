@@ -4,7 +4,7 @@ import { fetchDemoGraph, scanLocalDirectory, analyzeWorkspace, requestWebExport 
 import { ConstellationGraph } from './constellation_graph.js';
 import { LANG_STYLE } from './node_styles.js';
 import { renderExplorerTree, openInlineTreePrompt, syncExplorerSelection } from './render_explorer_ui.js';
-import { readBrowserFileList, readDroppedFolderItems, isBinaryPath } from './read_browser_files_service.js';
+import { readDroppedFolderItems, isBinaryPath } from './read_browser_files_service.js';
 import { renderNodeInspector } from './render_inspector_ui.js';
 import { downloadSingleHtml, saveSeparateWebFiles } from './download_export_service.js';
 
@@ -241,18 +241,6 @@ async function loadDemo(selectFile = null) {
 }
 
 // Wire toolbar, sidebar, export menu, and drag-and-drop events
-document.getElementById('folderPicker').addEventListener('change', async (e) => {
-  if (!e.target.files?.length) return;
-  showToast('Đang gửi thư mục lên backend phân tích...');
-  const payload = await readBrowserFileList(e.target.files);
-  e.target.value = '';
-  try {
-    const graph = await analyzeWorkspace(payload);
-    const completeGraph = ensureGraphStats(graph);
-    applyBackendGraph(completeGraph, { extraFolders: payload.extraFolders, message: `Đã vẽ ${completeGraph.stats.totalFiles} file · ${completeGraph.stats.totalDependencies} liên kết` });
-  } catch (err) { showToast(`Lỗi: ${err.message}`); }
-});
-
 document.getElementById('scanForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const dir = document.getElementById('pathInput').value.trim();

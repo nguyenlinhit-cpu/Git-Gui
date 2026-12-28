@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Bỏ nút tài khoản hình người ở cuối activity bar và nút Mở thư mục trong toolbar Code Analysis theo ảnh. Gỡ file input và handler tương ứng của nút Analysis để không còn tham chiếu DOM đã xóa; giữ các cách mở repo khác. PHP lint, 19 bộ frontend, build Nix qua `installCheckPhase`, diff check qua; đồng bộ Linux. Chưa mở WebView kiểm tra trực quan.
+
 - Giảm nghẽn tương tác Code Analysis: gom hover/hit-test và tính lại hull khi kéo theo animation frame; cache thứ tự folder cho hull hit-test, bỏ folder bị ẩn. Tìm kiếm và tùy chọn hiển thị giữ geometry, chỉ filter visibility/collapse mới tính lại; bỏ lượt hull dư khi khởi tạo. Canvas bỏ node/edge ngoài viewport với lề nhãn; giữ edge cắt qua viewport. Regression 854 node xác nhận 100 pointer event chỉ có một lượt hull/hit-test mỗi frame; 1000 node ngoài màn hình không gọi vẽ node, edge cắt qua màn hình và node khi pan vào vẫn vẽ. 19 bộ frontend, build Nix qua `installCheckPhase`, diff check và đồng bộ Linux/Nix qua. Chưa đo độ mượt hoặc xác minh hết đơ trên WebView thật; backend không đổi nên không chạy lại PHPUnit.
 
 - Giảm xử lý khi quay lại repo sau Push nhiều tệp: chỉ tạo cây checkbox khi chọn Nhiều tệp, chỉ tạo danh sách option khi chọn 1 tệp. Khi reset/đổi preview, thay vùng chọn bằng node rỗng rồi dọn phần tử cũ theo lô 100 ở nền; bắt change tại fieldset để các vùng thay mới vẫn hoạt động. Regression 854 tệp xác nhận mặc định không tạo cây/option, quay lại repo ngay trước khi dọn, mỗi đợt chỉ xóa 100 và dọn hết dữ liệu cũ; 19 bộ frontend, build Nix qua `installCheckPhase` và diff check qua, đồng bộ Linux. Chưa tái hiện/xác minh hết đơ trên WebView thật; backend không đổi nên không chạy lại PHPUnit.
