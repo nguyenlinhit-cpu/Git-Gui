@@ -17,6 +17,7 @@ declare(strict_types=1);
   </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="github/issues/issues.css">
+  <link rel="stylesheet" href="github/collaborators/collaborators.css">
   <link rel="stylesheet" href="github/history/history.css">
   <link rel="stylesheet" href="files/syntax/dracula.css">
 </head>
@@ -51,6 +52,7 @@ declare(strict_types=1);
   <script src="github/create-repository.js" defer></script>
   <script src="github/push-commits.js" defer></script>
   <script src="github/manage-branches.js" defer></script>
+  <script src="github/collaborators/manage-collaborators.js" defer></script>
   <script src="github/issues/markdown.js" defer></script>
   <script src="github/issues/issue-view.js" defer></script>
   <script src="github/issues/issue-detail.js" defer></script>

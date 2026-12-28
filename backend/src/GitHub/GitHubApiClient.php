@@ -279,7 +279,7 @@ final class GitHubApiClient
 
     public function mutateJson(string $token, string $endpoint, string $method, ?array $payload = null): array
     {
-        if (!in_array($method, ['POST', 'PATCH', 'DELETE'], true) || !str_starts_with($endpoint, 'repos/')) {
+        if (!in_array($method, ['POST', 'PATCH', 'PUT', 'DELETE'], true) || !str_starts_with($endpoint, 'repos/')) {
             throw new GitHubException('Thao tác GitHub không hợp lệ.', 400);
         }
         $response = ($this->transport)(self::API_BASE . '/' . $endpoint, [
@@ -419,7 +419,7 @@ final class GitHubApiClient
             if ($method === 'POST') {
                 $opts[CURLOPT_POST] = true;
             }
-            if (in_array($method, ['POST', 'PATCH'], true)) {
+            if (in_array($method, ['POST', 'PATCH', 'PUT'], true)) {
                 $opts[CURLOPT_POSTFIELDS] = $body ?? '';
             }
             curl_setopt_array($ch, $opts);
@@ -442,7 +442,7 @@ final class GitHubApiClient
             'follow_location' => $followRedirects ? 1 : 0,
             'max_redirects' => $followRedirects ? 5 : 1,
         ];
-        if (in_array($method, ['POST', 'PATCH'], true)) {
+        if (in_array($method, ['POST', 'PATCH', 'PUT'], true)) {
             $httpOpts['content'] = $body ?? '';
         }
         $context = stream_context_create([

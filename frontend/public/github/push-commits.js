@@ -110,6 +110,7 @@ async function loadGitHubPushPreview() {
 
 $('github-push-btn').addEventListener('click', () => {
     if (!repoCwd || !ghActiveRepo || ghPushBusy) return;
+    if (typeof resetGitHubCollaborators === 'function') resetGitHubCollaborators();
     if (typeof resetGitHubHistory === 'function') resetGitHubHistory();
     if (typeof resetGitHubIssues === 'function') resetGitHubIssues();
     if (typeof resetGitHubBranches === 'function') resetGitHubBranches();

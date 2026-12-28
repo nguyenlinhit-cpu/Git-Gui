@@ -148,7 +148,7 @@
               <button id="github-push-btn" class="btn btn-primary" type="button" disabled title="Chưa có commit để push">Push</button>
               <button id="github-branch-btn" class="btn" type="button" disabled title="Mở repository để quản lý nhánh">Branch</button>
               <button id="github-issue-btn" class="btn" type="button" disabled title="Mở repository để xem Issues và Labels">Issue</button>
-              <button id="github-manage-btn" class="btn" type="button" disabled title="Chưa có chức năng Manage">Manage</button>
+              <div id="github-manage-wrap" class="gh-manage-wrap"><button id="github-manage-btn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" disabled title="Quản lý repository">Manage ▾</button><div id="github-manage-menu" class="gh-manage-menu" role="menu" hidden><button id="github-collaborators-btn" type="button" role="menuitem">Collaborators</button></div></div>
             </div>
           </div>
 
@@ -249,6 +249,7 @@
 
       <section id="view-github" class="view-pane is-hidden">
         <?php require __DIR__ . '/github/issues/index.php'; ?>
+        <?php require __DIR__ . '/github/collaborators/index.php'; ?>
         <?php require __DIR__ . '/github-branches.php'; ?>
         <?php require __DIR__ . '/github-push.php'; ?>
         <?php require __DIR__ . '/github-create.php'; ?>
