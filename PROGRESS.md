@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Sửa nút **Mở trình duyệt GitHub** trong desktop: trước đây `on_new_window` chặn mọi link `_blank`; nay trang device login được mở bằng trình duyệt mặc định, báo lỗi kèm URL nhập tay nếu mở thất bại. Chỉ cho phép URL xác nhận GitHub cố định; gói Nix kèm `gio`. Hai regression test Rust qua, build Nix và `installCheckPhase` qua, `git diff --check` qua. Bản mới ở `dist/git-gui-nix/bin/git-gui`; chưa bấm thử trình duyệt trong phiên đồ họa thật hoặc build Windows/gói tar Linux.
+
 - Sửa canvas graph trống khi quay lại tab Phân tích: tab cha gửi `analysis:activate`, iframe resize và invalidate canvas để vẽ lại mà giữ nguyên camera. Regression test xác nhận message kích hoạt; đồng bộ Linux, build Nix qua `installCheckPhase`, test `analysis-open.cjs`/`analysis-large-graph.cjs` và `git diff --check` qua.
 
 - Sửa đơ khi so sánh hai commit rồi chuyển sang tab dọc: tăng sequence bỏ kết quả request cũ, thay DOM diff lớn bằng placeholder tức thì rồi dọn từng lô ở nền để thao tác chuyển tab không phải gỡ cả cây diff đồng bộ. Regression test kiểm tra detach/dọn theo lô; cả 19 test frontend qua, đồng bộ Linux và build Nix qua `installCheckPhase`.
@@ -163,6 +165,8 @@
 Chờ xác minh phản hồi khi bấm các nút metadata trên phiên thật của người dùng (không phản ứng, mở form nhưng không lưu, hoặc chỉ bấm tên mục); môi trường owner giả lập mở và lưu được cả ba mục.
 
 ## Tiếp theo
+
+Kiểm tra nút mở trình duyệt đăng nhập GitHub trong phiên desktop đồ họa thật, gồm trường hợp chưa cấu hình trình duyệt mặc định.
 
 Kiểm tra Fork bằng repo thử nghiệm trên GitHub thật/WebView với token cá nhân/tổ chức và chính sách fork private; chưa tạo fork thật trong phiên triển khai.
 
