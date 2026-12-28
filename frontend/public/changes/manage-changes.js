@@ -81,6 +81,7 @@ async function loadCommitState() {
     const q = '?cwd=' + encodeURIComponent(repoCwd);
     const [{ status }, { identity }] = await Promise.all([api('/api/status' + q), api('/api/identity' + q)]);
     if (seq !== statusSeq) return;
+    if (typeof refreshGitHubPushStatus === 'function') refreshGitHubPushStatus();
     showIdentity(identity);
 
     const staged = status.staged ?? [];
@@ -145,7 +146,7 @@ async function loadCommitState() {
     applyChangesScope();
 
     $('add-all').disabled = (unstaged.length + untracked.length + conflicted.length) === 0;
-    $('commit').textContent = status.branch ? `Commit to ${status.branch}` : 'Commit';
+    $('commit').textContent = 'Commit';
     updateCommitButton();
     if (explorerLoadedOnce) renderExplorer();
 }
@@ -174,6 +175,8 @@ async function stageFile(path, triggerBtn) {
 }
 
 $('commit-message').addEventListener('input', updateCommitButton);
+$('commit-message').addEventListener('compositionend', updateCommitButton);
+$('commit-message').addEventListener('change', updateCommitButton);
 $('commit-message').addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !$('commit').disabled) $('commit').click();
 });
@@ -196,8 +199,10 @@ $('add-all').addEventListener('click', async () => {
     }
 });
 $('commit').addEventListener('click', async () => {
+    if ($('commit').disabled) return;
     hideMsg($('commit-result'));
     $('commit').disabled = true;
+    setStatus('busy', 'Đang tạo commit…');
     try {
         const { commit } = await api('/api/commit', { cwd: repoCwd, message: $('commit-message').value });
         $('commit-message').value = '';

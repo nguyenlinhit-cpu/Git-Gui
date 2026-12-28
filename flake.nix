@@ -1,5 +1,5 @@
 {
-  description = "Môi trường phát triển cho công cụ GUI git (PHP)";
+  description = "Git GUI desktop package and development environment";
 
   inputs.nixpkgs.url = "github:Nixos/nixpkgs/nixos-26.11";
 
@@ -9,6 +9,16 @@
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
+      packages = forAllSystems (pkgs: {
+        default = import ./desktop/package.nix { inherit pkgs; };
+      });
+      apps = forAllSystems (pkgs: {
+        default = {
+          type = "app";
+          program = "${self.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/git-gui";
+          meta.description = "Git GUI desktop";
+        };
+      });
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
           nativeBuildInputs = [ pkgs.wrapGAppsHook3 ];

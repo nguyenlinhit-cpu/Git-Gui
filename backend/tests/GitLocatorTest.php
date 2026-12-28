@@ -15,7 +15,10 @@ final class GitLocatorTest extends TestCase
         $path = getenv('PATH');
         $exec = getenv('GIT_EXEC_PATH');
         $templates = getenv('GIT_TEMPLATE_DIR');
-        $binary = trim(shell_exec('command -v git'));
+        $binary = trim((string) shell_exec(DIRECTORY_SEPARATOR === '\\' ? 'where git' : 'command -v git'));
+        if (DIRECTORY_SEPARATOR === '\\') {
+            $binary = strtok($binary, "\r\n") ?: '';
+        }
         $locator = new GitLocator(['bundled_git_path' => $binary]);
         try {
             self::assertSame('git', $locator->locate());

@@ -7,10 +7,12 @@ namespace Tests;
 use App\CodebaseAnalysis\AnalyzeCodebaseService;
 use App\CodebaseAnalysis\BuildWebExportService;
 use App\CodebaseAnalysis\GetDemoCodebaseService;
+use App\CodebaseAnalysis\ScanDirectoryService;
 use App\Git\GitLocator;
 use App\Git\GitRunner;
 use App\Http\ApiController;
 use App\Http\HttpException;
+use App\Http\JsonResponse;
 use App\Http\Request;
 use App\Machine\Directories\DirectoryException;
 use App\Machine\Directories\PathGuard;
@@ -122,6 +124,47 @@ final class CodebaseAnalysisTest extends TestCase
         }
     }
 
+    public function testScanSkipsRustBuildOutputAndMarksUndecodableFilesBinary(): void
+    {
+        $tmpDir = sys_get_temp_dir() . '/git-gui-analysis-binary-' . bin2hex(random_bytes(4));
+        mkdir($tmpDir . '/target/generated', 0777, true);
+        file_put_contents($tmpDir . '/src.php', "<?php echo 'ok';\n");
+        file_put_contents($tmpDir . '/legacy.txt', "text with invalid byte \xff");
+        file_put_contents($tmpDir . '/program', "\x7fELF\0binary");
+        file_put_contents($tmpDir . '/target/generated/ignored.php', "<?php echo 'ignored';");
+
+        try {
+            $scan = (new ScanDirectoryService())->scan($tmpDir);
+            $files = array_column($scan['files'], null, 'path');
+            self::assertArrayHasKey('src.php', $files);
+            self::assertArrayNotHasKey('target/generated/ignored.php', $files);
+            self::assertTrue($files['legacy.txt']['isBinary']);
+            self::assertSame('', $files['legacy.txt']['content']);
+            self::assertTrue($files['program']['isBinary']);
+            $graph = (new AnalyzeCodebaseService())->analyze($scan['files'], $scan['projectName'], $scan['folders']);
+            self::assertJson(json_encode(['ok' => true, 'graph' => $graph], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        } finally {
+            @unlink($tmpDir . '/src.php');
+            @unlink($tmpDir . '/legacy.txt');
+            @unlink($tmpDir . '/program');
+            @unlink($tmpDir . '/target/generated/ignored.php');
+            @rmdir($tmpDir . '/target/generated');
+            @rmdir($tmpDir . '/target');
+            @rmdir($tmpDir);
+        }
+    }
+
+    public function testJsonResponseSubstitutesMalformedUtf8InsteadOfReturningAnEmptyBody(): void
+    {
+        ob_start();
+        JsonResponse::send(['content' => "invalid \xff text"]);
+        $body = ob_get_clean();
+
+        self::assertIsString($body);
+        self::assertJson($body);
+        self::assertStringContainsString("invalid � text", $body);
+    }
+
     public function testApiControllerAnalyzeAndExportValidation(): void
     {
         $guard = new PathGuard([sys_get_temp_dir()]);
@@ -138,6 +181,11 @@ final class CodebaseAnalysisTest extends TestCase
             ->analysisAnalyze();
         self::assertSame('sample', $analyzed['graph']['projectName']);
         self::assertSame(2, $analyzed['graph']['stats']['totalFiles']);
+
+        $exported = $this->controller(new Request(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/api/analysis/export'], [], $payload), $guard)
+            ->analysisExport();
+        self::assertStringContainsString('sample', $exported['singleHtml']);
+        self::assertStringContainsString('ConstellationGraph', $exported['files']['diagram.js']);
 
         // Invalid payload -> 400
         foreach (['/api/analysis/analyze' => 'analysisAnalyze', '/api/analysis/export' => 'analysisExport'] as $uri => $action) {

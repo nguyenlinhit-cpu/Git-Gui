@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Codebase Constellation — Sơ đồ Kiến trúc Thư mục</title>
   <link rel="stylesheet" href="./base.css" />
   <link rel="stylesheet" href="./explorer.css" />
@@ -20,8 +20,6 @@
 
     <input id="searchInput" class="search-input" type="search" placeholder="Tìm file hoặc folder..." autocomplete="off" />
 
-    <label class="btn btn-primary" for="folderPicker" title="Chọn thư mục project trên máy">Mở thư mục</label>
-    <input id="folderPicker" type="file" webkitdirectory directory multiple hidden />
 
     <button id="btnDemo" class="btn" title="Tải lại project mẫu">Mẫu</button>
     <button id="btnFit" class="btn" title="Căn giữa toàn bộ sơ đồ">Vừa màn hình</button>
@@ -48,7 +46,6 @@
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-head">
       <div id="projectTitle" class="project-title">constellation</div>
-      <button id="btnHideSidebar" class="btn btn-ghost">Hide</button>
     </div>
 
     <div class="sidebar-body">
@@ -101,7 +98,6 @@
     </div>
   </aside>
 
-  <button id="btnShowSidebar" class="btn sidebar-reveal">Hiện bảng</button>
 
   <aside id="inspector" class="inspector">
     <div class="inspector-head">

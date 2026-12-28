@@ -23,6 +23,9 @@ use App\Git\RepositoryFiles\RestoreRepositoryFiles;
 use App\Git\Setup\InitializeRepository;
 use App\Git\WorkingTree\ReadWorkingTreeStatus;
 use App\Git\WorkingTree\StageChanges;
+use App\GitHub\AuthenticateGitHub;
+use App\GitHub\ListGitHubRepositories;
+use App\GitHub\ReadGitHubRepository;
 use App\Machine\Directories\DirectoryBrowser;
 use App\Machine\Directories\DirectoryException;
 use App\Machine\Directories\PathGuard;
@@ -60,6 +63,53 @@ final class ApiController
         '/api/analysis/scan' => 'analysisScan',
         '/api/analysis/analyze' => 'analysisAnalyze',
         '/api/analysis/export' => 'analysisExport',
+        '/api/github/status' => 'githubStatus',
+        '/api/github/login' => 'githubLogin',
+        '/api/github/logout' => 'githubLogout',
+        '/api/github/history-options' => 'githubHistoryOptions',
+        '/api/github/commit' => 'githubCommit',
+        '/api/github/commit-checks' => 'githubCommitChecks',
+        '/api/github/commits' => 'githubCommits',
+        '/api/github/repos' => 'githubRepos',
+        '/api/github/discover' => 'githubDiscover',
+        '/api/github/profile' => 'githubProfile',
+        '/api/github/issues' => 'githubIssues',
+        '/api/github/issue' => 'githubIssue',
+        '/api/github/issues/options' => 'githubIssueOptions',
+        '/api/github/issues/create' => 'githubCreateIssue',
+        '/api/github/issues/update' => 'githubUpdateIssue',
+        '/api/github/issues/activity' => 'githubIssueActivity',
+        '/api/github/issues/comment' => 'githubCreateIssueComment',
+        '/api/github/issues/preview' => 'githubIssuePreview',
+        '/api/github/labels' => 'githubLabels',
+        '/api/github/labels/create' => 'githubCreateLabel',
+        '/api/github/labels/update' => 'githubUpdateLabel',
+        '/api/github/labels/delete' => 'githubDeleteLabel',
+        '/api/github/collaborators' => 'githubCollaborators',
+        '/api/github/collaborators/add' => 'githubAddCollaborator',
+        '/api/github/collaborators/remove' => 'githubRemoveCollaborator',
+        '/api/github/collaborators/invitations/cancel' => 'githubCancelCollaboratorInvitation',
+        '/api/github/branches' => 'githubBranches',
+        '/api/github/branches/create' => 'githubCreateBranch',
+        '/api/github/branches/merge' => 'githubMergeBranches',
+        '/api/github/branches/rename' => 'githubRenameBranch',
+        '/api/github/branches/delete' => 'githubDeleteBranch',
+        '/api/github/branches/default' => 'githubSetDefaultBranch',
+        '/api/github/push-status' => 'githubPushStatus',
+        '/api/github/push-preview' => 'githubPushPreview',
+        '/api/github/push' => 'githubPush',
+        '/api/github/create' => 'githubCreate',
+        '/api/github/repo-options' => 'githubRepoOptions',
+        '/api/github/fork-options' => 'githubForkOptions',
+        '/api/github/forks/create' => 'githubCreateFork',
+        '/api/github/forks/status' => 'githubForkStatus',
+        '/api/github/repo' => 'githubRepo',
+        '/api/github/file' => 'githubFile',
+        '/api/github/clone' => 'githubClone',
+        '/api/github/zip' => 'githubZip',
+        '/api/github/device/start' => 'githubDeviceStart',
+        '/api/github/device/poll' => 'githubDevicePoll',
+        '/api/github/device/cancel' => 'githubDeviceCancel',
     ];
 
     /**
@@ -76,6 +126,14 @@ final class ApiController
         private readonly GitLocator $locator,
         private readonly GitRunner $runner,
         private readonly string $defaultCwd,
+        private readonly ?AuthenticateGitHub $github = null,
+        private readonly ?ListGitHubRepositories $githubRepos = null,
+        private readonly ?ReadGitHubRepository $githubRepoReader = null,
+        private readonly ?\App\GitHub\CreateGitHubRepository $githubRepoCreator = null,
+        private readonly ?\App\GitHub\Branches\BranchRepository $githubBranchRepository = null,
+        private readonly ?\App\GitHub\Repository\RepositoryAccess $githubRepositoryAccess = null,
+        private readonly ?\App\GitHub\Discovery\DiscoveryRepository $githubDiscovery = null,
+        private readonly ?\App\GitHub\Forks\ForkRepository $githubForks = null,
     ) {
     }
 
@@ -431,6 +489,518 @@ final class ApiController
         }
 
         return [$body['files'], $projectName, $extraFolders];
+    }
+
+    /**
+     * GET /api/github/status — kiểm tra trạng thái đăng nhập GitHub hiện tại.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubStatus(): array
+    {
+        $this->request->requireMethod('GET');
+
+        return ['github' => $this->githubAuth()->status()];
+    }
+
+    /**
+     * POST /api/github/login — đăng nhập GitHub bằng Personal Access Token.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubLogin(): array
+    {
+        $this->request->requireMethod('POST');
+        $token = $this->request->bodyString('token') ?? '';
+        $syncIdentity = $this->request->bodyBool('syncIdentity');
+        $identity = $syncIdentity ? new ConfigureGitIdentity($this->runner) : null;
+
+        return ['github' => $this->githubAuth()->login($token, $syncIdentity, $identity)];
+    }
+
+    /**
+     * POST /api/github/logout — đăng xuất GitHub và xóa phiên lưu cục bộ.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubLogout(): array
+    {
+        $this->request->requireMethod('POST');
+
+        return ['github' => $this->githubAuth()->logout()];
+    }
+
+    /**
+     * POST /api/github/device/start — bắt đầu đăng nhập trình duyệt (GitHub OAuth Device Flow).
+     *
+     * @return array<string, mixed>
+     */
+    public function githubDeviceStart(): array
+    {
+        $this->request->requireMethod('POST');
+        $clientId = $this->request->bodyString('clientId');
+        $syncIdentity = $this->request->bodyBool('syncIdentity');
+
+        return ['device' => $this->githubAuth()->startDeviceLogin($clientId, $syncIdentity)];
+    }
+
+    /**
+     * POST /api/github/device/poll — kiểm tra người dùng đã xác nhận trên trình duyệt chưa.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubDevicePoll(): array
+    {
+        $this->request->requireMethod('POST');
+
+        return $this->githubAuth()->pollDeviceLogin(new ConfigureGitIdentity($this->runner));
+    }
+
+    /**
+     * POST /api/github/device/cancel — hủy phiên chờ xác nhận trình duyệt.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubDeviceCancel(): array
+    {
+        $this->request->requireMethod('POST');
+
+        return $this->githubAuth()->cancelDeviceLogin();
+    }
+
+    /**
+     * GET /api/github/repos — liệt kê các repository thuộc tài khoản GitHub đang đăng nhập.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubRepos(): array
+    {
+        $this->request->requireMethod('GET');
+        $service = $this->githubRepos ?? new ListGitHubRepositories();
+
+        return ['repos' => $service->run()];
+    }
+
+    public function githubDiscover(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Discovery\SearchGitHub($this->githubDiscovery ?? new \App\GitHub\Discovery\DiscoveryRepository()))->run($this->request->query('q') ?? '');
+    }
+
+    public function githubForkOptions(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Forks\GetForkOptions($this->githubForks ?? new \App\GitHub\Forks\ForkRepository()))->run($this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCreateFork(): array
+    {
+        $this->request->requireMethod('POST');
+        return (new \App\GitHub\Forks\CreateFork($this->githubForks ?? new \App\GitHub\Forks\ForkRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('destination') ?? '',
+            $this->request->bodyString('name') ?? '', $this->request->bodyString('description') ?? '', $this->request->bodyBool('defaultBranchOnly'));
+    }
+
+    public function githubForkStatus(): array
+    {
+        $this->request->requireMethod('GET');
+        $id = $this->request->query('id') ?? '';
+        if (!ctype_digit($id) || strlen($id) > 15) throw new HttpException('ID fork không hợp lệ.', 400);
+        return (new \App\GitHub\Forks\GetForkStatus($this->githubForks ?? new \App\GitHub\Forks\ForkRepository()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', $this->request->query('destination') ?? '', $this->request->query('name') ?? '', (int) $id);
+    }
+
+    public function githubProfile(): array
+    {
+        $this->request->requireMethod('GET');
+        $page = $this->request->query('page') ?? '1';
+        if (!ctype_digit($page) || strlen($page) > 5) throw new HttpException('Trang danh sách repo không hợp lệ.', 400);
+        return (new \App\GitHub\Discovery\GetProfile($this->githubDiscovery ?? new \App\GitHub\Discovery\DiscoveryRepository()))->run($this->request->query('login') ?? '', (int) $page);
+    }
+
+    public function githubPushStatus(): array
+    {
+        $this->request->requireMethod('GET');
+        $repository = $this->repository();
+        $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', false);
+        return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], $this->request->query('branch'), selection: true)];
+    }
+
+    private function collaboratorRepository(): \App\GitHub\Collaborators\CollaboratorRepository
+    {
+        return new \App\GitHub\Collaborators\CollaboratorRepository($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess());
+    }
+
+    public function githubCollaborators(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Collaborators\ListCollaborators($this->collaboratorRepository()))->run($this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubAddCollaborator(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['collaborator' => (new \App\GitHub\Collaborators\AddCollaborator($this->collaboratorRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('username') ?? '')];
+    }
+
+    public function githubRemoveCollaborator(): array
+    {
+        $this->request->requireMethod('POST');
+        return (new \App\GitHub\Collaborators\RemoveCollaborator($this->collaboratorRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('username') ?? '');
+    }
+
+    public function githubCancelCollaboratorInvitation(): array
+    {
+        $this->request->requireMethod('POST');
+        $id = $this->request->json()['id'] ?? null;
+        if (!is_int($id) || $id < 1) throw new HttpException('ID lời mời phải là số nguyên dương.');
+        return (new \App\GitHub\Collaborators\CancelCollaboratorInvitation($this->collaboratorRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $id);
+    }
+
+    public function githubCommits(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\History\ListCommits($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', $this->request->query('ref') ?? '',
+            $this->request->query('path') ?? '', $this->request->queryIntOrNull('page') ?? 1,
+            ['author' => $this->request->query('author') ?? '', 'since' => $this->request->query('since') ?? '', 'until' => $this->request->query('until') ?? '']);
+    }
+
+    public function githubHistoryOptions(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\History\GetHistoryOptions($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCommit(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\History\GetCommit($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', $this->request->query('sha') ?? '', $this->request->queryIntOrNull('page') ?? 1);
+    }
+
+    public function githubCommitChecks(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\History\GetCommitChecks($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', $this->request->query('sha') ?? '');
+    }
+
+    private function issueRepository(): \App\GitHub\Issues\IssueRepository
+    {
+        return new \App\GitHub\Issues\IssueRepository($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess());
+    }
+
+    public function githubIssues(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Issues\ListIssues($this->issueRepository()))->run($this->request->query('owner') ?? '',
+            $this->request->query('repo') ?? '', $this->request->query('state') ?? 'open', $this->request->query('q') ?? '',
+            $this->request->query('label') ?? '', $this->request->queryIntOrNull('page') ?? 1,
+            ['author' => $this->request->query('author') ?? '', 'assignee' => $this->request->query('assignee') ?? '',
+                'type' => $this->request->query('type') ?? '', 'sort' => $this->request->query('sort') ?? 'created-desc']);
+    }
+
+    public function githubIssue(): array
+    {
+        $this->request->requireMethod('GET');
+        return ['issue' => (new \App\GitHub\Issues\GetIssue($this->issueRepository()))->run($this->request->query('owner') ?? '',
+            $this->request->query('repo') ?? '', $this->request->queryIntOrNull('number') ?? 0)];
+    }
+
+    public function githubIssueOptions(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Issues\GetIssueOptions($this->issueRepository()))->run($this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCreateIssue(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['issue' => (new \App\GitHub\Issues\CreateIssue($this->issueRepository()))->run($this->request->bodyString('owner') ?? '',
+            $this->request->bodyString('repo') ?? '', $this->request->json())];
+    }
+
+    public function githubUpdateIssue(): array
+    {
+        $this->request->requireMethod('POST');
+        $number = $this->request->json()['number'] ?? null;
+        if (!is_int($number) || $number < 1) throw new HttpException('Số issue phải là số nguyên dương.');
+        return ['issue' => (new \App\GitHub\Issues\UpdateIssue($this->issueRepository()))->run($this->request->bodyString('owner') ?? '',
+            $this->request->bodyString('repo') ?? '', $number, $this->request->json())];
+    }
+
+    public function githubIssueActivity(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Issues\Discussion\GetIssueActivity($this->issueRepository()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '',
+            $this->request->queryIntOrNull('number') ?? 0, $this->request->queryIntOrNull('page') ?? 1);
+    }
+
+    public function githubCreateIssueComment(): array
+    {
+        $this->request->requireMethod('POST');
+        $number = $this->request->json()['number'] ?? null;
+        if (!is_int($number) || $number < 1) throw new HttpException('Số issue phải là số nguyên dương.');
+        return ['comment' => (new \App\GitHub\Issues\Discussion\CreateIssueComment($this->issueRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '',
+            $number, $this->request->bodyString('body') ?? '')];
+    }
+
+    public function githubIssuePreview(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['html' => (new \App\GitHub\Issues\PreviewMarkdown($this->issueRepository()))->run($this->request->bodyString('owner') ?? '',
+            $this->request->bodyString('repo') ?? '', $this->request->bodyString('text') ?? '')];
+    }
+
+    public function githubLabels(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Labels\ListLabels($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCreateLabel(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['label' => (new \App\GitHub\Labels\CreateLabel($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '',
+            $this->request->bodyString('color') ?? '', $this->request->bodyString('description') ?? '')];
+    }
+
+    public function githubUpdateLabel(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['label' => (new \App\GitHub\Labels\UpdateLabel($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('original') ?? '',
+            $this->request->bodyString('name') ?? '', $this->request->bodyString('color') ?? '', $this->request->bodyString('description') ?? '', $this->request->bodyBool('archived'))];
+    }
+
+    public function githubDeleteLabel(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['label' => (new \App\GitHub\Labels\DeleteLabel($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '')];
+    }
+
+    public function githubBranches(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Branches\ListBranches($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCreateBranch(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\CreateBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '',
+            $this->request->bodyString('name') ?? '', $this->request->bodyString('source') ?? '')];
+    }
+
+    public function githubMergeBranches(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\MergeBranches($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '',
+            $this->request->bodyString('source') ?? '', $this->request->bodyString('target') ?? '')];
+    }
+
+    public function githubRenameBranch(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\RenameBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '',
+            $this->request->bodyString('name') ?? '', $this->request->bodyString('newName') ?? '')];
+    }
+
+    public function githubDeleteBranch(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\DeleteBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '')];
+    }
+
+    public function githubSetDefaultBranch(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['branch' => (new \App\GitHub\Branches\SetDefaultBranch($this->githubBranchRepository ?? new \App\GitHub\Branches\BranchRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('name') ?? '')];
+    }
+
+    public function githubPushPreview(): array
+    {
+        $this->request->requireMethod('POST');
+        $repository = $this->repository();
+        $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', true);
+        return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], $this->request->bodyString('branch'), true, $target['env'], true)];
+    }
+
+    public function githubPush(): array
+    {
+        $this->request->requireMethod('POST');
+        $repository = $this->repository();
+        $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', true);
+        if (array_key_exists('files', $this->request->json())) {
+            return ['push' => (new \App\Git\Push\PushSelectedFiles($repository))->run($target['url'], $target['remote'],
+                $this->request->bodyString('branch') ?? '', $this->request->bodyString('head') ?? '', $this->request->bodyString('target') ?? '',
+                $this->request->bodyStringList('files'), $this->request->bodyString('message') ?? '', $target['env'])];
+        }
+        return ['push' => (new \App\Git\Push\PushCommits($repository))->run($target['url'], $target['remote'],
+            $this->request->bodyString('branch') ?? '', $this->request->bodyString('head') ?? '', $this->request->bodyString('target') ?? '', $target['env'], $this->request->bodyString('message'))];
+    }
+
+    public function githubCreate(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['repository' => ($this->githubRepoCreator ?? new \App\GitHub\CreateGitHubRepository())->run(
+            $this->request->bodyString('name') ?? '',
+            $this->request->bodyString('description') ?? '',
+            $this->request->bodyBool('private'),
+            $this->request->bodyBool('readme'),
+            $this->request->bodyString('gitignore') ?? '',
+            $this->request->bodyString('license') ?? '',
+            $this->request->bodyString('hash') ?? 'sha1',
+        )];
+    }
+
+    public function githubRepoOptions(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\GetGitHubRepositoryOptions())->run();
+    }
+
+    /**
+     * GET /api/github/repo?owner=...&repo=...&ref=...&path=... — xem trang chi tiết repository GitHub.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubRepo(): array
+    {
+        $this->request->requireMethod('GET');
+        $reader = $this->githubRepoReader ?? new ReadGitHubRepository();
+
+        return $reader->readOverview(
+            $this->request->query('owner') ?? '',
+            $this->request->query('repo') ?? '',
+            $this->request->query('ref'),
+            $this->request->query('path') ?? '',
+        );
+    }
+
+    /**
+     * GET /api/github/file?owner=...&repo=...&path=...&ref=... — đọc nội dung một tệp trong repository GitHub.
+     *
+     * @return array<string, mixed>
+     */
+    public function githubFile(): array
+    {
+        $this->request->requireMethod('GET');
+        $reader = $this->githubRepoReader ?? new ReadGitHubRepository();
+
+        return ['file' => $reader->readFile(
+            $this->request->query('owner') ?? '',
+            $this->request->query('repo') ?? '',
+            $this->request->query('path') ?? '',
+            $this->request->query('ref'),
+        )];
+    }
+
+    /**
+     * POST /api/github/clone — tự động git clone nhánh đang xem vào thư mục Downloads (hoặc targetDir nếu chỉ định).
+     *
+     * @return array<string, mixed>
+     */
+    public function githubClone(): array
+    {
+        $this->request->requireMethod('POST');
+        set_time_limit(0);
+        $requestedDir = $this->request->bodyString('targetDir');
+        $targetParent = $requestedDir !== null && trim($requestedDir) !== ''
+            ? $this->guard->resolve($requestedDir)
+            : $this->resolveDownloadsDirectory();
+        $reader = $this->githubRepoReader ?? new ReadGitHubRepository();
+
+        return ['clone' => $reader->cloneBranch(
+            $this->runner,
+            $this->request->bodyString('owner') ?? '',
+            $this->request->bodyString('repo') ?? '',
+            $this->request->bodyString('ref'),
+            $targetParent,
+        )];
+    }
+
+    /**
+     * Tìm (hoặc tự tạo) thư mục Downloads trong vùng được PathGuard cho phép để lưu repo clone.
+     */
+    private function resolveDownloadsDirectory(): string
+    {
+        $candidates = [];
+        $xdgDownload = getenv('XDG_DOWNLOAD_DIR');
+        if (is_string($xdgDownload) && trim($xdgDownload) !== '') {
+            $candidates[] = trim($xdgDownload);
+        }
+        $home = getenv('HOME') ?: getenv('USERPROFILE') ?: '';
+        if (is_string($home) && trim($home) !== '') {
+            $candidates[] = rtrim($home, '/\\') . DIRECTORY_SEPARATOR . 'Downloads';
+        }
+        $candidates[] = rtrim($this->defaultCwd, '/\\') . DIRECTORY_SEPARATOR . 'Downloads';
+
+        foreach ($candidates as $dir) {
+            if (is_dir($dir)) {
+                try {
+                    return $this->guard->resolve($dir);
+                } catch (DirectoryException) {
+                    continue;
+                }
+            }
+            $parent = dirname($dir);
+            if ($parent !== '' && is_dir($parent)) {
+                try {
+                    $resolvedParent = $this->guard->resolve($parent);
+                    $target = $resolvedParent . DIRECTORY_SEPARATOR . basename($dir);
+                    if (!is_dir($target)) {
+                        @mkdir($target, 0755, true);
+                    }
+                    if (is_dir($target)) {
+                        return $this->guard->resolve($target);
+                    }
+                } catch (DirectoryException) {
+                    continue;
+                }
+            }
+        }
+
+        return $this->guard->resolve($this->defaultCwd);
+    }
+
+    /**
+     * GET /api/github/zip?owner=...&repo=...&ref=... — tải tệp ZIP của nhánh đang xem (`<repo>-<nhánh>.zip`).
+     *
+     * @return array<string, mixed>
+     */
+    public function githubZip(): array
+    {
+        $this->request->requireMethod('GET');
+        set_time_limit(0);
+        $reader = $this->githubRepoReader ?? new ReadGitHubRepository();
+
+        return ['__binary' => $reader->downloadZip(
+            $this->request->query('owner') ?? '',
+            $this->request->query('repo') ?? '',
+            $this->request->query('ref'),
+        )];
+    }
+
+    private function githubAuth(): AuthenticateGitHub
+    {
+        return $this->github ?? new AuthenticateGitHub();
     }
 
     // Lấy thư mục người dùng đang chọn (không chọn thì dùng thư mục chạy máy chủ),

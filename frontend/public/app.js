@@ -88,70 +88,121 @@ const mainTabBtns = document.querySelectorAll('[data-main-tab]');
 const sidebarEl = document.querySelector('.sidebar');
 const mainTabsBar = document.querySelector('.main-tabs');
 let lastMainTab = 'code';
-
-let analysisLoadedDir = null;
+let analysisFrameLoaded = false;
+let analysisFrameReady = false;
+let lastAnalysisDir = null;
 
 function syncAnalysisState() {
     const emptyEl = $('analysis-empty');
-    const readyEl = $('analysis-ready');
-    const frameEl = $('analysis-frame');
-    const viewEl = $('view-analysis');
-    const hasRepo = repoCwd !== null;
-    if (emptyEl) emptyEl.hidden = hasRepo;
-    if (readyEl) readyEl.hidden = !hasRepo;
-    if (!frameEl) return;
-
-    if (!hasRepo) {
-        if (analysisLoadedDir !== null) {
-            frameEl.src = 'about:blank';
-            analysisLoadedDir = null;
-        }
-        return;
-    }
-
-    if (viewEl && viewEl.classList.contains('is-hidden')) {
-        if (analysisLoadedDir !== null && analysisLoadedDir !== repoCwd) {
-            frameEl.src = 'about:blank';
-            analysisLoadedDir = null;
-        }
-        return;
-    }
-
-    if (analysisLoadedDir !== repoCwd) {
-        frameEl.src = `./analysis/index.html?dir=${encodeURIComponent(repoCwd)}`;
-        analysisLoadedDir = repoCwd;
+    const frame = $('analysis-frame');
+    if (repoCwd === null) {
+        if (emptyEl) emptyEl.hidden = false;
+        if (frame) frame.hidden = true;
     }
 }
 
+function openAnalysisView(forceScan = false) {
+    const emptyEl = $('analysis-empty');
+    const frame = $('analysis-frame');
+    if (repoCwd === null) {
+        syncAnalysisState();
+        return;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+    if (!frame) return;
+    frame.hidden = false;
+    if (!analysisFrameLoaded) {
+        analysisFrameLoaded = true;
+        lastAnalysisDir = repoCwd;
+        frame.addEventListener('load', () => {
+            analysisFrameReady = true;
+            if (repoCwd !== null && lastAnalysisDir !== repoCwd) openAnalysisView(true);
+        }, { once: true });
+        frame.src = `analysis/index.html?dir=${encodeURIComponent(repoCwd)}`;
+        return;
+    }
+    if (forceScan || lastAnalysisDir !== repoCwd) {
+        lastAnalysisDir = repoCwd;
+        if (!analysisFrameReady) {
+            frame.src = `analysis/index.html?dir=${encodeURIComponent(repoCwd)}`;
+            return;
+        }
+        frame.contentWindow?.postMessage({ type: 'analysis:scan', dir: repoCwd }, window.location.origin);
+    }
+    if (analysisFrameReady) frame.contentWindow?.postMessage({ type: 'analysis:activate' }, window.location.origin);
+}
+
+window.addEventListener('keydown', (event) => {
+    if (!document.querySelector('[data-side-tab="analysis"].active') || (!event.ctrlKey && !event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    const frame = $('analysis-frame');
+    if (key === '0' || event.code === 'Numpad0') {
+        event.preventDefault();
+        frame.contentWindow?.postMessage({ type: 'analysis:zoom', fit: true }, window.location.origin);
+    } else if (key === '+' || key === '=' || event.code === 'NumpadAdd') {
+        event.preventDefault();
+        frame.contentWindow?.postMessage({ type: 'analysis:zoom', factor: 1.2 }, window.location.origin);
+    } else if (key === '-' || key === '_' || event.code === 'NumpadSubtract') {
+        event.preventDefault();
+        frame.contentWindow?.postMessage({ type: 'analysis:zoom', factor: 1 / 1.2 }, window.location.origin);
+    }
+}, { capture: true });
+window.addEventListener('wheel', (event) => {
+    if (!document.querySelector('[data-side-tab="analysis"].active') || (!event.ctrlKey && !event.metaKey)) return;
+    event.preventDefault();
+    const frame = $('analysis-frame');
+    const rect = frame.getBoundingClientRect();
+    frame.contentWindow?.postMessage({
+        type: 'analysis:zoom-at',
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+        factor: Math.exp(-event.deltaY * 0.0014),
+    }, window.location.origin);
+}, { capture: true, passive: false });
+
 function switchSideTab(name) {
+    if (lastMainTab === 'diff') {
+        clearDiffView();
+        lastMainTab = 'code';
+    }
     sideTabBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.sideTab === name));
     const isAnalysis = name === 'analysis';
+    const isGitHub = name === 'github';
     if (sidebarEl) sidebarEl.classList.toggle('is-hidden', isAnalysis);
     $('side-explorer').classList.toggle('is-hidden', name !== 'explorer');
     $('side-changes').classList.toggle('is-hidden', name !== 'changes');
     $('side-history').classList.toggle('is-hidden', name !== 'history');
+    $('side-github').classList.toggle('is-hidden', !isGitHub);
 
-    if (mainTabsBar) mainTabsBar.classList.toggle('is-hidden', isAnalysis);
+    if (mainTabsBar) mainTabsBar.classList.toggle('is-hidden', isAnalysis || isGitHub);
     $('view-analysis').classList.toggle('is-hidden', !isAnalysis);
-    if (isAnalysis) {
+    $('view-github').classList.toggle('is-hidden', !isGitHub);
+    if (isAnalysis || isGitHub) {
         $('view-code').classList.add('is-hidden');
         $('view-diff').classList.add('is-hidden');
         $('view-restore').classList.add('is-hidden');
-        syncAnalysisState();
+        if (isAnalysis) {
+            openAnalysisView(false);
+        } else if (typeof loadGitHubStatus === 'function') {
+            loadGitHubStatus(true).catch((e) => showMsg($('github-error'), e.message, true));
+        }
         return;
     }
 
     switchMainTab(lastMainTab);
     if (repoCwd === null) return;
+    if (name === 'changes') loadCommitState().catch((e) => showMsg($('commit-result'), e.message, true));
     if (name === 'history' && !logLoadedOnce) loadLog(true).catch((e) => showMsg($('log-error'), e.message, true));
     if (name === 'explorer' && !explorerLoadedOnce) loadExplorerList().catch((e) => showMsg($('explorer-error'), e.message, true));
 }
 
 function switchMainTab(name) {
+    if (lastMainTab === 'diff' && name !== 'diff') clearDiffView();
     lastMainTab = name;
     if (sidebarEl) sidebarEl.classList.remove('is-hidden');
     if (mainTabsBar) mainTabsBar.classList.remove('is-hidden');
     $('view-analysis').classList.add('is-hidden');
+    $('view-github').classList.add('is-hidden');
     mainTabBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.mainTab === name));
     $('view-code').classList.toggle('is-hidden', name !== 'code');
     $('view-diff').classList.toggle('is-hidden', name !== 'diff');
@@ -188,4 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('check-error')) showMsg($('check-error'), e.message, true);
     });
     loadIdentity().catch((e) => showMsg($("identity-error"), e.message, true));
+    if (typeof loadGitHubStatus === 'function') {
+        loadGitHubStatus().catch(() => {});
+    }
 });

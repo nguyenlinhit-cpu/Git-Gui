@@ -5,10 +5,24 @@ import { stepClusterPhysics } from './step_physics_service.js';
 import { renderConstellationCanvas } from './render_canvas_service.js';
 import { renderMinimap } from './render_minimap_service.js';
 
+const MAX_PHYSICS_NODES = 500;
+const canvasPixelRatio = () => Math.min(3, Math.max(window.devicePixelRatio || 1, 2));
+
 function hydrateGraph(rawGraph) {
   const folderMap = new Map(rawGraph.folders.map(f => [f.id, f]));
   const nodeMap = new Map(rawGraph.nodes.map(n => [n.id, n]));
   return { ...rawGraph, folderMap, nodeMap };
+}
+
+function pointInPolygon(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x, yi = poly[i].y;
+    const xj = poly[j].x, yj = poly[j].y;
+    const intersects = ((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-9) + xi);
+    if (intersects) inside = !inside;
+  }
+  return inside;
 }
 
 export class ConstellationGraph {
@@ -35,6 +49,7 @@ export class ConstellationGraph {
       enabledLangs: new Set(['php', 'js', 'html', 'css', 'sql', 'db', 'api', 'other']),
       searchQuery: '',
       focusedFolderId: null,
+      collapsedFolders: new Set(),
     };
 
     this.hoveredNode = null;
@@ -44,14 +59,17 @@ export class ConstellationGraph {
     this.isPanning = false;
     this.isMinimapDragging = false;
     this.dragStart = { x: 0, y: 0 };
+    this.downPos = { x: 0, y: 0 };
     this.panStart = { x: 0, y: 0 };
     this.pointerMoved = false;
     this.alpha = 0;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = canvasPixelRatio();
+    this.dirty = true;
+    this.framePending = false;
 
     this._bindEvents();
     this.resize();
-    this._loop();
+    this._scheduleFrame();
   }
 
   setGraph(rawGraph) {
@@ -77,15 +95,18 @@ export class ConstellationGraph {
     this.radii = initializeHierarchicalLayout(this.graph);
     this._applyFilters();
 
-    this.alpha = 1.0;
-    for (let i = 0; i < 140; i++) {
-      stepClusterPhysics(this.graph, this.radii, this.alpha);
-      this.alpha *= 0.972;
+    // shortcut: larger graphs keep the radial layout, raise the limit when collision physics is spatially indexed.
+    if (this.graph.nodes.length <= MAX_PHYSICS_NODES) {
+      this.alpha = 1.0;
+      for (let i = 0; i < 140; i++) {
+        stepClusterPhysics(this.graph, this.radii, this.alpha);
+        this.alpha *= 0.972;
+      }
     }
     this.hulls = computeNestedHulls(this.graph);
     this.fitToView(false);
-    this.alpha = 0.25;
-    this._paintNow();
+    this.alpha = this.graph.nodes.length <= MAX_PHYSICS_NODES ? 0.25 : 0;
+    this._invalidate();
     return this.graph;
   }
 
@@ -93,19 +114,34 @@ export class ConstellationGraph {
     if (!this.graph) return;
     const q = this.options.searchQuery.trim().toLowerCase();
     for (const n of this.graph.nodes) {
+      let folderId = n.kind === 'folder' ? this.graph.folderMap.get(n.id)?.parentId : n.folderId;
+      let hiddenByCollapse = false;
+      while (folderId) {
+        if (this.options.collapsedFolders.has(folderId)) { hiddenByCollapse = true; break; }
+        folderId = this.graph.folderMap.get(folderId)?.parentId;
+      }
       if (n.kind === 'file' || n.kind === 'api' || n.kind === 'db') {
-        n._hidden = !this.options.enabledLangs.has(n.lang);
+        n._hidden = hiddenByCollapse || !this.options.enabledLangs.has(n.lang);
         n._matched = q ? (n.name.toLowerCase().includes(q) || n.path.toLowerCase().includes(q)) : false;
       } else {
-        n._hidden = false;
+        n._hidden = hiddenByCollapse;
         n._matched = q ? n.name.toLowerCase().includes(q) : false;
       }
     }
     this.hulls = computeNestedHulls(this.graph);
+    this._invalidate();
   }
 
   setOptions(partial) { Object.assign(this.options, partial); this._applyFilters(); }
-  setFocusedEdge(sourceId, targetId) { this.focusedEdge = (sourceId && targetId) ? { source: sourceId, target: targetId } : null; }
+  setFolderCollapsed(folderId, collapsed) {
+    if (collapsed) this.options.collapsedFolders.add(folderId);
+    else this.options.collapsedFolders.delete(folderId);
+    this._applyFilters();
+  }
+  setFocusedEdge(sourceId, targetId) {
+    this.focusedEdge = (sourceId && targetId) ? { source: sourceId, target: targetId } : null;
+    this._invalidate();
+  }
 
   toggleLanguage(lang) {
     if (this.options.enabledLangs.has(lang)) this.options.enabledLangs.delete(lang);
@@ -139,7 +175,7 @@ export class ConstellationGraph {
     this.focusedEdge = null;
     this.callbacks.onSelect?.(node, opts);
     this._animateCameraToBounds(node.x - 220, node.y - 180, node.x + 220, node.y + 180, true);
-    this._paintNow();
+    this._invalidate();
   }
 
   fitToView(animate = true) {
@@ -160,6 +196,16 @@ export class ConstellationGraph {
     this._animateCameraToBounds(minX - 60, minY - 60, maxX + 60, maxY + 60, animate);
   }
 
+  _zoomAt(sx, sy, factor) {
+    this.targetCamera = null;
+    const nextZoom = Math.min(3.5, Math.max(0.14, this.camera.zoom * factor));
+    const ratio = nextZoom / this.camera.zoom;
+    this.camera.x = sx - (sx - this.camera.x) * ratio;
+    this.camera.y = sy - (sy - this.camera.y) * ratio;
+    this.camera.zoom = nextZoom;
+    this._invalidate();
+  }
+
   exportPNG() {
     const a = document.createElement('a');
     a.href = this.canvas.toDataURL('image/png');
@@ -168,6 +214,7 @@ export class ConstellationGraph {
   }
 
   resize() {
+    this.dpr = canvasPixelRatio();
     this.width = this.canvas.clientWidth || window.innerWidth;
     this.height = this.canvas.clientHeight || window.innerHeight;
     this.canvas.width = Math.round(this.width * this.dpr);
@@ -176,13 +223,14 @@ export class ConstellationGraph {
     this.mHeight = this.minimap.clientHeight || 124;
     this.minimap.width = Math.round(this.mWidth * this.dpr);
     this.minimap.height = Math.round(this.mHeight * this.dpr);
+    this._invalidate();
   }
 
   _animateCameraToBounds(minX, minY, maxX, maxY, animate) {
     const bw = Math.max(120, maxX - minX);
     const bh = Math.max(120, maxY - minY);
     const padX = this.width > 720 ? 150 : 50;
-    const zoom = Math.min(2.2, Math.max(0.18, Math.min((this.width - padX * 2) / bw, (this.height - 180) / bh)));
+    const zoom = Math.min(2.2, (this.width - padX * 2) / bw, (this.height - 180) / bh);
     const hasFileDrawer = this.selectedNode && this.selectedNode.kind === 'file';
     const bias = this.width > 1050 ? (hasFileDrawer ? -110 : 75) : 0;
     const target = {
@@ -190,23 +238,59 @@ export class ConstellationGraph {
       x: this.width * 0.5 + bias - ((minX + maxX) * 0.5) * zoom,
       y: this.height * 0.5 - ((minY + maxY) * 0.5) * zoom,
     };
-    if (animate) this.targetCamera = target;
-    else { this.camera = target; this.targetCamera = null; }
+    if (animate) {
+      this.targetCamera = target;
+      this._scheduleFrame();
+    } else { this.camera = target; this.targetCamera = null; this._invalidate(); }
+  }
+
+  _syncCanvasSize() {
+    const cw = this.canvas.clientWidth || window.innerWidth;
+    const ch = this.canvas.clientHeight || window.innerHeight;
+    const dpr = canvasPixelRatio();
+    if (cw > 0 && ch > 0 && (cw !== this.width || ch !== this.height || dpr !== this.dpr)) {
+      this.resize();
+    }
   }
 
   _hitTest(sx, sy) {
     if (!this.graph) return null;
-    const wx = (sx - this.camera.x) / this.camera.zoom;
-    const wy = (sy - this.camera.y) / this.camera.zoom;
-    const hitR = 14 / Math.sqrt(Math.max(0.35, this.camera.zoom));
+    this._syncCanvasSize();
     let best = null;
-    let bestD = hitR * hitR;
+    let bestScore = Infinity;
     for (const n of this.graph.nodes) {
       if (n._hidden) continue;
-      const d2 = (n.x - wx) ** 2 + (n.y - wy) ** 2;
-      if (d2 < bestD * (n.kind === 'folder' ? 1.35 : 1.0)) { bestD = d2; best = n; }
+      if (n.kind === 'folder' && n.depth === 0 && !this.options.showRootHull) continue;
+      const nsx = n.x * this.camera.zoom + this.camera.x;
+      const nsy = n.y * this.camera.zoom + this.camera.y;
+      const hitPx = n.kind === 'folder' ? 22 : 16;
+      const dx = sx - nsx;
+      const dy = sy - nsy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= hitPx * hitPx) {
+        const score = d2 / (hitPx * hitPx);
+        if (score < bestScore) { bestScore = score; best = n; }
+      }
     }
     return best;
+  }
+
+  _hitTestFolderHull(sx, sy) {
+    if (!this.graph) return null;
+    const wx = (sx - this.camera.x) / this.camera.zoom;
+    const wy = (sy - this.camera.y) / this.camera.zoom;
+    // Prefer deepest (innermost) non-root folder whose convex hull contains the point.
+    const candidates = this.graph.folders
+      .filter(f => f.depth > 0)
+      .sort((a, b) => b.depth - a.depth);
+    for (const folder of candidates) {
+      const hull = this.hulls.get(folder.id);
+      if (!hull || hull.length < 3) continue;
+      if (pointInPolygon(wx, wy, hull)) {
+        return this.graph.nodeMap.get(folder.id) || null;
+      }
+    }
+    return null;
   }
 
   _moveSubtree(folderId, dx, dy) {
@@ -254,6 +338,7 @@ export class ConstellationGraph {
   }
 
   _paintNow() {
+    this._syncCanvasSize();
     renderConstellationCanvas({
       ctx: this.ctx, width: this.width, height: this.height, dpr: this.dpr,
       graph: this.graph, hulls: this.hulls, camera: this.camera,
@@ -266,11 +351,25 @@ export class ConstellationGraph {
     });
   }
 
+  _scheduleFrame() {
+    if (this.framePending) return;
+    this.framePending = true;
+    requestAnimationFrame(() => this._loop());
+  }
+
+  _invalidate() {
+    this.dirty = true;
+    this._scheduleFrame();
+  }
+
   _loop() {
+    this.framePending = false;
+    let moving = false;
     if (this.targetCamera) {
       this.camera.x += (this.targetCamera.x - this.camera.x) * 0.14;
       this.camera.y += (this.targetCamera.y - this.camera.y) * 0.14;
       this.camera.zoom += (this.targetCamera.zoom - this.camera.zoom) * 0.14;
+      moving = true;
       if (Math.abs(this.camera.x - this.targetCamera.x) < 0.4 && Math.abs(this.camera.y - this.targetCamera.y) < 0.4) {
         this.camera = { ...this.targetCamera };
         this.targetCamera = null;
@@ -280,19 +379,31 @@ export class ConstellationGraph {
       stepClusterPhysics(this.graph, this.radii, this.alpha);
       this.alpha *= 0.972;
       this.hulls = computeNestedHulls(this.graph);
+      moving = true;
     }
-    this._paintNow();
-    requestAnimationFrame(() => this._loop());
+    if (this.dirty || moving) this._paintNow();
+    this.dirty = false;
+    if (this.targetCamera || this.alpha >= 0.003) this._scheduleFrame();
   }
 
   _bindEvents() {
     window.addEventListener('resize', () => this.resize());
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => this.resize()).observe(this.canvas);
+    }
+    const cancelDrag = () => {
+      if (this.draggingNode) { this.draggingNode._pinned = false; this.draggingNode = null; }
+      this.isPanning = false;
+    };
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
-      this.canvas.setPointerCapture(e.pointerId);
+      try { this.canvas.setPointerCapture(e.pointerId); } catch {}
       const r = this.canvas.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
-      this.targetCamera = null; this.pointerMoved = false; this.dragStart = { x: sx, y: sy };
+      this.targetCamera = null;
+      this.pointerMoved = false;
+      this.downPos = { x: sx, y: sy };
+      this.dragStart = { x: sx, y: sy };
       const hit = this._hitTest(sx, sy);
       if (hit) { this.draggingNode = hit; hit._pinned = true; }
       else { this.isPanning = true; this.panStart = { x: this.camera.x, y: this.camera.y }; }
@@ -301,39 +412,53 @@ export class ConstellationGraph {
       const r = this.canvas.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
       if (this.draggingNode) {
+        if (!this.pointerMoved && Math.hypot(sx - this.downPos.x, sy - this.downPos.y) <= 6) return;
+        this.pointerMoved = true;
         const dx = (sx - this.dragStart.x) / this.camera.zoom;
         const dy = (sy - this.dragStart.y) / this.camera.zoom;
-        if (Math.hypot(sx - this.dragStart.x, sy - this.dragStart.y) > 3) this.pointerMoved = true;
         this.dragStart = { x: sx, y: sy };
         this.draggingNode.x += dx; this.draggingNode.y += dy;
         this.draggingNode.vx = 0; this.draggingNode.vy = 0;
         if (this.draggingNode.kind === 'folder') this._moveSubtree(this.draggingNode.id, dx, dy);
         this.hulls = computeNestedHulls(this.graph);
-        this.alpha = Math.max(this.alpha, 0.08);
+        this.alpha = this.graph.nodes.length <= MAX_PHYSICS_NODES ? Math.max(this.alpha, 0.08) : 0;
+        this._invalidate();
         return;
       }
       if (this.isPanning) {
-        const dx = sx - this.dragStart.x, dy = sy - this.dragStart.y;
-        if (Math.hypot(dx, dy) > 3) this.pointerMoved = true;
+        const dx = sx - this.downPos.x, dy = sy - this.downPos.y;
+        if (!this.pointerMoved && Math.hypot(dx, dy) <= 6) return;
+        this.pointerMoved = true;
         this.camera.x = this.panStart.x + dx; this.camera.y = this.panStart.y + dy;
+        this._invalidate();
         return;
       }
-      this.hoveredNode = this._hitTest(sx, sy);
-      this.canvas.style.cursor = this.hoveredNode ? 'pointer' : 'grab';
+      const hovered = this._hitTest(sx, sy);
+      if (hovered !== this.hoveredNode) { this.hoveredNode = hovered; this._invalidate(); }
+      this.canvas.style.cursor = (this.hoveredNode || this._hitTestFolderHull(sx, sy)) ? 'pointer' : 'grab';
     });
-    this.canvas.addEventListener('pointerup', () => {
+    this.canvas.addEventListener('pointerup', (e) => {
+      const r = this.canvas.getBoundingClientRect();
+      const sx = e.clientX - r.left, sy = e.clientY - r.top;
       if (this.draggingNode) {
         const clicked = !this.pointerMoved ? this.draggingNode : null;
         this.draggingNode._pinned = false; this.draggingNode = null;
         if (clicked) { this.selectedNode = this.selectedNode === clicked ? null : clicked; this.callbacks.onSelect?.(this.selectedNode); }
       } else if (this.isPanning) {
         this.isPanning = false;
-        if (!this.pointerMoved) { this.selectedNode = null; this.callbacks.onSelect?.(null); }
+        if (!this.pointerMoved) {
+          const hullFolder = this._hitTestFolderHull(sx, sy);
+          this.selectedNode = hullFolder && this.selectedNode !== hullFolder ? hullFolder : null;
+          this.callbacks.onSelect?.(this.selectedNode);
+        }
       }
+      this._invalidate();
     });
+    this.canvas.addEventListener('pointercancel', cancelDrag);
     this.canvas.addEventListener('dblclick', (e) => {
       const r = this.canvas.getBoundingClientRect();
-      const hit = this._hitTest(e.clientX - r.left, e.clientY - r.top);
+      const sx = e.clientX - r.left, sy = e.clientY - r.top;
+      const hit = this._hitTest(sx, sy) || this._hitTestFolderHull(sx, sy);
       if (hit?.kind === 'folder') this.focusFolder(hit.id);
       else if (!hit) this.fitToView(true);
     });
@@ -341,12 +466,43 @@ export class ConstellationGraph {
       e.preventDefault(); this.targetCamera = null;
       const r = this.canvas.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
-      const nextZoom = Math.min(3.5, Math.max(0.14, this.camera.zoom * Math.exp(-e.deltaY * 0.0014)));
-      const ratio = nextZoom / this.camera.zoom;
-      this.camera.x = sx - (sx - this.camera.x) * ratio;
-      this.camera.y = sy - (sy - this.camera.y) * ratio;
-      this.camera.zoom = nextZoom;
+      this._zoomAt(sx, sy, Math.exp(-e.deltaY * 0.0014));
     }, { passive: false });
+    window.addEventListener('gesturestart', (e) => {
+      e.preventDefault();
+      this.gestureScale = e.scale || 1;
+    }, { passive: false, capture: true });
+    window.addEventListener('gesturechange', (e) => {
+      e.preventDefault();
+      const scale = e.scale || 1;
+      const rect = this.canvas.getBoundingClientRect();
+      const x = Number.isFinite(e.clientX) && e.clientX !== 0 ? e.clientX : rect.left + rect.width / 2;
+      const y = Number.isFinite(e.clientY) && e.clientY !== 0 ? e.clientY : rect.top + rect.height / 2;
+      this._zoomAt(x - rect.left, y - rect.top, scale / (this.gestureScale || scale));
+      this.gestureScale = scale;
+    }, { passive: false, capture: true });
+    window.addEventListener('gestureend', () => { this.gestureScale = 1; }, true);
+
+    window.addEventListener('wheel', (e) => {
+      if ((!e.ctrlKey && !e.metaKey) || this.canvas.contains(e.target)) return;
+      e.preventDefault();
+      const r = this.canvas.getBoundingClientRect();
+      this._zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0014));
+    }, { passive: false, capture: true });
+    window.addEventListener('keydown', (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      const key = e.key.toLowerCase();
+      if (key === '0' || e.code === 'Numpad0') {
+        e.preventDefault();
+        this.fitToView(true);
+      } else if (key === '+' || key === '=' || e.code === 'NumpadAdd') {
+        e.preventDefault();
+        this._zoomAt(this.width * 0.5, this.height * 0.5, 1.2);
+      } else if (key === '-' || key === '_' || e.code === 'NumpadSubtract') {
+        e.preventDefault();
+        this._zoomAt(this.width * 0.5, this.height * 0.5, 1 / 1.2);
+      }
+    }, { capture: true });
 
     const panMini = (e) => {
       const b = this._minimapBounds;
@@ -357,6 +513,7 @@ export class ConstellationGraph {
       this.targetCamera = null;
       this.camera.x = this.width * 0.5 - wx * this.camera.zoom;
       this.camera.y = this.height * 0.5 - wy * this.camera.zoom;
+      this._invalidate();
     };
     this.minimap.addEventListener('pointerdown', (e) => { this.isMinimapDragging = true; this.minimap.setPointerCapture(e.pointerId); panMini(e); });
     this.minimap.addEventListener('pointermove', (e) => { if (this.isMinimapDragging) panMini(e); });

@@ -17,3 +17,4 @@ Thumbs.db
 /src-tauri/target/
 /src-tauri/gen/
 /dist/
+output/

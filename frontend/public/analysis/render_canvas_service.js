@@ -35,6 +35,33 @@ function drawCosmicBackdrop(ctx, w, h) {
   ctx.fillRect(0, 0, w, h);
 }
 
+function createLabelGrid(cellSize = 64) {
+  const cells = new Map();
+  const keysFor = (box) => {
+    const keys = [];
+    for (let x = Math.floor(box.x1 / cellSize); x <= Math.floor(box.x2 / cellSize); x++) {
+      for (let y = Math.floor(box.y1 / cellSize); y <= Math.floor(box.y2 / cellSize); y++) keys.push(`${x},${y}`);
+    }
+    return keys;
+  };
+  return {
+    overlaps(box) {
+      const candidates = new Set();
+      for (const key of keysFor(box)) for (const placed of cells.get(key) || []) candidates.add(placed);
+      for (const placed of candidates) {
+        if (box.x1 < placed.x2 && box.x2 > placed.x1 && box.y1 < placed.y2 && box.y2 > placed.y1) return true;
+      }
+      return false;
+    },
+    add(box) {
+      for (const key of keysFor(box)) {
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(box);
+      }
+    },
+  };
+}
+
 function drawNestedHulls(ctx, graph, hulls, camera, options, hl) {
   const invZ = 1 / Math.sqrt(camera.zoom);
   const placedHullLabels = [];
@@ -257,7 +284,7 @@ export function renderConstellationCanvas({ ctx, width, height, dpr, graph, hull
   }
 
   labelCandidates.sort((a, b) => b.priority - a.priority);
-  const placedBoxes = [];
+  const placedLabels = createLabelGrid();
   const invZ = 1 / Math.sqrt(camera.zoom);
   for (const item of labelCandidates) {
     const n = item.node;
@@ -273,8 +300,8 @@ export function renderConstellationCanvas({ ctx, width, height, dpr, graph, hull
     const ly = n.y + (item.isFolder ? 14 : 11) * invZ;
     const box = { x1: n.x - boxW * 0.5, y1: ly, x2: n.x + boxW * 0.5, y2: ly + boxH };
 
-    if (!forceShow && placedBoxes.some(b => box.x1 < b.x2 && box.x2 > b.x1 && box.y1 < b.y2 && box.y2 > b.y1)) continue;
-    placedBoxes.push(box);
+    if (!forceShow && placedLabels.overlaps(box)) continue;
+    placedLabels.add(box);
 
     ctx.save();
     ctx.globalAlpha = (hl && !isLit) ? 0.16 : 0.96;

@@ -43,6 +43,15 @@ final class GitRunnerTest extends TestCase
         $runner->run(['-c', 'alias.slow=!sleep 10', 'slow'], null, 1);
     }
 
+    public function testQuotedEmptyGitConfigValueIsPreserved(): void
+    {
+        $result = $this->makeRunner()->run(['config', '--get', 'credential.helper'], null, null, [
+            'GIT_CONFIG_PARAMETERS' => "'credential.helper='",
+        ]);
+        self::assertTrue($result->isSuccess(), $result->stderr);
+        self::assertSame("\n", $result->stdout);
+    }
+
     private function makeRunner(): GitRunner
     {
         return new GitRunner((new GitLocator(['git_path' => null]))->locate());

@@ -92,6 +92,25 @@ if (-not $iniContent.Contains("; Git GUI analysis limits")) {
     $iniPatch = "`r`n; Git GUI analysis limits`r`n[PHP]`r`npost_max_size = 40M`r`nupload_max_filesize = 40M`r`nmemory_limit = 256M`r`nmax_execution_time = 60`r`n"
     [System.IO.File]::WriteAllText($phpIni, $iniContent + $iniPatch, $iniUtf8NoBom)
 }
+$iniContent = [System.IO.File]::ReadAllText($phpIni, $iniUtf8NoBom)
+if (-not $iniContent.Contains("; Git GUI disable opcache")) {
+    $opcachePatch = "`r`n; Git GUI disable opcache`r`nopcache.enable = 0`r`nopcache.enable_cli = 0`r`n"
+    [System.IO.File]::WriteAllText($phpIni, $iniContent + $opcachePatch, $iniUtf8NoBom)
+}
+
+# Copy GitHub CLI (gh.exe) lam fallback khi may nguoi dung chua cai gh
+$ghSrc = (Get-Command gh.exe -ErrorAction SilentlyContinue).Source
+if (-not $ghSrc -and (Test-Path "C:\Program Files\GitHub CLI\gh.exe")) {
+    $ghSrc = "C:\Program Files\GitHub CLI\gh.exe"
+}
+if ($ghSrc -and (Test-Path $ghSrc)) {
+    $ghDestDir = Join-Path $root "runtime\gh"
+    New-Item -ItemType Directory -Path $ghDestDir -Force | Out-Null
+    Copy-Item -Force $ghSrc (Join-Path $ghDestDir "gh.exe")
+    Write-Host "Da nhung gh.exe vao runtime\gh\gh.exe" -ForegroundColor Green
+} else {
+    Write-Host "Khong thay gh.exe tren may build -> bo qua nhung runtime\gh\gh.exe" -ForegroundColor Yellow
+}
 
 # Copy Portable Git (cmd, etc, ucrt64/mingw64, usr\bin, usr\ssl)
 Write-Host "Dang nhung Portable Git ($gitVariantName) tu $gitRoot..."

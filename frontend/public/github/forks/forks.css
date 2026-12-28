@@ -1,0 +1,6 @@
+.gh-fork #gh-fork-owner { display:block; margin-top:6px; min-width:180px; max-width:100%; padding:7px 10px; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; }
+.gh-fork label.gh-fork-branch { display:flex; align-items:center; gap:8px; margin-top:18px; }
+.gh-fork .gh-fork-branch input { width:auto; margin:0; }
+.gh-fork-pending-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.gh-fork #gh-fork-warning { color:var(--warn); border-color:var(--warn); }
+.gh-fork #gh-fork-source { overflow-wrap:anywhere; }

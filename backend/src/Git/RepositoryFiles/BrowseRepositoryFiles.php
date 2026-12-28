@@ -21,15 +21,28 @@ final class BrowseRepositoryFiles
             $args[] = '--';
             $args[] = GitRepository::assertPath($file, 'Tệp');
         }
+        $rootReal = realpath($this->repository->path);
+        if ($rootReal === false) {
+            throw new GitException('Không tìm thấy thư mục repository.');
+        }
+        $rootPrefix = rtrim($rootReal, '/\\');
         $files = [];
         foreach (explode("\0", $this->repository->runOrFail($args)->stdout) as $path) {
             if ($path === '' || ($file !== null && $file !== $path) || !preg_match('//u', $path)) {
                 continue;
             }
-            $full = $this->repository->path . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $path);
-            if (realpath($full) !== $full || !is_file($full)) {
+            $expectedFull = $rootPrefix . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $path);
+            $actualReal = realpath($expectedFull);
+            if ($actualReal === false || !is_file($actualReal)) {
                 continue;
             }
+            $samePath = DIRECTORY_SEPARATOR === '\\'
+                ? strcasecmp($actualReal, $expectedFull) === 0
+                : $actualReal === $expectedFull;
+            if (!$samePath) {
+                continue;
+            }
+            $full = $actualReal;
             if ($file === null) {
                 $files[] = $path;
                 continue;

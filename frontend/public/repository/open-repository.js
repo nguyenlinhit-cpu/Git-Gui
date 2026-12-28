@@ -1,6 +1,7 @@
 'use strict';
 
 function resetRepoViews() {
+    if (typeof resetGitHubPush === 'function') resetGitHubPush();
     $('restore-scope').value = 'file';
     $('restore-hash').value = '';
     $('restore-file').value = '';
@@ -67,6 +68,7 @@ function clearRepoPanelState() {
     $('commit').disabled = true;
     $('commit').textContent = 'Commit';
     $('commit-hint').textContent = '';
+    if (typeof lastAnalysisDir !== 'undefined') lastAnalysisDir = null;
     if (typeof syncAnalysisState === 'function') syncAnalysisState();
 }
 
@@ -142,6 +144,7 @@ async function loadCheck() {
     if (typeof syncAnalysisState === 'function') syncAnalysisState();
     if (activeSide === 'explorer' || explorerLoadedOnce) loadExplorerList().catch((e) => showMsg($('explorer-error'), e.message, true));
     if (activeSide === 'history' || logLoadedOnce) loadLog(true).catch((e) => showMsg($('log-error'), e.message, true));
+    if (activeSide === 'analysis' && typeof openAnalysisView === 'function') openAnalysisView(false);
     setStatus('ok', `Đã mở repo: ${data.cwd}`);
 }
 
@@ -201,12 +204,15 @@ function showIdentity(identity) {
     $('identity-status').textContent = identityReady
         ? `Đã cấu hình: ${identity.name} <${identity.email}>`
         : 'Chưa cấu hình tên/email. Phải nhập trước khi commit.';
+    if (typeof updateCommitButton === 'function') updateCommitButton();
 }
 
 async function loadIdentity() {
     hideMsg($('identity-error'));
-    const q = repoCwd ? '?cwd=' + encodeURIComponent(repoCwd) : '';
+    const requestedCwd = repoCwd;
+    const q = requestedCwd ? '?cwd=' + encodeURIComponent(requestedCwd) : '';
     const { identity } = await api('/api/identity' + q);
+    if (requestedCwd === null && repoCwd !== null) return;
     showIdentity(identity);
 }
 

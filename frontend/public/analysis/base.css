@@ -27,7 +27,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-#graphCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#graphCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
 
 .topbar {
   position: fixed;

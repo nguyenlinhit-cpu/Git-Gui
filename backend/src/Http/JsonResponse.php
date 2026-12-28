@@ -29,15 +29,6 @@ final class JsonResponse
         foreach ($headers as $name => $value) {
             header("{$name}: {$value}");
         }
-        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-        if ($json === false) {
-            if (!headers_sent()) {
-                http_response_code(500);
-                header('Content-Type: application/json; charset=utf-8');
-            }
-            echo '{"ok":false,"error":"Kh\u00f4ng th\u1ec3 m\u00e3 h\u00f3a JSON ph\u1ea3n h\u1ed3i."}';
-        } else {
-            echo $json;
-        }
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 }

@@ -42,12 +42,13 @@ final class GitRunner
      *   4. Khởi động git, rồi lặp: đọc bớt chữ git in ra -> xem git xong chưa -> xem đã hết giờ chưa.
      *   5. Xong thì đọc nốt phần còn lại, dọn dẹp, trả về biên bản kết quả.
      *
-     * @param list<string> $args    Các phần của lệnh, ví dụ ['status', '--porcelain'] = `git status --porcelain`
-     * @param string|null  $cwd     Thư mục chạy lệnh (null = thư mục hiện tại của máy chủ)
-     * @param int|null     $timeout Số giây tối đa (null = dùng giá trị mặc định)
+     * @param list<string>               $args     Các phần của lệnh, ví dụ ['status', '--porcelain'] = `git status --porcelain`
+     * @param string|null                $cwd      Thư mục chạy lệnh (null = thư mục hiện tại của máy chủ)
+     * @param int|null                   $timeout  Số giây tối đa (null = dùng giá trị mặc định)
+     * @param array<string, string>|null $extraEnv Biến môi trường bổ sung cho duy nhất lần chạy này (vd. header xác thực tạm)
      * @throws GitException khi không chạy được hoặc quá thời gian chờ
      */
-    public function run(array $args, ?string $cwd = null, ?int $timeout = null): GitResult
+    public function run(array $args, ?string $cwd = null, ?int $timeout = null, ?array $extraEnv = null): GitResult
     {
         $timeout ??= $this->defaultTimeout;
 
@@ -84,7 +85,7 @@ final class GitRunner
         $env = array_merge(getenv(), [
             'LC_ALL' => 'C',
             'GIT_TERMINAL_PROMPT' => '0',
-        ]);
+        ], $extraEnv ?? []);
 
         // Ghép thành lệnh hoàn chỉnh, vd. ['git', 'status'], rồi khởi động (bypass_shell = không đi qua shell).
         $command = array_merge([$this->gitPath], array_values($args));
