@@ -5,6 +5,7 @@ const vm = require('node:vm');
 
 let physicsCalls = 0;
 let scheduledFrames = 0;
+let hullCalls = 0;
 const source = fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export class ConstellationGraph', 'class ConstellationGraph')
     + '\nthis.Graph = ConstellationGraph;';
@@ -14,7 +15,7 @@ const context = vm.createContext({
         graph.nodes.forEach((node, index) => { node.x = index; node.y = index; node.vx = 0; node.vy = 0; });
         return new Map();
     },
-    computeNestedHulls: () => new Map(),
+    computeNestedHulls: () => { hullCalls++; return new Map(); },
     stepClusterPhysics() { physicsCalls++; },
     renderConstellationCanvas() {},
     renderMinimap() {},
@@ -24,7 +25,7 @@ vm.runInContext(source, context);
 
 function buildGraph(count) {
     const nodes = Array.from({length: count}, (_, index) => ({id: `file:${index}`, kind: 'file', lang: 'other', name: `${index}`, path: `${index}`}));
-    const root = {id: '__root__', depth: 0, parentId: null, childFolderIds: [], directFileIds: nodes.map(node => node.id)};
+    const root = {id: '__root__', name: 'root', depth: 0, parentId: null, childFolderIds: [], directFileIds: nodes.map(node => node.id)};
     const nodeMap = new Map([[root.id, {...root, kind: 'folder', x: 0, y: 0}], ...nodes.map(node => [node.id, node])]);
     return {rootFolderId: root.id, folders: [root], nodes: [...nodeMap.values()], edges: [], folderMap: new Map([[root.id, root]]), nodeMap};
 }
@@ -63,4 +64,38 @@ const beforeIdleLoop = scheduledFrames;
 Object.assign(large, {graph: null, dirty: false, framePending: false, targetCamera: null, alpha: 0});
 large._loop();
 assert.equal(scheduledFrames, beforeIdleLoop, 'idle graph does not keep scheduling full-canvas redraws');
+const interactive = renderer();
+interactive.setGraph(buildGraph(854));
+hullCalls = 0;
+interactive.setOptions({searchQuery: 'file'});
+interactive.setOptions({showDeps: false});
+assert.equal(hullCalls, 0, 'search and display toggles reuse unchanged folder geometry');
+interactive.toggleLanguage('other');
+assert.equal(hullCalls, 1, 'visibility changes still rebuild folder geometry');
+interactive.toggleLanguage('other');
+const events = new Map();
+Object.assign(interactive.canvas, {
+    style: {}, getBoundingClientRect: () => ({left: 0, top: 0}),
+    addEventListener(name, handler) { events.set(name, handler); },
+});
+interactive.minimap.addEventListener = () => {};
+Object.assign(interactive, {
+    width: 1200, height: 800, dpr: 2, camera: {x: 0, y: 0, zoom: 1}, targetCamera: null,
+    draggingNode: interactive.graph.nodes[1], downPos: {x: 0, y: 0}, dragStart: {x: 0, y: 0},
+    pointerMoved: false, framePending: false, alpha: 0,
+});
+interactive._bindEvents();
+hullCalls = 0;
+for (let i = 10; i < 110; i++) events.get('pointermove')({clientX: i, clientY: i});
+assert.equal(hullCalls, 0, 'pointer events do not synchronously rebuild hulls');
+interactive._loop();
+assert.equal(hullCalls, 1, 'a burst of drag events rebuilds hulls once per frame');
+interactive.draggingNode = null;
+let hitTests = 0;
+interactive._hitTest = () => { hitTests++; return null; };
+interactive._hitTestFolderHull = () => null;
+for (let i = 0; i < 100; i++) events.get('pointermove')({clientX: i, clientY: i});
+assert.equal(hitTests, 0, 'hover hit testing waits for the next frame');
+interactive._loop();
+assert.equal(hitTests, 1, 'a burst of hover events performs one hit test');
 console.log('PASS: large graphs skip blocking physics, collapse descendants, and stop idle redraws');
