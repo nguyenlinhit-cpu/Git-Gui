@@ -5,14 +5,14 @@ const vm = require('node:vm');
 const inspectorCss = fs.readFileSync('frontend/public/analysis/inspector.css', 'utf8');
 const analysisHtml = fs.readFileSync('frontend/public/analysis/index.html', 'utf8');
 assert.match(analysisHtml, /maximum-scale=1\.0, user-scalable=no/, 'pinch gestures must not zoom the WebView page');
-assert.match(fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8'), /addEventListener\('gesturechange'/, 'WebKit touchpad pinch zoom is routed to the graph camera');
+assert.match(fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8'), /window\.addEventListener\('gesturechange'/, 'WebKit touchpad pinch is intercepted outside the canvas too');
 assert.match(inspectorCss, /\.inspector\s*\{[^}]*position:\s*fixed/s);
 assert.match(inspectorCss, /\.inspector\.is-file\s*\{\s*width:\s*500px;\s*max-width:\s*calc\(100vw - 28px\);\s*\}/);
 
 const source = fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export class ConstellationGraph', 'class ConstellationGraph')
     + '\nthis.Graph = ConstellationGraph;';
-const context = vm.createContext({window: {devicePixelRatio: 1, innerWidth: 1200, innerHeight: 800}});
+const context = vm.createContext({window: {devicePixelRatio: 1, innerWidth: 1200, innerHeight: 800}, requestAnimationFrame() {}});
 vm.runInContext(source, context);
 const graph = Object.create(context.Graph.prototype);
 Object.assign(graph, {width: 1200, height: 800, selectedNode: null});

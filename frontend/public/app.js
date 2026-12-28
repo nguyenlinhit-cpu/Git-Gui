@@ -129,6 +129,7 @@ function openAnalysisView(forceScan = false) {
         }
         frame.contentWindow?.postMessage({ type: 'analysis:scan', dir: repoCwd }, window.location.origin);
     }
+    if (analysisFrameReady) frame.contentWindow?.postMessage({ type: 'analysis:activate' }, window.location.origin);
 }
 
 window.addEventListener('keydown', (event) => {
@@ -160,6 +161,10 @@ window.addEventListener('wheel', (event) => {
 }, { capture: true, passive: false });
 
 function switchSideTab(name) {
+    if (lastMainTab === 'diff') {
+        clearDiffView();
+        lastMainTab = 'code';
+    }
     sideTabBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.sideTab === name));
     const isAnalysis = name === 'analysis';
     const isGitHub = name === 'github';
@@ -192,6 +197,7 @@ function switchSideTab(name) {
 }
 
 function switchMainTab(name) {
+    if (lastMainTab === 'diff' && name !== 'diff') clearDiffView();
     lastMainTab = name;
     if (sidebarEl) sidebarEl.classList.remove('is-hidden');
     if (mainTabsBar) mainTabsBar.classList.remove('is-hidden');

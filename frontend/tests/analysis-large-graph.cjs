@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 let physicsCalls = 0;
+let scheduledFrames = 0;
 const source = fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export class ConstellationGraph', 'class ConstellationGraph')
     + '\nthis.Graph = ConstellationGraph;';
@@ -17,7 +18,7 @@ const context = vm.createContext({
     stepClusterPhysics() { physicsCalls++; },
     renderConstellationCanvas() {},
     renderMinimap() {},
-    requestAnimationFrame() {},
+    requestAnimationFrame() { scheduledFrames++; },
 });
 vm.runInContext(source, context);
 
@@ -46,4 +47,20 @@ const large = renderer();
 large.setGraph(buildGraph(501));
 assert.equal(physicsCalls, 0, 'large graphs skip quadratic force relaxation');
 assert.equal(large.alpha, 0, 'large graphs do not schedule repeated force-relaxation frames');
-console.log('PASS: large codebases render without quadratic physics blocking the WebView');
+
+const root = {id: 'dir:', kind: 'folder', depth: 0, parentId: null, childFolderIds: ['dir:src'], directFileIds: []};
+const src = {id: 'dir:src', kind: 'folder', depth: 1, parentId: 'dir:', childFolderIds: [], directFileIds: ['file:src/a.js']};
+const file = {id: 'file:src/a.js', kind: 'file', folderId: 'dir:src', lang: 'other', name: 'a.js', path: 'src/a.js'};
+const nestedGraph = {rootFolderId: root.id, folders: [root, src], nodes: [root, src, file], edges: [], folderMap: new Map([[root.id, root], [src.id, src]]), nodeMap: new Map([[root.id, root], [src.id, src], [file.id, file]])};
+const collapsible = renderer();
+Object.assign(collapsible, {graph: nestedGraph, options: {enabledLangs: new Set(['other']), searchQuery: '', collapsedFolders: new Set()}});
+collapsible.setFolderCollapsed('dir:src', true);
+assert.equal(src._hidden, false, 'collapsed folder remains visible');
+assert.equal(file._hidden, true, 'files inside a collapsed folder are hidden');
+collapsible.setFolderCollapsed('dir:src', false);
+assert.equal(file._hidden, false, 'expanding the folder shows its files again');
+const beforeIdleLoop = scheduledFrames;
+Object.assign(large, {graph: null, dirty: false, framePending: false, targetCamera: null, alpha: 0});
+large._loop();
+assert.equal(scheduledFrames, beforeIdleLoop, 'idle graph does not keep scheduling full-canvas redraws');
+console.log('PASS: large graphs skip blocking physics, collapse descendants, and stop idle redraws');

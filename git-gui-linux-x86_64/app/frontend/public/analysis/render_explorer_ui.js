@@ -122,7 +122,7 @@ export function renderExplorerTree({ container, graph, expandedFolders, activeNo
         box.classList.toggle('collapsed', !nowOpen);
         row.querySelector('.tree-chevron').classList.toggle('open', nowOpen);
         row.querySelector('.tree-icon').innerHTML = folderSvg(cf.color.stroke, nowOpen);
-        actions.onFocusFolder(cf.id);
+        actions.onFocusFolder(cf.id, nowOpen);
         syncExplorerSelection(container, cf.id);
       });
 
@@ -231,7 +231,7 @@ export function renderExplorerTree({ container, graph, expandedFolders, activeNo
     rootBox.classList.toggle('collapsed', !nowOpen);
     rootRow.querySelector('.tree-chevron').classList.toggle('open', nowOpen);
     rootRow.querySelector('.tree-icon').innerHTML = folderSvg('#34d399', nowOpen);
-    actions.onFocusFolder(null);
+    actions.onFocusFolder(graph.rootFolderId, nowOpen);
   });
   rootRow.querySelector('.act-newfile').addEventListener('click', (e) => {
     e.stopPropagation();

@@ -2,7 +2,15 @@
 
 ## Đã xong
 
-- Zoom Phân tích Codebase trong WebView không còn phóng to toàn trang: Ctrl/⌘ + `+`/`-`/`0`, con lăn có Ctrl/⌘ và pinch gesture WebKit điều khiển camera graph; inspector bên phải giữ 500px (giới hạn theo viewport). Giảm khựng graph lớn bằng lưới không gian dò va chạm nhãn; canvas giữ backing resolution tối thiểu 2×. Đồng bộ bản Linux và Nix; build Nix qua `installCheckPhase`, năm test frontend Phân tích Codebase và `git diff --check` qua.
+- Sửa canvas graph trống khi quay lại tab Phân tích: tab cha gửi `analysis:activate`, iframe resize và invalidate canvas để vẽ lại mà giữ nguyên camera. Regression test xác nhận message kích hoạt; đồng bộ Linux, build Nix qua `installCheckPhase`, test `analysis-open.cjs`/`analysis-large-graph.cjs` và `git diff --check` qua.
+
+- Sửa đơ khi so sánh hai commit rồi chuyển sang tab dọc: tăng sequence bỏ kết quả request cũ, thay DOM diff lớn bằng placeholder tức thì rồi dọn từng lô ở nền để thao tác chuyển tab không phải gỡ cả cây diff đồng bộ. Regression test kiểm tra detach/dọn theo lô; cả 19 test frontend qua, đồng bộ Linux và build Nix qua `installCheckPhase`.
+
+- Sửa đơ khi thao tác nhanh ở graph: animation loop chỉ vẽ khi graph/camera thay đổi hoặc physics đang chạy, dừng tự redraw khi idle; thêm regression test xác nhận idle không tiếp tục lên lịch frame. Năm test frontend Phân tích Codebase và `git diff --check` qua; bản Linux và Nix đã build/cập nhật.
+
+- Cây folder đồng bộ với graph: thu gọn folder ẩn các node con, file và cạnh nối; mở lại sẽ hiện chúng. Bỏ nút `Hide` và nút mở bảng tương ứng. Regression test folder collapse qua; đồng bộ bản Linux, build Nix qua `installCheckPhase`, năm test frontend Phân tích Codebase và `git diff --check` qua.
+
+- Zoom Phân tích Codebase trong WebView: Ctrl/⌘ + `+`/`-`/`0`, con lăn có Ctrl/⌘ và pinch gesture WebKit bị chặn ở capture phase của window iframe rồi điều khiển camera graph, kể cả khi gesture bắt đầu trên overlay; viewport không cho page scale. Inspector bên phải giữ 500px (giới hạn theo viewport). Giảm khựng graph lớn bằng lưới không gian dò va chạm nhãn; canvas giữ backing resolution tối thiểu 2×. Đồng bộ bản Linux và Nix; build Nix qua `installCheckPhase`, năm test frontend Phân tích Codebase và `git diff --check` qua.
 
 - Sửa scan repo này trả response rỗng vì có binary/byte không phải UTF-8: bỏ qua thư mục build Rust `target`, scanner đánh dấu nội dung NUL hoặc UTF-8 lỗi là binary, `JsonResponse` thay byte lỗi bằng ký tự hợp lệ thay vì để `json_encode` trả body rỗng. Test xác nhận bỏ build output, nhận diện ELF/UTF-8 lỗi và JSON hợp lệ; 7 test CodebaseAnalysis (34 assertions) qua. Scan gói Nix hiện có 851 tệp/150 thư mục và JSON 11.9 MB; đã build lại Nix và đồng bộ bản Linux.
 
