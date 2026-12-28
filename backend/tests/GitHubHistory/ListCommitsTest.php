@@ -17,12 +17,17 @@ final class ListCommitsTest extends TestCase
     private array $commitItems = [];
     private array $commitQueries = [];
     private int $commitFailure = 0;
+    private array $anchorRefs = [];
 
     private function service(): ListCommits
     {
         $client = new GitHubApiClient(function (string $url, array $headers, string $method): array {
             self::assertSame('GET', $method);self::assertContains('Authorization: Bearer test-token', $headers);
             if (parse_url($url, PHP_URL_PATH) === '/repos/owner/repo') return $this->response($this->metadata);
+            if (str_starts_with(parse_url($url, PHP_URL_PATH), '/repos/owner/repo/commits/')) {
+                $this->anchorRefs[] = rawurldecode(substr(parse_url($url, PHP_URL_PATH), strlen('/repos/owner/repo/commits/')));
+                return $this->response(['sha' => str_repeat('f', 40), 'commit' => ['message' => 'Merge at branch head']]);
+            }
             self::assertSame('/repos/owner/repo/commits', parse_url($url, PHP_URL_PATH));
             parse_str(parse_url($url, PHP_URL_QUERY), $query);$this->commitQueries[] = $query;
             if ($this->commitFailure) return $this->response(['message' => $this->commitFailure === 409 ? 'Git Repository is empty' : 'History refused'], $this->commitFailure);
@@ -34,8 +39,8 @@ final class ListCommitsTest extends TestCase
     {
         $this->commitItems = array_fill(0, 31, ['sha' => str_repeat('a', 40), 'commit' => ['message' => "Subject\n\nBody", 'author' => ['name' => 'Author', 'date' => '2026-12-28T01:00:00Z']]]);
         $service = $this->service();$first = $service->run('owner', 'repo', 'UX/UI-trí', 'thư mục/file.php');
-        self::assertCount(30, $first['items']);self::assertTrue($first['hasNext']);self::assertSame(str_repeat('a', 40), $first['ref']);
-        self::assertSame('UX/UI-trí', $this->commitQueries[0]['sha']);self::assertSame('thư mục/file.php', $this->commitQueries[0]['path']);
+        self::assertCount(30, $first['items']);self::assertTrue($first['hasNext']);self::assertSame(str_repeat('f', 40), $first['ref']);
+        self::assertSame('UX/UI-trí', $this->anchorRefs[0]);self::assertSame(str_repeat('f', 40), $this->commitQueries[0]['sha']);self::assertSame('thư mục/file.php', $this->commitQueries[0]['path']);
         self::assertSame("Subject\n\nBody", $first['items'][0]['message']);
         $second = $service->run('owner', 'repo', $first['ref'], 'thư mục/file.php', 2);
         self::assertCount(1, $second['items']);self::assertFalse($second['hasNext']);self::assertSame('2', $this->commitQueries[1]['page']);
@@ -84,6 +89,20 @@ final class ListCommitsTest extends TestCase
                 catch (\App\Http\HttpException $error) {self::assertSame(405, $error->status);}
             }
         }
+    }
+    public function testAuthorAndDateFiltersAreSentToGitHub(): void
+    {
+        $filters = ['author' => 'github-actions[bot]', 'since' => '2026-12-01T00:00:00Z', 'until' => '2026-12-28T23:59:59Z'];
+        $this->service()->run('owner', 'repo', 'main', '', 1, $filters);
+        foreach ($filters as $key => $value) self::assertSame($value, $this->commitQueries[0][$key]);
+    }
+    public function testMalformedAuthorDatesAndReversedDatesAreRejected(): void
+    {
+        foreach ([['author' => 'bad user'], ['author' => []], ['since' => '2026-02-30T00:00:00Z'], ['until' => 'not-a-date'], ['since' => '2026-12-28T00:00:00Z', 'until' => '2026-12-01T00:00:00Z']] as $filters) {
+            try {$this->service()->run('owner', 'repo', 'main', '', 1, $filters);self::fail('Invalid filter accepted');}
+            catch (GitHubException $error) {self::assertSame(400, $error->status);}
+        }
+        self::assertSame([], $this->commitQueries);
     }
     public function testMissingAuthentication(): void
     {

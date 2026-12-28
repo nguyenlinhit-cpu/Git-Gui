@@ -33,6 +33,10 @@ final class ListCommits
         if (isset($query['since'], $query['until']) && $query['since'] > $query['until']) throw new GitHubException('Ngày bắt đầu phải trước ngày kết thúc.', 400);
         $scope = $this->access->open($owner, $repo);
         try {
+            if ($page === 1 && !preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/i', $ref)) {
+                $anchor = $this->access->get($scope, 'commits/' . rawurlencode($ref) . '?per_page=1');
+                $query['sha'] = CommitData::normalize($anchor)['sha'];
+            }
             $items = $this->access->get($scope, 'commits?' . http_build_query($query));
         } catch (GitHubException $error) {
             if ($error->status !== 502 || !str_contains($error->getMessage(), 'Git Repository is empty') || ($scope['metadata']['size'] ?? null) !== 0) throw $error;
@@ -40,6 +44,6 @@ final class ListCommits
         }
         if (!array_is_list($items)) throw new GitHubException('GitHub trả về danh sách commit không hợp lệ.', 502);
         $commits = array_map(CommitData::normalize(...), $items);
-        return ['items' => $commits, 'hasNext' => count($items) === 30, 'ref' => $page === 1 && $commits ? $commits[0]['sha'] : $ref];
+        return ['items' => $commits, 'hasNext' => count($items) === 30, 'ref' => $query['sha']];
     }
 }

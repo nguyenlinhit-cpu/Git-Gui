@@ -240,6 +240,7 @@ function formatBytes(size) {
 }
 
 function showGitHubReposList() {
+    if(typeof resetGitHubHistory==='function')resetGitHubHistory();
     if (typeof resetGitHubIssues === 'function') resetGitHubIssues();
     $('github-issue-btn').disabled = true;
     if (typeof resetGitHubBranches === 'function') resetGitHubBranches();
@@ -406,6 +407,7 @@ function showGitHubCloneSuccess(clone) {
 }
 
 async function openGitHubRepo(owner, repo, ref = null, path = '') {
+    if(typeof resetGitHubHistory==='function')resetGitHubHistory();
     if (typeof resetGitHubIssues === 'function') resetGitHubIssues();
     $('github-issue-btn').disabled = true;
     if (typeof resetGitHubBranches === 'function') resetGitHubBranches();

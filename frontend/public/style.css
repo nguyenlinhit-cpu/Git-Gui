@@ -735,10 +735,3 @@
     #gh-branch-dialog { width: min(520px, calc(100vw - 32px)); }
     #gh-branch-rename-name { display: block; width: 100%; margin-top: 6px; }
     @media (max-width: 650px) { .gh-branches { padding: 16px; } }
-
-#gh-history-dialog { width: min(800px, calc(100vw - 32px)); max-width: 800px; max-height: 85vh; overflow: auto; }
-.gh-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }.gh-history-heading h3 { margin: 0; }
-#gh-history-context { overflow-wrap: anywhere; font-size: 12px; }
-.gh-history-list { list-style: none; padding: 0; margin: 12px 0; }.gh-history-list li { padding: 12px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.gh-history-list summary { cursor: pointer; font-weight: 600; }.gh-history-list pre { white-space: pre-wrap; font-family: var(--sans); }
-.gh-history-list .log-meta { margin-top: 8px; }.gh-history-actions { display: flex; gap: 8px; justify-content: flex-end; }

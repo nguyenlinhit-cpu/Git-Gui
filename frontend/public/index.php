@@ -17,6 +17,7 @@ declare(strict_types=1);
   </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="github/issues/issues.css">
+  <link rel="stylesheet" href="github/history/history.css">
   <link rel="stylesheet" href="files/syntax/dracula.css">
 </head>
 <body>
@@ -44,6 +45,8 @@ declare(strict_types=1);
   <script src="github/branch-picker.js" defer></script>
   <script src="github/repository-documents.js" defer></script>
   <script src="github/history/read-history.js" defer></script>
+  <script src="github/history/commit-checks.js" defer></script>
+  <script src="github/history/commit-detail.js" defer></script>
   <script src="github/create-repository.js" defer></script>
   <script src="github/push-commits.js" defer></script>
   <script src="github/manage-branches.js" defer></script>

@@ -11,9 +11,9 @@ final class CommitData
         if (!preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/i', $sha)) throw new GitHubException('SHA commit không hợp lệ.', 400);
         return $sha;
     }
-    public static function normalize(array $item): array
+    public static function normalize(mixed $item): array
     {
-        if (!is_string($item['sha'] ?? null) || !preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/i', $item['sha'])
+        if (!is_array($item) || !is_string($item['sha'] ?? null) || !preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/i', $item['sha'])
             || !is_string($item['commit']['message'] ?? null)) throw new GitHubException('GitHub trả về commit thiếu SHA hoặc nội dung.', 502);
         $author = $item['commit']['author'] ?? [];
         $committer = $item['commit']['committer'] ?? [];

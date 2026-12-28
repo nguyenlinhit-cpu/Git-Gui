@@ -191,6 +191,7 @@ async function mutateGitHubBranch(action, payload, context, dialog = false) {
 
 $('github-branch-btn').addEventListener('click', () => {
     if (!ghAuthenticated || !ghActiveRepo || ghBranchBusy) return;
+    if (typeof resetGitHubHistory === 'function') resetGitHubHistory();
     if (typeof resetGitHubIssues === 'function') resetGitHubIssues();
     resetGitHubBranches();
     if (typeof resetGitHubPush === 'function') resetGitHubPush();
