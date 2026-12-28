@@ -2,6 +2,8 @@
 
 ## Đã xong
 
+- Sửa Phân tích Codebase trong WebView: cập nhật mật độ canvas theo `devicePixelRatio` để zoom không bị nhòe; khi đổi repo lúc iframe còn tải, nạp đường dẫn repo mới thay vì gửi mất message quét. Áp dụng cả bản Linux đóng gói; build lại gói Nix qua `installCheckPhase`. Hai regression test `analysis-zoom.cjs`/`analysis-open.cjs` và `git diff --check` qua.
+
 - Sửa nút **Vừa màn hình** của Phân tích Codebase: bỏ ngưỡng zoom tối thiểu `0.18` khiến sơ đồ repo lớn không thu nhỏ đủ để vừa canvas. Thêm regression test với sơ đồ lớn; `frontend/tests/analysis-zoom.cjs` và `git diff --check` qua.
 
 - Bỏ tên nhánh nguồn khỏi dòng tóm tắt Push commits; chỉ hiện repo, nhánh đích và số tệp nên không còn hiện “Logic-(vỹ)” ở đây. Test Push và `git diff --check` qua.

@@ -180,6 +180,7 @@ export class ConstellationGraph {
   }
 
   resize() {
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.width = this.canvas.clientWidth || window.innerWidth;
     this.height = this.canvas.clientHeight || window.innerHeight;
     this.canvas.width = Math.round(this.width * this.dpr);
@@ -209,7 +210,8 @@ export class ConstellationGraph {
   _syncCanvasSize() {
     const cw = this.canvas.clientWidth || window.innerWidth;
     const ch = this.canvas.clientHeight || window.innerHeight;
-    if (cw > 0 && ch > 0 && (cw !== this.width || ch !== this.height)) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (cw > 0 && ch > 0 && (cw !== this.width || ch !== this.height || dpr !== this.dpr)) {
       this.resize();
     }
   }

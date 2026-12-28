@@ -89,7 +89,7 @@ async function loadGitHubPushPreview() {
         });
         if (seq !== ghPushSeq || cwd !== repoCwd || active !== ghActiveRepo) return;
         ghPushSnapshot = {cwd, owner: active.owner, repo: active.repo, ...preview};
-        $('gh-push-summary').textContent = `${active.owner}/${active.repo}: ${preview.source} → ${preview.branch} · ${preview.files.length} tệp có thể chọn`;
+        $('gh-push-summary').textContent = `${active.owner}/${active.repo} · Nhánh đích: ${preview.branch} · ${preview.files.length} tệp có thể chọn`;
         $('gh-push-messages').value = preview.latestMessage ?? preview.commits.find(commit => commit.hash === preview.head)?.message ?? '';
         $('gh-push-files').textContent = preview.files.join('\n');
         $('gh-push-files-summary').textContent = `${preview.files.length} tệp thay đổi đã commit trên máy`;

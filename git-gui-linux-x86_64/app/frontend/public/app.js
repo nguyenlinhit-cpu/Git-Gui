@@ -89,6 +89,7 @@ const sidebarEl = document.querySelector('.sidebar');
 const mainTabsBar = document.querySelector('.main-tabs');
 let lastMainTab = 'code';
 let analysisFrameLoaded = false;
+let analysisFrameReady = false;
 let lastAnalysisDir = null;
 
 function syncAnalysisState() {
@@ -113,11 +114,19 @@ function openAnalysisView(forceScan = false) {
     if (!analysisFrameLoaded) {
         analysisFrameLoaded = true;
         lastAnalysisDir = repoCwd;
+        frame.addEventListener('load', () => {
+            analysisFrameReady = true;
+            if (repoCwd !== null && lastAnalysisDir !== repoCwd) openAnalysisView(true);
+        }, { once: true });
         frame.src = `analysis/index.html?dir=${encodeURIComponent(repoCwd)}`;
         return;
     }
     if (forceScan || lastAnalysisDir !== repoCwd) {
         lastAnalysisDir = repoCwd;
+        if (!analysisFrameReady) {
+            frame.src = `analysis/index.html?dir=${encodeURIComponent(repoCwd)}`;
+            return;
+        }
         frame.contentWindow?.postMessage({ type: 'analysis:scan', dir: repoCwd }, window.location.origin);
     }
 }
