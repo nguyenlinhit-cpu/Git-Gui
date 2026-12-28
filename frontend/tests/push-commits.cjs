@@ -111,5 +111,7 @@ const run = code => vm.runInContext(code,context);
     await new Promise(setImmediate);
     assert.equal($('gh-push-branch').value,'feature');
     assert.match($('gh-push-summary').textContent,/feature/);
+    context.ghActiveRepo.isOwner=false;context.api=async()=>{throw Error('Foreign repo must not load Push');};
+    await run('refreshGitHubPushStatus()');$('gh-push-panel').hidden=true;$('github-push-btn').click();assert.equal($('gh-push-panel').hidden,true);
     console.log('PASS: Push readiness, preview, destination edits, stale replies, failures, duplicate submission and navigation');
 })().catch(error=>{console.error(error);process.exitCode=1;});

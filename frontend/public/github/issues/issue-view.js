@@ -169,6 +169,8 @@ async function openIssueDetail(number) {
 
 $('github-issue-btn').addEventListener('click', () => {
     if (!ghAuthenticated || !ghActiveRepo) return;
+    if (typeof resetGitHubFork === 'function') resetGitHubFork();
+    if (typeof resetGitHubCollaborators === 'function') resetGitHubCollaborators();
     if (typeof resetGitHubHistory === 'function') resetGitHubHistory();
     resetGitHubIssues();
     if (typeof resetGitHubBranches === 'function') resetGitHubBranches();

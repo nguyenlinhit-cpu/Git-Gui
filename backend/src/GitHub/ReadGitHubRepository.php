@@ -75,9 +75,13 @@ final class ReadGitHubRepository
 
         $ownerInfo = is_array($repoData['owner'] ?? null) ? $repoData['owner'] : [];
         $licenseInfo = is_array($repoData['license'] ?? null) ? $repoData['license'] : [];
+        $viewer = $this->store->loadPublic()['user']['login'] ?? '';
+        $isOwner = $viewer !== '' && strcasecmp($viewer, is_string($ownerInfo['login'] ?? null) ? $ownerInfo['login'] : $owner) === 0;
 
         return [
             'repository' => [
+                'isOwner' => $isOwner,
+                'canFork' => !$isOwner && empty($repoData['disabled']) && (empty($repoData['private']) || ($repoData['allow_forking'] ?? null) !== false),
                 'owner' => is_string($ownerInfo['login'] ?? null) && $ownerInfo['login'] !== '' ? $ownerInfo['login'] : $owner,
                 'ownerAvatar' => is_string($ownerInfo['avatar_url'] ?? null) ? $ownerInfo['avatar_url'] : '',
                 'name' => is_string($repoData['name'] ?? null) && $repoData['name'] !== '' ? $repoData['name'] : $repo,

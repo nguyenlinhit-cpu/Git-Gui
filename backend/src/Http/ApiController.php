@@ -71,6 +71,8 @@ final class ApiController
         '/api/github/commit-checks' => 'githubCommitChecks',
         '/api/github/commits' => 'githubCommits',
         '/api/github/repos' => 'githubRepos',
+        '/api/github/discover' => 'githubDiscover',
+        '/api/github/profile' => 'githubProfile',
         '/api/github/issues' => 'githubIssues',
         '/api/github/issue' => 'githubIssue',
         '/api/github/issues/options' => 'githubIssueOptions',
@@ -83,6 +85,10 @@ final class ApiController
         '/api/github/labels/create' => 'githubCreateLabel',
         '/api/github/labels/update' => 'githubUpdateLabel',
         '/api/github/labels/delete' => 'githubDeleteLabel',
+        '/api/github/collaborators' => 'githubCollaborators',
+        '/api/github/collaborators/add' => 'githubAddCollaborator',
+        '/api/github/collaborators/remove' => 'githubRemoveCollaborator',
+        '/api/github/collaborators/invitations/cancel' => 'githubCancelCollaboratorInvitation',
         '/api/github/branches' => 'githubBranches',
         '/api/github/branches/create' => 'githubCreateBranch',
         '/api/github/branches/merge' => 'githubMergeBranches',
@@ -94,6 +100,9 @@ final class ApiController
         '/api/github/push' => 'githubPush',
         '/api/github/create' => 'githubCreate',
         '/api/github/repo-options' => 'githubRepoOptions',
+        '/api/github/fork-options' => 'githubForkOptions',
+        '/api/github/forks/create' => 'githubCreateFork',
+        '/api/github/forks/status' => 'githubForkStatus',
         '/api/github/repo' => 'githubRepo',
         '/api/github/file' => 'githubFile',
         '/api/github/clone' => 'githubClone',
@@ -123,6 +132,8 @@ final class ApiController
         private readonly ?\App\GitHub\CreateGitHubRepository $githubRepoCreator = null,
         private readonly ?\App\GitHub\Branches\BranchRepository $githubBranchRepository = null,
         private readonly ?\App\GitHub\Repository\RepositoryAccess $githubRepositoryAccess = null,
+        private readonly ?\App\GitHub\Discovery\DiscoveryRepository $githubDiscovery = null,
+        private readonly ?\App\GitHub\Forks\ForkRepository $githubForks = null,
     ) {
     }
 
@@ -570,12 +581,83 @@ final class ApiController
         return ['repos' => $service->run()];
     }
 
+    public function githubDiscover(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Discovery\SearchGitHub($this->githubDiscovery ?? new \App\GitHub\Discovery\DiscoveryRepository()))->run($this->request->query('q') ?? '');
+    }
+
+    public function githubForkOptions(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Forks\GetForkOptions($this->githubForks ?? new \App\GitHub\Forks\ForkRepository()))->run($this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCreateFork(): array
+    {
+        $this->request->requireMethod('POST');
+        return (new \App\GitHub\Forks\CreateFork($this->githubForks ?? new \App\GitHub\Forks\ForkRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('destination') ?? '',
+            $this->request->bodyString('name') ?? '', $this->request->bodyString('description') ?? '', $this->request->bodyBool('defaultBranchOnly'));
+    }
+
+    public function githubForkStatus(): array
+    {
+        $this->request->requireMethod('GET');
+        $id = $this->request->query('id') ?? '';
+        if (!ctype_digit($id) || strlen($id) > 15) throw new HttpException('ID fork không hợp lệ.', 400);
+        return (new \App\GitHub\Forks\GetForkStatus($this->githubForks ?? new \App\GitHub\Forks\ForkRepository()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', $this->request->query('destination') ?? '', $this->request->query('name') ?? '', (int) $id);
+    }
+
+    public function githubProfile(): array
+    {
+        $this->request->requireMethod('GET');
+        $page = $this->request->query('page') ?? '1';
+        if (!ctype_digit($page) || strlen($page) > 5) throw new HttpException('Trang danh sách repo không hợp lệ.', 400);
+        return (new \App\GitHub\Discovery\GetProfile($this->githubDiscovery ?? new \App\GitHub\Discovery\DiscoveryRepository()))->run($this->request->query('login') ?? '', (int) $page);
+    }
+
     public function githubPushStatus(): array
     {
         $this->request->requireMethod('GET');
         $repository = $this->repository();
         $target = (new \App\GitHub\ResolveGitHubPushTarget())->run($repository, $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', false);
         return ['preview' => (new \App\Git\Push\ReadPushPreview($repository))->run($target['url'], $target['remote'], $this->request->query('branch'), selection: true)];
+    }
+
+    private function collaboratorRepository(): \App\GitHub\Collaborators\CollaboratorRepository
+    {
+        return new \App\GitHub\Collaborators\CollaboratorRepository($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess());
+    }
+
+    public function githubCollaborators(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\Collaborators\ListCollaborators($this->collaboratorRepository()))->run($this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubAddCollaborator(): array
+    {
+        $this->request->requireMethod('POST');
+        return ['collaborator' => (new \App\GitHub\Collaborators\AddCollaborator($this->collaboratorRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('username') ?? '')];
+    }
+
+    public function githubRemoveCollaborator(): array
+    {
+        $this->request->requireMethod('POST');
+        return (new \App\GitHub\Collaborators\RemoveCollaborator($this->collaboratorRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $this->request->bodyString('username') ?? '');
+    }
+
+    public function githubCancelCollaboratorInvitation(): array
+    {
+        $this->request->requireMethod('POST');
+        $id = $this->request->json()['id'] ?? null;
+        if (!is_int($id) || $id < 1) throw new HttpException('ID lời mời phải là số nguyên dương.');
+        return (new \App\GitHub\Collaborators\CancelCollaboratorInvitation($this->collaboratorRepository()))->run(
+            $this->request->bodyString('owner') ?? '', $this->request->bodyString('repo') ?? '', $id);
     }
 
     public function githubCommits(): array

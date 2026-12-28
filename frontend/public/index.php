@@ -17,6 +17,9 @@ declare(strict_types=1);
   </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="github/issues/issues.css">
+  <link rel="stylesheet" href="github/collaborators/collaborators.css">
+  <link rel="stylesheet" href="github/discovery/discovery.css">
+  <link rel="stylesheet" href="github/forks/forks.css">
   <link rel="stylesheet" href="github/history/history.css">
   <link rel="stylesheet" href="files/syntax/dracula.css">
 </head>
@@ -42,6 +45,8 @@ declare(strict_types=1);
   <script src="files/read-file.js" defer></script>
   <script src="files/restore-files.js" defer></script>
   <script src="github/manage-github.js" defer></script>
+  <script src="github/discovery/find-github.js" defer></script>
+  <script src="github/forks/create-fork.js" defer></script>
   <script src="github/branch-picker.js" defer></script>
   <script src="github/repository-documents.js" defer></script>
   <script src="github/history/read-history.js" defer></script>
@@ -51,6 +56,7 @@ declare(strict_types=1);
   <script src="github/create-repository.js" defer></script>
   <script src="github/push-commits.js" defer></script>
   <script src="github/manage-branches.js" defer></script>
+  <script src="github/collaborators/manage-collaborators.js" defer></script>
   <script src="github/issues/markdown.js" defer></script>
   <script src="github/issues/issue-view.js" defer></script>
   <script src="github/issues/issue-detail.js" defer></script>

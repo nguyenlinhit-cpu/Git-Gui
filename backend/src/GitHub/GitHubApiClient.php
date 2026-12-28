@@ -277,9 +277,9 @@ final class GitHubApiClient
         return ['name' => $data['name'], 'owner' => $data['owner']['login']];
     }
 
-    public function mutateJson(string $token, string $endpoint, string $method, ?array $payload = null): array
+    public function mutateJson(string $token, string $endpoint, string $method, ?array $payload = null, array $successStatuses = [200, 201, 204]): array
     {
-        if (!in_array($method, ['POST', 'PATCH', 'DELETE'], true) || !str_starts_with($endpoint, 'repos/')) {
+        if (!in_array($method, ['POST', 'PATCH', 'PUT', 'DELETE'], true) || !str_starts_with($endpoint, 'repos/')) {
             throw new GitHubException('Thao tác GitHub không hợp lệ.', 400);
         }
         $response = ($this->transport)(self::API_BASE . '/' . $endpoint, [
@@ -287,9 +287,9 @@ final class GitHubApiClient
             'X-GitHub-Api-Version: 2026-03-10', 'User-Agent: Git-GUI-PHP', 'Content-Type: application/json',
         ], $method, $payload === null ? null : json_encode($payload, JSON_THROW_ON_ERROR));
         $status = $response['status'];
-        if ($status === 204) return ['status' => 204, 'data' => []];
+        if ($status === 204 && in_array(204, $successStatuses, true)) return ['status' => 204, 'data' => []];
         $data = json_decode($response['body'], true);
-        if (!in_array($status, [200, 201], true)) {
+        if (!in_array($status, $successStatuses, true)) {
             error_log('Git GUI: GitHub operation failed (HTTP ' . $status . ').');
             $detail = is_array($data) && is_string($data['message'] ?? null) ? $data['message'] : 'HTTP ' . $status;
             if (is_array($data['errors'] ?? null)) foreach ($data['errors'] as $error) {
@@ -419,7 +419,7 @@ final class GitHubApiClient
             if ($method === 'POST') {
                 $opts[CURLOPT_POST] = true;
             }
-            if (in_array($method, ['POST', 'PATCH'], true)) {
+            if (in_array($method, ['POST', 'PATCH', 'PUT'], true)) {
                 $opts[CURLOPT_POSTFIELDS] = $body ?? '';
             }
             curl_setopt_array($ch, $opts);
@@ -442,7 +442,7 @@ final class GitHubApiClient
             'follow_location' => $followRedirects ? 1 : 0,
             'max_redirects' => $followRedirects ? 5 : 1,
         ];
-        if (in_array($method, ['POST', 'PATCH'], true)) {
+        if (in_array($method, ['POST', 'PATCH', 'PUT'], true)) {
             $httpOpts['content'] = $body ?? '';
         }
         $context = stream_context_create([

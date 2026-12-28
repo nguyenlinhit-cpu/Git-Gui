@@ -49,6 +49,11 @@ final class ListGitHubRepositories
             ? $this->cli->fetchUserRepos($perPage)
             : $this->client->fetchUserRepos($token, $perPage);
 
+        return self::format($rawRepos);
+    }
+
+    public static function format(array $rawRepos): array
+    {
         $repos = [];
         foreach ($rawRepos as $item) {
             $name = is_string($item['name'] ?? null) ? trim($item['name']) : '';
