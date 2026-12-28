@@ -2,7 +2,7 @@
 
 ## Đã xong
 
-- Sửa Phân tích Codebase trong WebView: cập nhật mật độ canvas theo `devicePixelRatio` để zoom không bị nhòe; khi đổi repo lúc iframe còn tải, nạp đường dẫn repo mới thay vì gửi mất message quét. Áp dụng cả bản Linux đóng gói; build lại gói Nix qua `installCheckPhase`. Hai regression test `analysis-zoom.cjs`/`analysis-open.cjs` và `git diff --check` qua.
+- Sửa Phân tích Codebase trong WebView: cập nhật mật độ canvas theo `devicePixelRatio` để zoom không bị nhòe; khi đổi repo lúc iframe còn tải, nạp đường dẫn repo mới thay vì gửi mất message quét. Bổ sung thống kê dự phòng khi graph API thiếu `stats` để giao diện không dừng với lỗi như ảnh. Áp dụng cả bản Linux đóng gói; build lại gói Nix qua `installCheckPhase`. Ba regression test `analysis-zoom.cjs`/`analysis-open.cjs`/`analysis-stats.cjs` và `git diff --check` qua.
 
 - Sửa nút **Vừa màn hình** của Phân tích Codebase: bỏ ngưỡng zoom tối thiểu `0.18` khiến sơ đồ repo lớn không thu nhỏ đủ để vừa canvas. Thêm regression test với sơ đồ lớn; `frontend/tests/analysis-zoom.cjs` và `git diff --check` qua.
 

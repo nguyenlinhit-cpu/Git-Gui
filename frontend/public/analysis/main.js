@@ -55,6 +55,25 @@ function renderInspector(node, opts = {}) {
   });
 }
 
+function ensureGraphStats(graph) {
+  if (graph.stats) return graph;
+  const nodes = graph.nodes || [];
+  const folders = graph.folders || [];
+  const edges = graph.edges || [];
+  const files = graph.normalizedFiles || nodes.filter(node => node.kind === 'file');
+  const langCounts = {php: 0, js: 0, html: 0, css: 0, sql: 0, db: 0, api: 0, other: 0};
+  for (const node of nodes) {
+    if (node.kind !== 'folder' && Object.prototype.hasOwnProperty.call(langCounts, node.lang)) langCounts[node.lang]++;
+  }
+  graph.stats = {
+    totalFiles: files.length,
+    totalFolders: Math.max(0, folders.length - 1),
+    totalDependencies: edges.filter(edge => edge.kind === 'dependency').length,
+    langCounts,
+  };
+  return graph;
+}
+
 function renderLangChips(graph) {
   const el = document.getElementById('langFilters');
   el.innerHTML = '';
@@ -105,7 +124,7 @@ function renderSidebar() {
 }
 
 function applyBackendGraph(rawGraph, opts = {}) {
-  const hydrated = renderer.setGraph(rawGraph);
+  const hydrated = renderer.setGraph(ensureGraphStats(rawGraph));
   state.graph = hydrated;
   state.rawFiles = rawGraph.normalizedFiles || hydrated.nodes
     .filter(n => n.kind === 'file')
@@ -196,10 +215,11 @@ async function loadLocalPath(dir, selectFile = null) {
   showToast('Backend đang quét & phân tích...');
   try {
     const data = await scanLocalDirectory(dir);
-    applyBackendGraph(data.graph, {
+    const graph = ensureGraphStats(data.graph);
+    applyBackendGraph(graph, {
       extraFolders: data.extraFolders || [],
       selectNodeId: selectFile ? `file:${selectFile}` : null,
-      message: `Đã vẽ ${data.graph.stats.totalFiles} file · ${data.graph.stats.totalFolders} cụm · ${data.graph.stats.totalDependencies} liên kết`,
+      message: `Đã vẽ ${graph.stats.totalFiles} file · ${graph.stats.totalFolders} cụm · ${graph.stats.totalDependencies} liên kết`,
     });
   } catch (err) {
     showToast(`Lỗi: ${err.message}`);
@@ -208,7 +228,7 @@ async function loadLocalPath(dir, selectFile = null) {
 
 async function loadDemo(selectFile = null) {
   try {
-    const graph = await fetchDemoGraph();
+    const graph = ensureGraphStats(await fetchDemoGraph());
     applyBackendGraph(graph, {
       extraFolders: [],
       selectNodeId: selectFile ? `file:${selectFile}` : null,
@@ -227,7 +247,8 @@ document.getElementById('folderPicker').addEventListener('change', async (e) => 
   e.target.value = '';
   try {
     const graph = await analyzeWorkspace(payload);
-    applyBackendGraph(graph, { extraFolders: payload.extraFolders, message: `Đã vẽ ${graph.stats.totalFiles} file · ${graph.stats.totalDependencies} liên kết` });
+    const completeGraph = ensureGraphStats(graph);
+    applyBackendGraph(completeGraph, { extraFolders: payload.extraFolders, message: `Đã vẽ ${completeGraph.stats.totalFiles} file · ${completeGraph.stats.totalDependencies} liên kết` });
   } catch (err) { showToast(`Lỗi: ${err.message}`); }
 });
 
@@ -289,7 +310,8 @@ window.addEventListener('drop', async (e) => {
   const payload = await readDroppedFolderItems(e.dataTransfer.items);
   try {
     const graph = await analyzeWorkspace(payload);
-    applyBackendGraph(graph, { extraFolders: payload.extraFolders, message: `Đã vẽ ${graph.stats.totalFiles} file · ${graph.stats.totalDependencies} liên kết` });
+    const completeGraph = ensureGraphStats(graph);
+    applyBackendGraph(completeGraph, { extraFolders: payload.extraFolders, message: `Đã vẽ ${completeGraph.stats.totalFiles} file · ${completeGraph.stats.totalDependencies} liên kết` });
   } catch (err) { showToast(`Lỗi: ${err.message}`); }
 });
 
