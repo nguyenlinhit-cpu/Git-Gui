@@ -29,6 +29,6 @@ final class JsonResponse
         foreach ($headers as $name => $value) {
             header("{$name}: {$value}");
         }
-        echo json_encode($data, JSON_UNESCAPED_UNICODE);
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 }

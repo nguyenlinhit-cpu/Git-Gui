@@ -2,6 +2,10 @@
 
 ## Đã xong
 
+- Giảm khựng khi zoom graph lớn: dò va chạm nhãn chuyển từ quét toàn bộ nhãn sang lưới không gian; canvas WebView giữ backing resolution tối thiểu 2× để nét hơn. Inspector vẫn fixed, file inspector 500px tối đa theo viewport và camera chỉ zoom canvas. Thêm test label grid và DPR; đồng bộ bản Linux, build Nix qua `installCheckPhase`; năm test frontend Phân tích Codebase và `git diff --check` qua.
+
+- Sửa scan repo này trả response rỗng vì có binary/byte không phải UTF-8: bỏ qua thư mục build Rust `target`, scanner đánh dấu nội dung NUL hoặc UTF-8 lỗi là binary, `JsonResponse` thay byte lỗi bằng ký tự hợp lệ thay vì để `json_encode` trả body rỗng. Test xác nhận bỏ build output, nhận diện ELF/UTF-8 lỗi và JSON hợp lệ; 7 test CodebaseAnalysis (34 assertions) qua. Scan gói Nix hiện có 851 tệp/150 thư mục và JSON 11.9 MB; đã build lại Nix và đồng bộ bản Linux.
+
 - Phân tích Codebase không còn đứng/hiện graph rỗng với repo lớn: giới hạn bước physics O(n²) cho graph tối đa 500 node; repo lớn vẫn dùng bố cục phân cấp và bỏ các vòng physics khiến WebView nghẽn. Regression test xác nhận graph nhỏ giữ physics, graph lớn bỏ physics; đã cập nhật bản Linux và build lại Nix qua `installCheckPhase`.
 
 - Sửa Phân tích Codebase trong WebView: cập nhật mật độ canvas theo `devicePixelRatio` để zoom không bị nhòe; khi đổi repo lúc iframe còn tải, nạp đường dẫn repo mới thay vì gửi mất message quét. Bổ sung và ghép thống kê dự phòng khi graph API thiếu một phần `stats`, tránh lỗi như ảnh. Áp dụng cả bản Linux đóng gói; build lại gói Nix qua `installCheckPhase`. Ba regression test `analysis-zoom.cjs`/`analysis-open.cjs`/`analysis-stats.cjs` và `git diff --check` qua.

@@ -95,7 +95,10 @@ final class ScanDirectoryService
                 $content = '';
                 if (!$binary && $size <= self::MAX_FILE_BYTES) {
                     $read = @file_get_contents($fullPath);
-                    $content = is_string($read) ? $read : '';
+                    if (is_string($read)) {
+                        $binary = str_contains($read, "\0") || preg_match('//u', $read) !== 1;
+                        if (!$binary) $content = $read;
+                    }
                 }
                 $files[] = [
                     'path' => $relPath,

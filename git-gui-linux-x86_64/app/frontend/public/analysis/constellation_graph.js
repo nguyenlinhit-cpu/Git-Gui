@@ -6,6 +6,7 @@ import { renderConstellationCanvas } from './render_canvas_service.js';
 import { renderMinimap } from './render_minimap_service.js';
 
 const MAX_PHYSICS_NODES = 500;
+const canvasPixelRatio = () => Math.min(3, Math.max(window.devicePixelRatio || 1, 2));
 
 function hydrateGraph(rawGraph) {
   const folderMap = new Map(rawGraph.folders.map(f => [f.id, f]));
@@ -61,7 +62,7 @@ export class ConstellationGraph {
     this.panStart = { x: 0, y: 0 };
     this.pointerMoved = false;
     this.alpha = 0;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = canvasPixelRatio();
 
     this._bindEvents();
     this.resize();
@@ -185,7 +186,7 @@ export class ConstellationGraph {
   }
 
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = canvasPixelRatio();
     this.width = this.canvas.clientWidth || window.innerWidth;
     this.height = this.canvas.clientHeight || window.innerHeight;
     this.canvas.width = Math.round(this.width * this.dpr);
@@ -215,7 +216,7 @@ export class ConstellationGraph {
   _syncCanvasSize() {
     const cw = this.canvas.clientWidth || window.innerWidth;
     const ch = this.canvas.clientHeight || window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = canvasPixelRatio();
     if (cw > 0 && ch > 0 && (cw !== this.width || ch !== this.height || dpr !== this.dpr)) {
       this.resize();
     }

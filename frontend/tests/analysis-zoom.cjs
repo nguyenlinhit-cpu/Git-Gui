@@ -19,4 +19,7 @@ context.window.devicePixelRatio = 2;
 graph.resize();
 assert.equal(graph.dpr, 2, 'canvas backing resolution tracks WebView scale changes');
 assert.equal(graph.canvas.width, 1800);
+context.window.devicePixelRatio = 1;
+graph.resize();
+assert.equal(graph.dpr, 2, 'WebView canvas keeps a two-times backing resolution for crisp zoom');
 console.log('PASS: fit-to-view scales large graphs and canvas resolution tracks WebView scale');
