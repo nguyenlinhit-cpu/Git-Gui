@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+assert.doesNotMatch(fs.readFileSync('frontend/views/github-push.php','utf8'), /<details\s+open\b/);
 const elements = new Map();
 function $(id) {
     if (!elements.has(id)) elements.set(id, {value: '', hidden: false, disabled: false, options: [],
