@@ -6,6 +6,7 @@ function appendDiffRow(body, before, after, changed = false) {
         const number = row.insertCell();
         number.className = 'diff-number';
         number.textContent = entry?.number ?? '';
+        if (entry) { number.dataset.line = String(entry.number); number.dataset.side = style === 'del' ? 'old' : 'new'; }
         const code = row.insertCell();
         code.className = 'diff-code';
         code.textContent = entry?.text ?? '';
@@ -23,7 +24,7 @@ function appendDiffNote(body, text) {
     cell.textContent = text;
 }
 
-function renderFileDiff(file, patch) {
+function renderFileDiff(file, patch, openSource = openCodeView) {
     const panel = document.createElement('details');
     panel.className = 'diff-file';
     panel.open = true;
@@ -36,12 +37,12 @@ function renderFileDiff(file, patch) {
     counts.textContent = '+' + file.additions + ' / −' + file.deletions;
     title.append(name, counts);
     panel.appendChild(title);
-    if (file.newPath) {
+    if (file.newPath && openSource) {
         const source = document.createElement('button');
         source.type = 'button';
         source.className = 'row-act diff-source';
         source.textContent = 'Xem mã nguồn';
-        source.addEventListener('click', () => openCodeView(file.newPath));
+        source.addEventListener('click', () => openSource(file.newPath));
         panel.appendChild(source);
     }
 

@@ -280,6 +280,7 @@
         </div>
 
         <div id="gh-repo-detail" hidden>
+          <?php require __DIR__ . "/github/history/index.php"; ?>
           <div class="gh-detail-header">
             <div class="gh-detail-title-group">
               <button id="gh-detail-back" class="btn" type="button">← Danh sách</button>
@@ -333,6 +334,7 @@
                   <div class="gh-commit-right muted">
                     <code id="gh-commit-sha"></code>
                     <span id="gh-commit-date"></span>
+                    <button id="gh-commit-history" class="row-act" type="button" disabled>◷ History</button>
                   </div>
                 </div>
                 <div id="gh-detail-loading" class="gh-entries-empty muted" hidden>Đang tải nội dung repository…</div>

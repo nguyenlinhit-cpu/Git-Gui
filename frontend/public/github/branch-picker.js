@@ -98,7 +98,7 @@ function syncGitHubBranchPickers() {
     for (const item of ghBranchPickers) item.sync();
 }
 
-for (const id of ['gh-detail-branch', 'gh-push-branch', 'gh-branch-create-source', 'gh-branch-merge-source', 'gh-branch-merge-target']) {
+for (const id of ['gh-detail-branch', 'gh-history-branch', 'gh-push-branch', 'gh-branch-create-source', 'gh-branch-merge-source', 'gh-branch-merge-target']) {
     ghBranchPickers.push(createGitHubBranchPicker($(id)));
 }
 

@@ -240,6 +240,7 @@ function formatBytes(size) {
 }
 
 function showGitHubReposList() {
+    if(typeof resetGitHubHistory==='function')resetGitHubHistory();
     if (typeof resetGitHubIssues === 'function') resetGitHubIssues();
     $('github-issue-btn').disabled = true;
     if (typeof resetGitHubBranches === 'function') resetGitHubBranches();
@@ -406,6 +407,7 @@ function showGitHubCloneSuccess(clone) {
 }
 
 async function openGitHubRepo(owner, repo, ref = null, path = '') {
+    if(typeof resetGitHubHistory==='function')resetGitHubHistory();
     if (typeof resetGitHubIssues === 'function') resetGitHubIssues();
     $('github-issue-btn').disabled = true;
     if (typeof resetGitHubBranches === 'function') resetGitHubBranches();
@@ -413,6 +415,7 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
     $('gh-push-panel').hidden = true;
     if (typeof resetGitHubPush === 'function') resetGitHubPush();
     ghActiveRepo = null;
+    $('gh-commit-history').disabled=true;
     $('github-account-actions').hidden = true;
     $('github-repo-actions').hidden = false;
     $('gh-create-panel').hidden = true;
@@ -438,6 +441,7 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
         const data = await api('/api/github/repo?' + params);
         if (seq !== ghDetailSeq) return;
 
+        $('gh-commit-history').disabled=false;
         const info = data.repository;
         ghActiveRepo = {
             owner: info.owner,
@@ -536,14 +540,9 @@ async function openGitHubRepo(owner, repo, ref = null, path = '') {
                     img.alt = '';
                     li.appendChild(img);
                 }
-                const a = document.createElement('a');
-                a.textContent = c.login;
-                if (c.htmlUrl && /^https:\/\//i.test(c.htmlUrl)) {
-                    a.href = c.htmlUrl;
-                    a.target = '_blank';
-                    a.rel = 'noopener noreferrer';
-                }
-                li.appendChild(a);
+                const name = document.createElement('span');
+                name.textContent = c.login;
+                li.appendChild(name);
                 contribList.appendChild(li);
             }
         }
