@@ -28,9 +28,14 @@ if (is_string($path) && (str_starts_with($path, '/api/') || $path === '/desktop-
 
         return true;
     }
-    if (in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $readOnlyPost = $method === 'POST' && in_array($path, [
+        '/api/pick-folder', '/api/analysis/analyze', '/api/analysis/export',
+        '/api/github/issues/preview', '/api/github/push-preview',
+    ], true);
+    if (!$readOnlyPost && in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
         $previousMask = umask(0077);
-        $mutationLock = @fopen(sys_get_temp_dir() . '/git-gui-desktop-' . hash('sha256', $expected) . '.lock', 'c');
+        $mutationLock = @fopen(sys_get_temp_dir() . '/git-gui-desktop-' . hash('sha256', $expected) . '.lock', 'ce');
         umask($previousMask);
         if ($mutationLock === false) {
             error_log('Git GUI: không mở được khóa ghi desktop trong thư mục tạm.');
