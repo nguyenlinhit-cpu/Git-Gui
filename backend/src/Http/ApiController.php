@@ -66,6 +66,9 @@ final class ApiController
         '/api/github/status' => 'githubStatus',
         '/api/github/login' => 'githubLogin',
         '/api/github/logout' => 'githubLogout',
+        '/api/github/history-options' => 'githubHistoryOptions',
+        '/api/github/commit' => 'githubCommit',
+        '/api/github/commit-checks' => 'githubCommitChecks',
         '/api/github/commits' => 'githubCommits',
         '/api/github/repos' => 'githubRepos',
         '/api/github/issues' => 'githubIssues',
@@ -580,7 +583,29 @@ final class ApiController
         $this->request->requireMethod('GET');
         return (new \App\GitHub\History\ListCommits($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
             $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', $this->request->query('ref') ?? '',
-            $this->request->query('path') ?? '', $this->request->queryIntOrNull('page') ?? 1);
+            $this->request->query('path') ?? '', $this->request->queryIntOrNull('page') ?? 1,
+            ['author' => $this->request->query('author') ?? '', 'since' => $this->request->query('since') ?? '', 'until' => $this->request->query('until') ?? '']);
+    }
+
+    public function githubHistoryOptions(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\History\GetHistoryOptions($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '');
+    }
+
+    public function githubCommit(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\History\GetCommit($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', $this->request->query('sha') ?? '', $this->request->queryIntOrNull('page') ?? 1);
+    }
+
+    public function githubCommitChecks(): array
+    {
+        $this->request->requireMethod('GET');
+        return (new \App\GitHub\History\GetCommitChecks($this->githubRepositoryAccess ?? new \App\GitHub\Repository\RepositoryAccess()))->run(
+            $this->request->query('owner') ?? '', $this->request->query('repo') ?? '', $this->request->query('sha') ?? '');
     }
 
     private function issueRepository(): \App\GitHub\Issues\IssueRepository
