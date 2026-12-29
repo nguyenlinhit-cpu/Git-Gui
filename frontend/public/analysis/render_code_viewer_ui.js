@@ -49,7 +49,7 @@ export function formatRefTag(ref) {
  * - Bước 2: Dựng thanh tiêu đề và gắn nút "Sửa code" (khi bấm sẽ thay khung xem bằng `<textarea>`, hỗ trợ `Ctrl+S` và `Esc`).
  * - Bước 3: Nếu là file nhị phân hoặc trống/quá 512 KB thì hiện thông báo nhẹ; ngược lại tách từng dòng code,
  *   gắn huy hiệu `.conn-badge` và sự kiện rê/click cho các dòng có liên kết.
- * - Bước 4: Nếu có `focusLine` truyền vào, tự động cuộn mượt và chớp sáng dòng đó ở khung hình kế tiếp.
+ * - Bước 4: Nếu có `focusLine` truyền vào, tự động cuộn trong Inspector và chớp sáng dòng đó ở khung hình kế tiếp.
  */
 export function renderCodeViewer({ node, graph, outEdges, focusLine, onHoverEdge, onSelectNode, onSaveCode, onCancelEdit }) {
   // Gom danh sách liên kết đi ra theo từng số dòng để gắn badge trực tiếp lên đúng dòng code
@@ -173,15 +173,21 @@ export function renderCodeViewer({ node, graph, outEdges, focusLine, onHoverEdge
 
   section.appendChild(codeBox);
 
-  // Hàm phụ: cuộn mượt dòng code số `lineNo` vào giữa khung xem và chạy hiệu ứng chớp sáng .flash
+  // Keep line navigation inside the Inspector instead of scrolling the iframe and its ancestors.
   const flashLine = (lineNo) => {
     const el = lineRowEls.get(lineNo);
-    if (!el) return;
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (!el || !section.isConnected) return;
+    const inspectorScroll = section.closest('.inspector-scroll');
+    if (inspectorScroll) inspectorScroll.scrollTop = 0;
+    const row = el.getBoundingClientRect();
+    const box = codeBox.getBoundingClientRect();
+    codeBox.scrollTop += row.top - box.top - (codeBox.clientHeight - row.height) / 2;
     el.classList.remove('flash');
-    void el.offsetWidth; // Ép trình duyệt tính lại bố cục để khởi động lại animation CSS .flash
-    el.classList.add('flash');
-    setTimeout(() => el.classList.remove('flash'), 1600);
+    requestAnimationFrame(() => {
+      if (!section.isConnected) return;
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1600);
+    });
   };
   if (focusLine) requestAnimationFrame(() => flashLine(focusLine));
 

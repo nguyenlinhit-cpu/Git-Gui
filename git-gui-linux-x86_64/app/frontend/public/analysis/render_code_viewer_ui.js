@@ -1,13 +1,58 @@
+/**
+ * ==============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ * - Thành phần giao diện hiển thị nội dung mã nguồn của một file ngay trong bảng
+ *   Inspector bên phải, kèm theo:
+ *   + Số dòng code và đánh dấu nổi bật những dòng có gọi sang file/API/DB khác.
+ *   + Các huy hiệu liên kết (`[import] → app.js`, `[GET] → /api/...`) bấm vào nhảy
+ *     thẳng tới nút đích, rê chuột vào làm sáng đường nối trên Canvas.
+ *   + Nút "Sửa code" biến khung đọc thành ô soạn thảo trực tiếp (`Ctrl+S` để lưu
+ *     và gửi backend phân tích lại liên kết, `Esc` để hủy).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được gọi từ `./render_inspector_ui.js` (`renderCodeViewer` và `formatRefTag`).
+ * - Đọc màu ngôn ngữ và nhãn kiểu liên kết từ `./node_styles.js` (`LANG_STYLE`, `EDGE_TYPE_LABELS`).
+ * - Gọi ngược các callback do `main.js` truyền xuống: `onHoverEdge`, `onSelectNode`,
+ *   `onSaveCode`, `onCancelEdit`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. Gom tất cả các tham chiếu `refs` từ `outEdges` theo số dòng (`lineLinks`).
+ * 2. Dựng tiêu đề kèm nút "Sửa code" (ẩn với file nhị phân) và khung hiển thị từng dòng code.
+ * 3. Trả về `{ section, flashLine }` để bảng Inspector gắn vào DOM và có thể cuộn + nhấp nháy
+ *    đến đúng dòng code khi người dùng bấm vào số dòng `L12` ở danh sách liên kết bên dưới.
+ * ==============================================================================
+ */
 // Renders the highlighted source code viewer with linked-line badges and live code editor.
 
 import { LANG_STYLE, EDGE_TYPE_LABELS } from './node_styles.js';
 
+/**
+ * Chức năng: Chuyển một đối tượng tham chiếu liên kết (`ref`) thành nhãn chữ ngắn gọn để hiển thị trên huy hiệu.
+ * Đầu vào / Đầu ra: nhận `ref` (`{ method, edgeType, ... }`) -> trả về chuỗi ngắn (vd `'GET'`, `'import'`, `'use'`, `'link'`).
+ * Gọi đến đâu: tra cứu bảng `EDGE_TYPE_LABELS` (`node_styles.js`).
+ * Cách hoạt động: ưu tiên `ref.method` (như `GET`, `POST`, `SELECT`); nếu không có thì đổi `ref.edgeType` qua bảng nhãn.
+ */
 export function formatRefTag(ref) {
   if (ref?.method) return ref.method;
   return EDGE_TYPE_LABELS[ref?.edgeType] || ref?.edgeType || 'link';
 }
 
+/**
+ * Chức năng: Dựng toàn bộ khu vực xem và chỉnh sửa mã nguồn cho một nút file đang chọn trong Inspector.
+ * Đầu vào / Đầu ra:
+ * - Nhận đối tượng tham số `{ node, graph, outEdges, focusLine, onHoverEdge, onSelectNode, onSaveCode, onCancelEdit }`.
+ * - Trả về: `{ section, flashLine }` gồm thẻ DOM `.code-section` và hàm `flashLine(lineNo)` để cuộn & chớp sáng một dòng.
+ * Gọi đến đâu: gọi `formatRefTag`, tra cứu `LANG_STYLE`, `graph.nodeMap`, và các callback `onHoverEdge`,
+ *   `onSelectNode`, `onSaveCode`, `onCancelEdit`.
+ * Cách hoạt động:
+ * - Bước 1: Lập bản đồ `lineLinks` (số dòng -> danh sách đích được gọi từ dòng đó, có khử trùng lặp).
+ * - Bước 2: Dựng thanh tiêu đề và gắn nút "Sửa code" (khi bấm sẽ thay khung xem bằng `<textarea>`, hỗ trợ `Ctrl+S` và `Esc`).
+ * - Bước 3: Nếu là file nhị phân hoặc trống/quá 512 KB thì hiện thông báo nhẹ; ngược lại tách từng dòng code,
+ *   gắn huy hiệu `.conn-badge` và sự kiện rê/click cho các dòng có liên kết.
+ * - Bước 4: Nếu có `focusLine` truyền vào, tự động cuộn trong Inspector và chớp sáng dòng đó ở khung hình kế tiếp.
+ */
 export function renderCodeViewer({ node, graph, outEdges, focusLine, onHoverEdge, onSelectNode, onSaveCode, onCancelEdit }) {
+  // Gom danh sách liên kết đi ra theo từng số dòng để gắn badge trực tiếp lên đúng dòng code
   const lineLinks = new Map();
   for (const edge of outEdges) {
     const targetNode = graph.nodeMap.get(edge.target);
@@ -37,6 +82,7 @@ export function renderCodeViewer({ node, graph, outEdges, focusLine, onHoverEdge
   codeBox.className = 'code-box';
   const lineRowEls = new Map();
 
+  // Gắn chế độ chỉnh sửa trực tiếp ngay trong bảng Inspector khi bấm nút "Sửa code"
   const editBtn = label.querySelector('#btnEditCode');
   if (editBtn) {
     editBtn.addEventListener('click', () => {
@@ -52,6 +98,7 @@ export function renderCodeViewer({ node, graph, outEdges, focusLine, onHoverEdge
       codeBox.replaceWith(editor);
       editor.focus();
 
+      // Lưu nội dung mới và yêu cầu backend tính lại liên kết; hỗ trợ phím tắt Ctrl+S / Esc
       const commit = () => onSaveCode(node.path, node.id, editor.value);
       actions.querySelector('#btnSaveCode').addEventListener('click', commit);
       actions.querySelector('#btnCancelEdit').addEventListener('click', onCancelEdit);
@@ -62,6 +109,7 @@ export function renderCodeViewer({ node, graph, outEdges, focusLine, onHoverEdge
     });
   }
 
+  // Trường hợp đặc biệt: file nhị phân hoặc file rỗng / vượt ngưỡng đọc 512 KB
   if (node.isBinary) {
     const empty = document.createElement('div');
     empty.style.cssText = 'padding:12px;color:var(--muted);';
@@ -73,6 +121,7 @@ export function renderCodeViewer({ node, graph, outEdges, focusLine, onHoverEdge
     empty.textContent = '(File trống hoặc vượt quá giới hạn 512 KB)';
     codeBox.appendChild(empty);
   } else {
+    // Dựng từng dòng code kèm cột số dòng và các huy hiệu liên kết (nếu dòng đó gọi ra ngoài)
     node.content.split('\n').forEach((lineText, idx) => {
       const lineNo = idx + 1;
       const links = lineLinks.get(lineNo);
@@ -124,14 +173,21 @@ export function renderCodeViewer({ node, graph, outEdges, focusLine, onHoverEdge
 
   section.appendChild(codeBox);
 
+  // Keep line navigation inside the Inspector instead of scrolling the iframe and its ancestors.
   const flashLine = (lineNo) => {
     const el = lineRowEls.get(lineNo);
-    if (!el) return;
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (!el || !section.isConnected) return;
+    const inspectorScroll = section.closest('.inspector-scroll');
+    if (inspectorScroll) inspectorScroll.scrollTop = 0;
+    const row = el.getBoundingClientRect();
+    const box = codeBox.getBoundingClientRect();
+    codeBox.scrollTop += row.top - box.top - (codeBox.clientHeight - row.height) / 2;
     el.classList.remove('flash');
-    void el.offsetWidth;
-    el.classList.add('flash');
-    setTimeout(() => el.classList.remove('flash'), 1600);
+    requestAnimationFrame(() => {
+      if (!section.isConnected) return;
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1600);
+    });
   };
   if (focusLine) requestAnimationFrame(() => flashLine(focusLine));
 
