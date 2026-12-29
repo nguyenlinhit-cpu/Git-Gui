@@ -43,6 +43,8 @@ Mục **Lịch sử commit** có nút **Xem lịch sử (git log)**: hiện mã,
 
 Mục **Diff** xem thay đổi chưa add, đã add, hoặc giữa 2 commit (có thể lọc theo file); dòng thêm tô xanh, dòng xoá tô đỏ. Mỗi file trong diff có nút **Blame**.
 
+Bản so sánh nhiều tệp hoặc quá dài tự thu gọn các tệp vượt mức hiển thị ban đầu. Bấm tiêu đề tệp để mở, rồi **Xem tiếp** để đọc thêm 200 hàng mỗi lần; không cắt bỏ nội dung diff. Phần diff tải theo trang giữ văn bản thuần và cuộn ngang cho dòng dài để giao diện phản hồi tốt hơn. Các vùng mã quá lớn hoặc có dòng trên 2.000 ký tự được hiển thị dạng văn bản đã escape thay vì tô cú pháp.
+
 Mục **Blame** nhập đường dẫn file trong repo (có thể giới hạn khoảng dòng) để xem từng dòng do commit nào, ai viết, lúc nào; dòng chưa commit tô vàng.
 
 Trước khi commit phải có tên và email git. Nhập ở mục **Danh tính git** trên trang web (lưu bằng `git config --global`), hoặc gọi API:

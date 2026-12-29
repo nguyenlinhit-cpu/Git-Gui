@@ -2,6 +2,8 @@
 
 Cập nhật: 2026-12-29. Đây là danh mục **cần kiểm thử**, không phải báo cáo đã chạy. Phạm vi: web local, Docker, desktop Linux; Windows PHP/Docker; desktop nền tảng khác khi có bản phát hành mục tiêu. Không thể chứng minh mọi lỗi đều được bao phủ chỉ từ danh mục này.
 
+Tổng danh mục: **211 ca / 20 nhóm** (91 P0, 120 P1) và **64 route API**. Biến thể theo môi trường/dữ liệu có thể làm số lượt chạy lớn hơn số ca.
+
 ## 1. Cách sử dụng và điều kiện nghiệm thu
 
 - Mỗi dòng là một ca; các biến thể trong dòng phải chạy riêng và ghi bằng chứng riêng. ID giữ ổn định khi bổ sung; thêm số mới thay vì đổi số ca hiện có.
@@ -72,7 +74,7 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/G
 
 Chuẩn bị: F1, F2.
 
-Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/GitCommandsTest.php.
+Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/GitCommandsTest.php; frontend/tests/local-large-diff.cjs; frontend/tests/remote-commit-diff.cjs.
 
 | ID | Ưu tiên | Bước / biến thể | Kết quả mong đợi |
 |---|---|---|---|
@@ -86,6 +88,8 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/G
 | HIS-08 | P1 | Hover/bấm dòng để xem blame; có dòng chưa commit | Tác giả/SHA/thời gian đúng; thay đổi chưa commit có trạng thái riêng. |
 | HIS-09 | P1 | Gọi blame với khoảng dòng hợp lệ, đảo khoảng, thiếu tệp hoặc vượt phạm vi | Khoảng đúng trả dữ liệu đúng; input sai báo lỗi, không đọc ngoài repo. |
 | HIS-10 | P1 | Đổi file nhanh trong lúc code/blame đang tải | Chỉ dữ liệu của tệp hiện tại được hiển thị; phản hồi cũ không ghi đè. |
+| HIS-11 | P0 | Commit trong repo tạm với 93 tệp, có tệp dài; mở so sánh A/B, mở/đóng tệp và bấm Xem tiếp đến cuối | Diff lớn ban đầu chỉ có tiêu đề, mỗi lượt tải tối đa 200 hàng; giữ đủ nội dung/số dòng/ghi chú, UI không đơ; đổi so sánh dọn vùng cũ. |
+| HIS-12 | P1 | So sánh mã nhỏ, mã trên 60.000 ký tự và dòng dài trên 2.000 ký tự chứa HTML | Mã nhỏ giữ tô cú pháp nhiều dòng; mã lớn/minified dùng text đã escape; diff theo trang cuộn ngang, không chạy source như HTML. |
 
 ### RST — Khôi phục tệp và bảo toàn dữ liệu
 

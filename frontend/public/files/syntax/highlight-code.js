@@ -52,7 +52,9 @@ const SYNTAX_LANGUAGES = {
  */
 function highlightCodeLines(source, path) {
     const language = SYNTAX_LANGUAGES[path.split('.').pop().toLowerCase()];
-    const highlighted = language
+    // shortcut: large/minified code stays plain text; use a worker if full highlighting is needed.
+    const canHighlight = source.length <= 60000 && !source.split('\n').some((line) => line.length > 2000);
+    const highlighted = language && canHighlight
         ? hljs.highlight(source, { language, ignoreIllegals: true }).value
         : source.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     // Highlight.js spans can cross line boundaries; reopen them in each table cell.

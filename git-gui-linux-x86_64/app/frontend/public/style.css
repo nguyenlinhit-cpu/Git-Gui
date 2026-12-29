@@ -1,3 +1,29 @@
+/*
+ * ============================================================================
+ * FILE: frontend/public/style.css
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Đây là bảng quy định toàn bộ ngoại hình (màu sắc, phông chữ, bố cục, nút bấm,
+ *   bảng mã nguồn, bảng so sánh diff, hộp thoại và các màn hình GitHub) của ứng
+ *   dụng Git GUI. Hỗ trợ cả giao diện Tối (Dark, mặc định) và Sáng (Light).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được nạp trong `frontend/public/index.php`.
+ *   - Áp dụng cho toàn bộ các phần tử HTML trong `frontend/views/*.php` và các
+ *     phần tử được tạo động bằng JavaScript.
+ *   - Chuyển đổi bảng màu khi thẻ `<html>` có thuộc tính `data-theme="light"`
+ *     (do nút `#toggle-theme` trong `app.js` điều khiển).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   Bước 1: Định nghĩa biến màu CSS trong `:root` (Tối) và `html[data-theme="light"]` (Sáng).
+ *   Bước 2: Quy định bố cục khung chính toàn màn hình (thanh trên, khu làm việc, thanh dưới).
+ *   Bước 3: Trang trí từng khu vực chức năng: thanh biểu tượng, sidebar, cây tệp,
+ *           khung commit, bảng mã nguồn, bảng so sánh diff, lịch sử, hộp thoại và các
+ *           màn hình GitHub (đăng nhập, danh sách kho, chi tiết kho, tạo repo, nhánh).
+ * ============================================================================
+ */
+
+/* --- 1. Bảng màu giao diện (Tối mặc định & Sáng) và thiết lập cơ bản toàn trang --- */
     :root {
       color-scheme: dark;
       --bg: #0b0f17;
@@ -47,6 +73,7 @@
     .muted { color: var(--muted); }
     .warn-text { color: var(--warn); }
 
+/* --- 2. Thanh công cụ phía trên (Topbar), ô nhập đường dẫn và hệ thống nút bấm --- */
     .topbar {
       height: 46px;
       display: flex;
@@ -88,6 +115,7 @@
     .btn-commit { background: var(--commit-bg); border-color: var(--commit-bg); color: #fff; font-weight: 600; }
     .btn-commit:hover:not(:disabled) { background: var(--commit-hover); }
 
+/* --- 3. Khung làm việc chính (Shell) và thanh biểu tượng ngoài cùng bên trái (Activity Bar) --- */
     .shell { height: calc(100% - 46px - 26px); display: flex; min-height: 0; }
     .activity-bar {
       width: 46px;
@@ -131,6 +159,7 @@
     }
     .act-spacer { flex: 1; }
 
+/* --- 4. Cột thanh bên (Sidebar), ô lọc tìm kiếm và nút chuyển phạm vi thay đổi --- */
     .sidebar {
       width: 300px;
       min-width: 230px;
@@ -180,6 +209,7 @@
     }
     .scope-btn.active { color: var(--text); border-color: var(--accent); background: var(--active); }
 
+/* --- 5. Cây thư mục Explorer, danh sách tệp thay đổi (Changes) và khung viết Commit --- */
     .tree-list, .file-list, .log-list { list-style: none; margin: 0; padding: 0; }
     .tree-btn, .file-row {
       width: 100%;
@@ -229,6 +259,7 @@
       border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 7px 8px; font-family: var(--sans); font-size: 12px;
     }
 
+/* --- 6. Khu vực nội dung chính (Main), thanh tab chính và màn hình trạng thái trống --- */
     .main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
     .main-tabs { height: 38px; display: flex; align-items: center; border-bottom: 1px solid var(--border); background: var(--panel); padding: 0 8px; gap: 4px; }
     .main-tab { height: 36px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 500; }
@@ -240,6 +271,7 @@
     .empty-card { max-width: 420px; padding: 28px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); }
     .empty-ico { font-size: 32px; margin-bottom: 10px; }
 
+/* --- 7. Thanh công cụ phụ (Toolbar), bảng xem mã nguồn + blame và bảng so sánh Diff --- */
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
     .toolbar input, .toolbar select { height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 12px; }
     select, .toolbar select {
@@ -272,6 +304,7 @@
     .diff-table th + th, .diff-table td:nth-child(3) { border-inline-start: 1px solid var(--border); }
     .diff-gutter { width: 5ch; }
     .diff-number { padding: 2px 6px; text-align: right; color: var(--muted); vertical-align: top; }
+    .diff-large .diff-code { white-space: pre; }
     .diff-code { padding: 2px 8px; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
     .diff-note { margin: 0; padding: 4px 12px; font: 12px/1.5 var(--mono); color: var(--muted); background: var(--panel-2); white-space: pre-wrap; overflow-wrap: anywhere; }
     .diff-line-add { background: rgba(34, 197, 94, .14); color: #86efac; }
@@ -279,6 +312,7 @@
     .stat-add { color: var(--ok); }
     .stat-del { color: var(--err); }
 
+/* --- 8. Thẻ commit lịch sử, ô thông báo kết quả/lỗi, thanh trạng thái và hộp thoại (Dialog) --- */
     .log-card { width: 100%; text-align: left; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 6px; padding: 8px; margin-bottom: 6px; cursor: pointer; }
     .log-card.active { border-color: var(--accent); background: var(--active); }
     .hash-chip { font-family: var(--mono); color: #93c5fd; margin-right: 6px; }
@@ -298,6 +332,8 @@
     .browse-list { list-style: none; margin: 8px 0; padding: 0; max-height: 280px; overflow: auto; }
     .browse-list button { width: 100%; text-align: left; padding: 6px 8px; border: 0; background: transparent; color: var(--text); cursor: pointer; }
     .browse-list button:hover { background: var(--hover); }
+
+/* --- 9. Tinh chỉnh bố cục cuộn độc lập, cây chọn tệp khôi phục và huy hiệu đếm thay đổi nổi bật --- */
   .view-pane { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
 .toolbar { flex-shrink: 0; }
 .toolbar .btn, .toolbar input, .toolbar select { flex-shrink: 0; height: 30px; }
@@ -366,9 +402,11 @@
     .cnt-untracked { color: #38bdf8; }
     .cnt-zero { color: var(--muted); font-weight: 400; }
 
+/* --- 10. Khung nhúng sơ đồ phân tích dự án (Analysis Iframe) --- */
     .view-pane-analysis { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
     .analysis-frame { flex: 1; min-height: 0; width: 100%; height: 100%; border: 0; display: block; background: #050914; }
 
+/* --- 11. Giao diện tài khoản GitHub ở thanh bên (Đăng nhập OAuth Device Flow, PAT, thẻ hồ sơ) --- */
     .gh-dot {
       position: absolute;
       top: 5px;
@@ -439,6 +477,7 @@
     .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, .28); }
     html[data-theme="light"] .btn-danger { color: #b91c1c; }
 
+/* --- 12. Lưới danh sách kho GitHub (Repositories Grid) --- */
     .gh-repos-header {
       display: flex;
       flex-wrap: wrap;
@@ -485,6 +524,7 @@
     .gh-repo-desc { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
     .gh-repo-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
 
+/* --- 13. Màn hình chi tiết kho GitHub (Header, cây tệp, README, cột Giới thiệu/Ngôn ngữ, menu Code) --- */
     .gh-detail-header {
       display: flex;
       flex-wrap: wrap;
@@ -674,6 +714,7 @@
     .gh-code-menu-item span { font-size: 11px; word-break: break-all; }
     .gh-result-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
+/* --- 14. Form tạo kho GitHub mới (Create Repository) --- */
     .gh-create { max-width: 760px; margin: 0 auto; padding: 24px 28px; }
     .gh-create h2 { font-size: 20px; margin: 20px 0 6px; }
     .gh-create > p { line-height: 1.5; margin: 0 0 24px; }
@@ -706,6 +747,7 @@
       .gh-create-option select { max-width: 100%; }
     }
 
+/* --- 15. Bộ chọn nhánh thả xuống (Branch Picker) và màn hình quản lý nhánh GitHub --- */
     .gh-branch-picker { position: relative; min-width: 134px; max-width: 100%; }
     .gh-branch-picker > summary { list-style: none; cursor: pointer; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font-size: 12px; overflow-wrap: anywhere; }
     .gh-branch-picker > summary::-webkit-details-marker { display: none; }
