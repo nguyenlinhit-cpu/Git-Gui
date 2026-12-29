@@ -1,52 +1,53 @@
-# Kế hoạch kiểm thử toàn dự án — Git GUI
+# Kế hoạch kiểm thử Git GUI trên Windows (XAMPP)
 
-Cập nhật: 2026-12-29. Đây là danh mục **cần kiểm thử**, không phải báo cáo đã chạy. Phạm vi: web local, Docker, desktop Linux; Windows PHP/Docker; desktop nền tảng khác khi có bản phát hành mục tiêu. Không thể chứng minh mọi lỗi đều được bao phủ chỉ từ danh mục này.
+Cập nhật: 2026-12-29. Đây là danh mục **cần kiểm thử**, không phải báo cáo đã chạy. Phạm vi: chỉ kiểm thử trên **Windows chạy bằng XAMPP** (`C:\xampp\php\php.exe -S localhost:8000 -t frontend/public backend/router.php`, và tùy chọn kiểm tra qua Apache VirtualHost của XAMPP), mở trên trình duyệt Windows (Chrome / Edge / Firefox). Không thuộc phạm vi bản này: Linux/macOS, ứng dụng desktop Tauri/WebViewGTK, gói Nix/tar Linux và Docker. Không thể chứng minh mọi lỗi đều được bao phủ chỉ từ danh mục này.
 
-Tổng danh mục: **211 ca / 20 nhóm** (91 P0, 120 P1) và **64 route API**. Biến thể theo môi trường/dữ liệu có thể làm số lượt chạy lớn hơn số ca.
+Tổng danh mục: **196 ca / 19 nhóm** (84 P0, 112 P1) và **64 route API**. Biến thể theo trình duyệt/dữ liệu có thể làm số lượt chạy lớn hơn số ca.
 
 ## 1. Cách sử dụng và điều kiện nghiệm thu
 
 - Mỗi dòng là một ca; các biến thể trong dòng phải chạy riêng và ghi bằng chứng riêng. ID giữ ổn định khi bổ sung; thêm số mới thay vì đổi số ca hiện có.
-- P0: mất dữ liệu, sai quyền, sai nội dung Git/remote hoặc hỏng luồng chính; phải chạy trước phát hành. P1: chức năng còn lại, lỗi/biên, khả dụng và tương thích trong phạm vi hỗ trợ.
+- P0: mất dữ liệu, sai quyền, sai nội dung Git/remote hoặc hỏng luồng chính; phải chạy trước phát hành. P1: chức năng còn lại, lỗi/biên, khả dụng và tương thích trên Windows/XAMPP.
 - Tất cả ca trong bản này mặc định **Not run**. Có suite liên quan không có nghĩa ca đó đã tự động hóa đầy đủ, đã chạy hoặc đã Pass. Đối chiếu từng assertion trước khi đánh dấu mức bao phủ.
-- Trạng thái hợp lệ: Not run / Pass / Fail / Blocked / N/A. Blocked cần lý do và điều kiện gỡ chặn; N/A cần nêu nền tảng/chức năng không áp dụng và người chấp nhận.
-- Đầu vào nghiệm thu: có commit/build ID, fixture cô lập, môi trường hỗ trợ sẵn sàng, suite tự động chạy được. Đầu ra: tất cả P0 áp dụng Pass; P1 đã chạy hoặc có ngoại lệ được chấp nhận; không còn lỗi mất dữ liệu/quyền/hỏng luồng chính chưa xử lý; lưu log và bằng chứng.
+- Trạng thái hợp lệ: Not run / Pass / Fail / Blocked / N/A. Blocked cần lý do và điều kiện gỡ chặn; N/A cần nêu điều kiện không áp dụng và người chấp nhận.
+- Đầu vào nghiệm thu: có commit ID, fixture cô lập, máy Windows cài XAMPP + Git for Windows + Composer sẵn sàng, suite tự động chạy được. Đầu ra: tất cả P0 áp dụng Pass; P1 đã chạy hoặc có ngoại lệ được chấp nhận; không còn lỗi mất dữ liệu/quyền/hỏng luồng chính chưa xử lý; lưu log và bằng chứng.
 - Không thay test thật bằng việc đánh dấu checklist. Không dùng số lượng test/assertion cũ trong PROGRESS.md làm chuẩn cố định; lấy tổng từ lần chạy thực tế.
 
 ## 2. Dữ liệu và môi trường chuẩn bị
 
 | Mã | Dữ liệu / điều kiện |
 |---|---|
-| F1 | Repo tạm và bare remote tạm: repo rỗng; trên 30 commit; merge; nhánh khác lịch sử; rename/delete; staged/unstaged/untracked/ignored; detached HEAD; upstream ahead/behind. |
-| F2 | Tệp rỗng/text/binary, LF/CRLF, UTF-8 hỏng, tên tiếng Việt/khoảng trắng/dấu trừ, dòng dài; thư mục denied/outside-root và symlink thử nghiệm. |
+| F1 | Repo tạm và bare remote tạm trên Windows: repo rỗng; trên 30 commit; merge; nhánh khác lịch sử; rename/delete; staged/unstaged/untracked/ignored; detached HEAD; upstream ahead/behind. |
+| F2 | Tệp rỗng/text/binary, LF/CRLF, UTF-8 hỏng, tên tiếng Việt/khoảng trắng/dấu trừ, dòng dài; thư mục denied/ngoài `allowed_roots` (vd. ổ đĩa khác `D:\...`) và symlink/junction thử nghiệm trên Windows. |
 | F3 | Repo GitHub thử public/private, owner admin, collaborator write/read, người ngoài, token hạn chế/thu hồi; org nếu có. Nhánh protected, repo archived, issue locked, repo thiếu Issues/type, pending invitation/fork. |
 | F4 | Mock GitHub success/rỗng/401/403/404/409/422/429/5xx, timeout, JSON lỗi, dữ liệu HTML nguy hiểm; chỉ dùng chuỗi fixture vô hại để kiểm tra escape. |
 | F5 | Dự án mẫu và fixture PHP/JS/HTML/CSS/SQL: import/include/global-call, API/route, bảng/view/FK/query, tham chiếu không giải được, folder rỗng, vòng phụ thuộc, trên 1.000 node/cạnh dài. |
-| F6 | Linux Wayland và X11 + WebViewGTK; Chrome/Edge/Firefox trên hệ điều hành hỗ trợ; Windows PHP/XAMPP, Docker Desktop WSL2; PHP 8.2/8.3 theo CI; bản đóng gói Nix/tar tương ứng. |
+| F6 | Windows 10/11; XAMPP (PHP 8.2/8.3 tại `C:\xampp\php\php.exe`, Apache nếu kiểm tra chế độ VirtualHost); Git for Windows; Composer; Node.js (nếu chạy suite frontend); trình duyệt Chrome/Edge/Firefox trên Windows. |
 
-Chỉ thao tác xóa/restore/push/fork/issue/label/collaborator trên fixture/repo thử được cho phép. Cô lập HOME hoặc Git config/volume test để không sửa identity, token hoặc repo thật. Chụp HEAD, index, worktree, remote refs và nội dung quan trọng trước/sau các ca P0; dùng Git CLI/GitHub làm đối chứng. Dọn tài nguyên test theo danh sách đã tạo, không xóa rộng.
+Chỉ thao tác xóa/restore/push/fork/issue/label/collaborator trên fixture/repo thử được cho phép. Cô lập `USERPROFILE`/`HOME` hoặc `GIT_CONFIG_GLOBAL` khi thử nghiệm để không sửa identity, token hoặc repo thật. Chụp HEAD, index, worktree, remote refs và nội dung quan trọng trước/sau các ca P0; dùng Git CLI/GitHub làm đối chứng. Dọn tài nguyên test theo danh sách đã tạo, không xóa rộng.
 
 ## 3. Danh mục ca kiểm thử
 
 Cột “Bước / biến thể” là thao tác cần thực hiện sau khi chuẩn bị fixture của nhóm. Kỳ vọng là yêu cầu nghiệm thu cần xác nhận; nếu hành vi hiện tại khác, ghi Fail hoặc câu hỏi đặc tả, không tự sửa kỳ vọng để test qua.
 
-### ENV — Khởi chạy và môi trường
+### ENV — Khởi chạy và môi trường (Windows / XAMPP)
 
-Chuẩn bị: F1, F2.
+Chuẩn bị: F1, F2, F6.
 
 Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/GitLocatorTest.php; backend/tests/GitRunnerTest.php; backend/tests/NativeFolderPickerTest.php.
 
 | ID | Ưu tiên | Bước / biến thể | Kết quả mong đợi |
 |---|---|---|---|
-| ENV-01 | P0 | Khởi chạy web local bằng PHP; mở localhost và 127.0.0.1 | Trang tải đủ tài nguyên; /api/check trả thông tin Git đúng; không lỗi JS. |
-| ENV-02 | P1 | Chiếm cổng 8000 rồi khởi chạy trên 8765 | Cổng bận báo rõ; đổi cổng hoạt động, URL API theo origin mới. |
-| ENV-03 | P1 | Chạy bản source chưa cài vendor trong bản sao thử nghiệm | Có lỗi phụ thuộc có thể chẩn đoán; sau composer install chạy được. |
-| ENV-04 | P0 | Thiếu Git trong PATH; thử Git đóng gói và git_path cấu hình | Ưu tiên đúng cấu hình/PATH; fallback đúng khi có; không có Git thì báo lỗi. |
+| ENV-01 | P0 | Khởi chạy bằng `C:\xampp\php\php.exe -S localhost:8000 -t frontend/public backend/router.php`; mở `http://localhost:8000` và `http://127.0.0.1:8000` | Trang tải đủ tài nguyên; `/api/check` trả thông tin Git for Windows đúng; không lỗi JS. |
+| ENV-02 | P1 | Chiếm cổng 8000 rồi khởi chạy lại bằng `C:\xampp\php\php.exe -S localhost:8765 -t frontend/public backend/router.php` | Cổng bận báo rõ; đổi cổng hoạt động, URL API theo origin mới. |
+| ENV-03 | P1 | Chạy bản source chưa cài `vendor` trong bản sao thử nghiệm; sau đó chạy `composer install` với PHP của XAMPP | Có lỗi phụ thuộc có thể chẩn đoán; sau `composer install` chạy được. |
+| ENV-04 | P0 | Tạm bỏ Git khỏi `PATH`; thử cấu hình `git_path` trong `backend/config/app.php` (vd. `C:\Program Files\Git\cmd\git.exe`) và trường hợp không có Git | Ưu tiên đúng `git_path`/PATH; không có Git thì báo lỗi rõ. |
 | ENV-05 | P1 | Cho Git không đủ quyền chạy, timeout hoặc trả lỗi | Không treo vô hạn; báo lệnh thất bại và lý do an toàn. |
-| ENV-06 | P1 | Duyệt thư mục bằng Windows Explorer, Linux Zenity/KDialog; hủy hộp thoại | Mở đúng thư mục; hủy không đổi repo, không báo lỗi giả. |
-| ENV-07 | P1 | Thiếu công cụ chọn thư mục hoặc mất kết nối màn hình; chạy trong Docker | Chuyển hộp thoại web khi API báo unsupported; không kẹt loading. |
-| ENV-08 | P1 | Chọn đường dẫn không tồn tại, không đọc được, Unicode, khoảng trắng | Đường dẫn hợp lệ mở đúng; lỗi rõ, giữ repo đang dùng khi chọn thất bại. |
-| ENV-09 | P1 | Duyệt thư mục rất nhiều mục, thư mục trống và thư mục đã là repo | Hiển thị rỗng/truncated đúng khi có; nhãn repo và đường dẫn cha chính xác. |
+| ENV-06 | P1 | Bấm **Chọn thư mục…** để mở Windows Explorer (qua PowerShell); chọn thư mục và thử bấm Hủy | Mở đúng thư mục Windows (`C:\...`); bấm Hủy không đổi repo, không báo lỗi giả. |
+| ENV-07 | P1 | Chọn thư mục ở ổ đĩa ngoài `allowed_roots` mặc định khi chưa đặt và sau khi đặt `$env:GIT_GUI_ALLOWED_ROOTS` (phân cách bằng `;`); thử fallback hộp thoại web khi picker native báo unsupported | Chặn khi chưa cấp quyền; mở được sau khi cấu hình biến môi trường; fallback web không kẹt loading. |
+| ENV-08 | P1 | Chọn đường dẫn không tồn tại, không đọc được, Unicode tiếng Việt, khoảng trắng (vd. `C:\...\Thư mục test`) | Đường dẫn hợp lệ mở đúng; lỗi rõ, giữ repo đang dùng khi chọn thất bại. |
+| ENV-09 | P1 | Duyệt thư mục rất nhiều mục, thư mục trống và thư mục đã là repo | Hiển thị rỗng/truncated đúng khi có; nhãn `(repo)` và đường dẫn cha chính xác. |
+| ENV-10 | P1 | (Tùy chọn) Chạy qua Apache của XAMPP với VirtualHost `DocumentRoot` tới `frontend\public` + rewrite `/api/...` về `backend\router.php`; kiểm tra `post_max_size` trong `C:\xampp\php\php.ini` cho API phân tích (32 MiB) | Nếu dùng Apache: giao diện và `/api/check` chạy đúng, không lỗi giới hạn POST khi đã cấu hình `php.ini`; ghi N/A nếu chỉ chạy bằng `C:\xampp\php\php.exe -S`. |
 
 ### GIT — Git local: repo, trạng thái, stage và commit
 
@@ -56,8 +57,8 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/G
 
 | ID | Ưu tiên | Bước / biến thể | Kết quả mong đợi |
 |---|---|---|---|
-| GIT-01 | P0 | Init thư mục mới với addAll bật rồi tắt | Tạo .git; chỉ stage khi yêu cầu; tôn trọng .gitignore. |
-| GIT-02 | P0 | Init repo có sẵn hoặc thư mục con của repo | Từ chối, không ghi đè .git hay thay đổi lịch sử. |
+| GIT-01 | P0 | Init thư mục mới với addAll bật rồi tắt | Tạo `.git`; chỉ stage khi yêu cầu; tôn trọng `.gitignore`. |
+| GIT-02 | P0 | Init repo có sẵn hoặc thư mục con của repo | Từ chối, không ghi đè `.git` hay thay đổi lịch sử. |
 | GIT-03 | P1 | Init với tên nhánh hợp lệ và tên nhánh không hợp lệ | Đúng nhánh đã chọn; tên sai bị từ chối trước khi ghi. |
 | GIT-04 | P0 | Tạo/sửa/xóa/rename file; có staged, unstaged và untracked đồng thời | Status phân nhóm, số lượng và đường dẫn đúng Git thực tế. |
 | GIT-05 | P1 | Xem status repo chưa có commit, detached HEAD, ahead/behind upstream | Nhánh/trạng thái hiển thị đúng; không crash khi thiếu upstream/HEAD. |
@@ -68,7 +69,7 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/G
 | GIT-10 | P0 | Nhấn commit liên tục, Enter lặp hoặc response chậm | UI chặn gửi lặp; không tạo commit ngoài ý muốn; nút được nhả sau lỗi. |
 | GIT-11 | P1 | Hook pre-commit từ chối hoặc Git lock đang bận | Thông báo lý do; giữ index/worktree để sửa và thử lại. |
 | GIT-12 | P1 | Đọc/lưu identity; bỏ trống name/email hoặc email không hợp lệ | Đọc đúng cấu hình; input sai không làm mất giá trị cũ. |
-| GIT-13 | P1 | Lưu identity trong môi trường cô lập rồi khởi động lại | Cấu hình lưu đúng phạm vi global của môi trường test, không sửa danh tính người dùng thật. |
+| GIT-13 | P1 | Lưu identity trong môi trường cô lập rồi khởi động lại máy chủ PHP XAMPP | Cấu hình lưu đúng phạm vi global của môi trường test, không sửa danh tính người dùng thật. |
 
 ### HIS — Lịch sử, diff, blame và trình xem mã local
 
@@ -106,27 +107,26 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/G
 | RST-05 | P0 | Một tệp trong nhóm có thay đổi chưa commit | Từ chối cả nhóm trước khi ghi; không khôi phục dở dang. |
 | RST-06 | P0 | Một tệp không có ở commit đích hoặc commit sai | Từ chối cả nhóm; trạng thái trước/sau không đổi. |
 | RST-07 | P0 | Có file ignored/untracked trùng đường dẫn đích | Không ghi đè dữ liệu local cần bảo vệ; lỗi nêu đường dẫn liên quan. |
-| RST-08 | P0 | Gửi trực tiếp API với danh sách rỗng, traversal, absolute path ngoài repo | Validation từ chối trước thao tác Git; không thoát phạm vi repo. |
+| RST-08 | P0 | Gửi trực tiếp API với danh sách rỗng, traversal, đường dẫn tuyệt đối ngoài repo (`C:\...`) | Validation từ chối trước thao tác Git; không thoát phạm vi repo. |
 
 ### AUTH — Đăng nhập và phiên GitHub
 
 Chuẩn bị: F3, F4.
 
-Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/GitHubAuthTest.php; frontend/tests/github-sidebar.cjs; src-tauri/src/open_github_login.rs.
+Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/GitHubAuthTest.php; frontend/tests/github-sidebar.cjs.
 
 | ID | Ưu tiên | Bước / biến thể | Kết quả mong đợi |
 |---|---|---|---|
 | AUTH-01 | P0 | Chưa đăng nhập: mở sidebar/status và gọi chức năng cần đăng nhập | UI đúng trạng thái; API từ chối truy cập cần quyền. |
 | AUTH-02 | P0 | Đăng nhập bằng token hợp lệ, token sai, token bị thu hồi | Phiên hợp lệ đọc được tài khoản; token sai báo lỗi và không lưu phiên giả. |
-| AUTH-03 | P0 | Device flow: start, mở trình duyệt, nhập mã, poll hoàn tất | Đúng github.com/login/device; polling theo interval; cập nhật UI một lần. |
+| AUTH-03 | P0 | Device flow: start, mở `https://github.com/login/device` trên trình duyệt Windows, nhập mã, poll hoàn tất | Đúng `github.com/login/device`; polling theo interval; cập nhật UI một lần. |
 | AUTH-04 | P1 | Device flow pending, slow_down, hết hạn hoặc người dùng từ chối | Điều chỉnh nhịp/hiển thị lý do; không polling vô hạn. |
 | AUTH-05 | P1 | Hủy rồi bắt đầu device flow mới; đóng/mở sidebar khi đang chờ | Poll cũ được bỏ; không đăng nhập nhầm phiên. |
-| AUTH-06 | P1 | Không có trình duyệt mặc định hoặc công cụ mở URL | Hiển thị lỗi và URL/mã để mở thủ công; không báo đã mở giả. |
-| AUTH-07 | P0 | Gọi lệnh desktop mở URL khác host, scheme hoặc đường dẫn cho phép | Chỉ URL device login cố định được mở; chặn input không hợp lệ. |
-| AUTH-08 | P1 | Tài khoản ẩn email; bật/tắt đồng bộ danh tính khi đăng nhập | Không ghi email rỗng; giữ cấu hình khi không yêu cầu đồng bộ. |
-| AUTH-09 | P0 | Đăng xuất, khởi động lại và gọi API bằng phiên cũ | Token/phiên local được dọn đúng; không tiếp tục dùng credential cũ. |
-| AUTH-10 | P0 | Dùng token thiếu repo/workflow/read:org hoặc quyền tổ chức | Thông báo đúng giới hạn; không báo thành công cho thao tác bị GitHub từ chối. |
-| AUTH-11 | P1 | Đổi tài khoản A sang B; request của A còn đang chờ | Không lộ hoặc ghi đè dữ liệu A vào phiên B. |
+| AUTH-06 | P1 | Trình duyệt chặn mở tab mới hoặc không tự mở được trang device login | Hiển thị rõ URL `https://github.com/login/device` và mã để mở/nhập thủ công; không báo đã mở giả. |
+| AUTH-07 | P1 | Tài khoản ẩn email; bật/tắt đồng bộ danh tính khi đăng nhập | Không ghi email rỗng; giữ cấu hình khi không yêu cầu đồng bộ. |
+| AUTH-08 | P0 | Đăng xuất, khởi động lại máy chủ PHP XAMPP và gọi API bằng phiên cũ | Token/phiên local được dọn đúng; không tiếp tục dùng credential cũ. |
+| AUTH-09 | P0 | Dùng token thiếu `repo`/`workflow`/`read:org` hoặc quyền tổ chức | Thông báo đúng giới hạn; không báo thành công cho thao tác bị GitHub từ chối. |
+| AUTH-10 | P1 | Đổi tài khoản A sang B; request của A còn đang chờ | Không lộ hoặc ghi đè dữ liệu A vào phiên B. |
 
 ### REP — Danh sách, tìm kiếm và đọc repository GitHub
 
@@ -138,7 +138,7 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/G
 |---|---|---|---|
 | REP-01 | P0 | Tải repo của owner, collaborator và repo được cấp quyền | Đúng danh sách theo token; private không xuất hiện với tài khoản không có quyền. |
 | REP-02 | P1 | Lọc Public/Private, gõ tên, tải lại, danh sách rỗng | Bộ lọc và trạng thái loading/rỗng/lỗi nhất quán. |
-| REP-03 | P1 | Tìm bằng tên, owner/repo, @username, link GitHub và đuôi .git | Parse đúng repo hoặc hồ sơ; URL không thành từ khóa lọc local sai. |
+| REP-03 | P1 | Tìm bằng tên, `owner/repo`, `@username`, link GitHub và đuôi `.git` | Parse đúng repo hoặc hồ sơ; URL không thành từ khóa lọc local sai. |
 | REP-04 | P1 | Chọn gợi ý bằng chuột, phím lên/xuống, Enter, Escape | Đúng mục được chọn; đóng gợi ý và focus hợp lý. |
 | REP-05 | P1 | Tên trùng repo/tài khoản; nhập nhanh nhiều từ khóa | Phân loại rõ; response cũ không ghi đè truy vấn mới. |
 | REP-06 | P1 | Mở hồ sơ công khai, load more, lọc repo đã tải, quay Repo của tôi | Giữ đúng bối cảnh và phân trang; không lộ repo private người khác. |
@@ -147,8 +147,8 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/G
 | REP-09 | P1 | Chuyển README/Giấy phép; đổi nhánh có hoặc thiếu tệp tương ứng | Nội dung theo nhánh; tab thiếu bị khóa đúng, không giữ nội dung cũ. |
 | REP-10 | P1 | Đọc file lớn, binary, rỗng và path Unicode | Hiển thị giới hạn đúng; không dựng code sai hoặc crash. |
 | REP-11 | P0 | Markdown/filename/message chứa HTML, script hoặc URL nguy hiểm | Hiển thị an toàn, không thực thi script trong ứng dụng. |
-| REP-12 | P1 | Nhấn tải ZIP với tên repo Unicode, lỗi upstream và mất mạng | Archive đúng ref; header/tên file hợp lệ; lỗi không tạo tải giả. |
-| REP-13 | P1 | Clone repo vào thư mục mới; đích có sẵn dữ liệu, thiếu quyền, auth lỗi | Clone đúng đích; không ghi đè thư mục có dữ liệu; báo lỗi đủ lý do. |
+| REP-12 | P1 | Nhấn tải ZIP với tên repo Unicode, lỗi upstream và mất mạng | Archive đúng ref; header/tên file hợp lệ trên Windows; lỗi không tạo tải giả. |
+| REP-13 | P1 | Clone repo vào thư mục mới; đích có sẵn dữ liệu, thiếu quyền, auth lỗi | Clone đúng đích (`Downloads\<repo>-<nhánh>`); không ghi đè thư mục có dữ liệu; báo lỗi đủ lý do. |
 
 ### NEW — Tạo repository GitHub
 
@@ -191,7 +191,7 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/G
 | ID | Ưu tiên | Bước / biến thể | Kết quả mong đợi |
 |---|---|---|---|
 | FORK-01 | P1 | Repo của mình và repo người khác | Owner có Push/Branch/Issue/Manage; repo khác có Issue/Fork theo thiết kế. |
-| FORK-02 | P1 | Mở options owner cá nhân/tổ chức; thiếu read:org | Vẫn chọn cá nhân được; tổ chức hiển thị theo quyền thật. |
+| FORK-02 | P1 | Mở options owner cá nhân/tổ chức; thiếu `read:org` | Vẫn chọn cá nhân được; tổ chức hiển thị theo quyền thật. |
 | FORK-03 | P0 | Fork với tên/mô tả hợp lệ; chỉ nhánh mặc định bật rồi tắt | Tạo đúng owner, nguồn và phạm vi nhánh; chờ sẵn sàng rồi mở repo mới. |
 | FORK-04 | P0 | Tên đích đã là fork đúng nguồn hoặc trùng repo khác nguồn | Mở fork đúng nguồn, giữ mô tả hiện tại; repo khác nguồn báo xung đột. |
 | FORK-05 | P1 | GitHub đang xử lý lâu hoặc status lỗi; bấm Kiểm tra lại fork | Giữ đích đã tạo; retry status không tạo fork lặp. |
@@ -276,7 +276,7 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/G
 
 ### PUSH — Preview, gửi tệp và đồng bộ remote
 
-Chuẩn bị: F1, F3, F4; snapshot HEAD/index/worktree/remote.
+Chuẩn bị: F1, F3, F4; snapshot HEAD/index/worktree/remote. Lưu ý: PHP tích hợp trên Windows (`php.exe -S`) xử lý tuần tự từng request (không có nhiều worker), nên không yêu cầu kiểm tra song song cấp desktop worker.
 
 Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/PushSelectedFilesTest.php; backend/tests/PushCommitsTest.php; backend/tests/ReadPushPreviewTest.php; backend/tests/ReadSelectedFilesPreviewTest.php; backend/tests/ResolveGitHubPushTargetTest.php; backend/tests/SyncRemoteRepositoryTest.php; frontend/tests/push-commits.cjs; frontend/tests/push-file-tree.cjs.
 
@@ -293,11 +293,9 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/P
 | PUSH-09 | P0 | Đích có thay đổi sau preview hoặc SHA snapshot cũ | Từ chối trước publish, yêu cầu tải lại/xác nhận; không ghi đè commit mới. |
 | PUSH-10 | P0 | Hai preview/preview và Push xen kẽ cùng repo, khác remote | Ref tạm riêng, không ghi đè snapshot; dọn ref khi thành công/lỗi. |
 | PUSH-11 | P0 | Selection rỗng, tệp không thuộc preview, traversal, remote/ref sai | API từ chối trước ghi; remote và local không đổi. |
-| PUSH-12 | P0 | Branch protection, hook hoặc token thiếu workflow từ chối push | Hiển thị cả lý do stderr/stdout cần thiết, không lộ credential; local giữ nguyên. |
+| PUSH-12 | P0 | Branch protection, hook hoặc token thiếu `workflow` từ chối push | Hiển thị cả lý do stderr/stdout cần thiết, không lộ credential; local giữ nguyên. |
 | PUSH-13 | P1 | Push chậm, mất mạng, timeout hoặc nhấn gửi liên tục | Có tiến trình; chống gửi lặp; kiểm tra remote sau kết quả không rõ trước retry. |
-| PUSH-14 | P0 | Đang Push: đọc status/code và POST preview/analyze/Markdown | Các thao tác đọc được phục vụ; UI vẫn dùng được trong giới hạn nền tảng. |
-| PUSH-15 | P0 | Ghi khác chạy đồng thời với Push | Trên desktop có khóa: trả 409; không gây Git race, lỗi nhả khóa để thao tác sau chạy được. |
-| PUSH-16 | P1 | Kiểm tra fetch/pull/push của dịch vụ đồng bộ bằng bare remote thử | Đúng action/remote/branch; lỗi và conflict không bị bỏ qua; không khẳng định có UI nếu chưa có. |
+| PUSH-14 | P1 | Kiểm tra fetch/pull/push của dịch vụ đồng bộ bằng bare remote thử | Đúng action/remote/branch; lỗi và conflict không bị bỏ qua; không khẳng định có UI nếu chưa có. |
 
 ### SCAN — Phân tích mã nguồn: dữ liệu và liên kết
 
@@ -310,19 +308,19 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/C
 | SCAN-01 | P0 | Mở Analysis khi chưa chọn repo, đã có repo và chuyển repo | Chưa repo hiện nhắc mở; có repo quét đúng, không tự thay bằng demo; đổi repo cập nhật graph. |
 | SCAN-02 | P1 | Tải Mẫu, quét thư mục trống, một tệp và nhiều tầng thư mục | Graph hợp lệ, root/thư mục rỗng/thống kê đúng; không yêu cầu repo phải có commit để phân tích mã. |
 | SCAN-03 | P1 | Quét có build output, ignored paths, binary và UTF-8 hỏng | Bỏ đúng mục theo scanner; binary được đánh dấu, JSON không rỗng vì encoding. |
-| SCAN-04 | P0 | Quét symlink ra ngoài allowed roots, traversal và thư mục không đọc được | Không đọc dữ liệu ngoài quyền; báo lỗi/giới hạn rõ. |
-| SCAN-05 | P1 | PHP include/require/use, JS import và lời gọi JS toàn cục | Cạnh trỏ đúng tệp hỗ trợ; không tạo tệp trùng chỉ khác chuẩn đường dẫn. |
+| SCAN-04 | P0 | Quét symlink/junction ra ngoài `allowed_roots`, traversal và thư mục không đọc được | Không đọc dữ liệu ngoài quyền; báo lỗi/giới hạn rõ. |
+| SCAN-05 | P1 | PHP include/require/use, JS import và lời gọi JS toàn cục | Cạnh trỏ đúng tệp hỗ trợ; không tạo tệp trùng chỉ khác chuẩn đường dẫn (`\`/`/`). |
 | SCAN-06 | P1 | HTML/CSS liên kết tài nguyên, fetch/API/form/route | Đúng loại cạnh, endpoint và vị trí dòng theo mẫu được hỗ trợ. |
 | SCAN-07 | P1 | SQL schema bảng/view/khóa ngoại và truy vấn tham chiếu bảng | Tạo đúng DB node/cạnh; không cần kết nối hoặc sửa database thật. |
 | SCAN-08 | P1 | Tham chiếu không giải được, mã động, file lạ, vòng phụ thuộc | Không crash; giữ dữ liệu phù hợp, không tuyên bố suy ra đầy đủ lời gọi động. |
-| SCAN-09 | P1 | Analyze files có extraFolders và projectName; gửi lại cùng dữ liệu | Cấu trúc/id/thống kê nhất quán; không nhân đôi node/cạnh. |
-| SCAN-10 | P1 | Metadata graph thiếu stats hoặc không đủ field tùy chọn | UI bổ sung/hiển thị an toàn theo contract, không lỗi graph.stats. |
+| SCAN-09 | P1 | Analyze files có `extraFolders` và `projectName`; gửi lại cùng dữ liệu | Cấu trúc/id/thống kê nhất quán; không nhân đôi node/cạnh. |
+| SCAN-10 | P1 | Metadata graph thiếu `stats` hoặc không đủ field tùy chọn | UI bổ sung/hiển thị an toàn theo contract, không lỗi `graph.stats`. |
 | SCAN-11 | P0 | POST analyze/export thiếu files, sai kiểu, path lỗi và JSON quá dung lượng | Trả lỗi hợp lệ; không ghi tệp local hoặc trả phản hồi HTML stack trace. |
-| SCAN-12 | P1 | Kéo-thả thư mục nhiều tầng; hủy hoặc API trình duyệt không hỗ trợ | Đọc đủ theo khả năng; dọn overlay/loading, thông báo lỗi có thể xử lý. |
+| SCAN-12 | P1 | Kéo-thả thư mục nhiều tầng trên trình duyệt Windows; hủy hoặc API trình duyệt không hỗ trợ | Đọc đủ theo khả năng; dọn overlay/loading, thông báo lỗi có thể xử lý. |
 
 ### GRAPH — Canvas, Explorer, Inspector và tương tác
 
-Chuẩn bị: F5, F6; chuột thật trên máy trình chiếu/native.
+Chuẩn bị: F5, F6; chuột thật trên trình duyệt Windows (Chrome/Edge/Firefox).
 
 Suite/nguồn liên quan (chưa khẳng định phủ hết ca): frontend/tests/analysis-open.cjs; frontend/tests/analysis-zoom.cjs; frontend/tests/analysis-large-graph.cjs; frontend/tests/analysis-label-grid.cjs; frontend/tests/analysis-inspector-scroll.cjs.
 
@@ -340,8 +338,8 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): frontend/tests/
 | GRAPH-10 | P1 | Xem code dài, nhiều liên kết gọi đi/được gọi, HTML trong source | Escape đúng, số dòng/tag/link đúng; cuộn và đóng panel vẫn dùng được. |
 | GRAPH-11 | P1 | Zoom/pan trên hơn 500/1.000 node; cạnh vượt viewport hoặc rất dài | Không mất cạnh cắt màn hình/node quay lại viewport; hạn chế paint, không bật blur gây nghẽn trên cạnh focus. |
 | GRAPH-12 | P1 | 100 pointer events trong một frame; lọc/tìm nhiều lần | Coalescing/hull/hit-test theo frame; không tăng vô hạn callback hoặc tính hull thừa. |
-| GRAPH-13 | P1 | Đổi Analysis ↔ Explorer/Changes/History và resize cửa sổ | Sidebar/tab khôi phục đúng; canvas vừa vùng hiển thị, không xung đột CSS. |
-| GRAPH-14 | P1 | Light/dark, DPI cao, cửa sổ hẹp và đa màn hình | Chữ/nút đọc được; tọa độ hit-test đúng theo scale; thanh cuộn không che nút đóng. |
+| GRAPH-13 | P1 | Đổi Analysis ↔ Explorer/Changes/History và resize cửa sổ trình duyệt | Sidebar/tab khôi phục đúng; canvas vừa vùng hiển thị, không xung đột CSS. |
+| GRAPH-14 | P1 | Light/dark, Windows scaling (125%/150%), cửa sổ hẹp và đa màn hình | Chữ/nút đọc được; tọa độ hit-test đúng theo scale; thanh cuộn không che nút đóng. |
 
 ### EXPORT — Workspace mô phỏng và xuất dữ liệu
 
@@ -356,8 +354,8 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/C
 | EXPORT-03 | P1 | Tạo thư mục rỗng, đổi tên thư mục cha có nhiều con | Giữ cấu trúc, đường dẫn con và liên kết nhất quán. |
 | EXPORT-04 | P1 | Hủy edit/xóa, re-analyze lỗi hoặc chuyển nguồn đang sửa | Không làm mất dữ liệu ngoài thao tác đã xác nhận; báo rõ khi thay workspace; kiểm tra nguy cơ mất sửa mô phỏng. |
 | EXPORT-05 | P1 | Xuất PNG ở graph nhỏ/lớn và sau zoom/lọc | Ảnh tải được, phản ánh trạng thái xuất; không tệp trắng hoặc lỗi canvas. |
-| EXPORT-06 | P0 | Xuất một HTML, mở bằng file:// khi ngắt mạng | Đủ tài nguyên offline; chọn node/Inspector hoạt động; không cần PHP hoặc CDN. |
-| EXPORT-07 | P1 | Xuất bộ index.html/styles.css/diagram.js; hủy thư mục, quyền ghi lỗi | Đủ ba tệp và đường dẫn đúng; fallback downloads khi phù hợp; không báo lưu thành công giả. |
+| EXPORT-06 | P0 | Xuất một HTML, mở bằng `file:///C:/...` trên trình duyệt Windows khi ngắt mạng | Đủ tài nguyên offline; chọn node/Inspector hoạt động; không cần PHP hoặc CDN. |
+| EXPORT-07 | P1 | Xuất bộ `index.html`/`styles.css`/`diagram.js`; hủy thư mục, quyền ghi lỗi | Đủ ba tệp và đường dẫn đúng; fallback downloads khi phù hợp; không báo lưu thành công giả. |
 | EXPORT-08 | P0 | Xuất source/filename chứa script, dấu đóng thẻ và Unicode | HTML không phá cấu trúc hoặc chạy source được nhúng như script. |
 | EXPORT-09 | P1 | Export khi chưa có graph, asset thiếu, payload lớn hoặc mạng lỗi | UI/API xử lý rõ; không tải file hỏng dưới thông báo thành công. |
 
@@ -365,50 +363,28 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/C
 
 Chuẩn bị: F1–F5; chỉ fixture an toàn.
 
-Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/HttpTest.php; backend/tests/DesktopRouterTest.php; backend/tests/DirectoryBrowserTest.php; backend/tests/GitHubRepository/RepositoryAccessTest.php.
+Suite/nguồn liên quan (chưa khẳng định phủ hết ca): backend/tests/HttpTest.php; backend/tests/DirectoryBrowserTest.php; backend/tests/GitHubRepository/RepositoryAccessTest.php.
 
 | ID | Ưu tiên | Bước / biến thể | Kết quả mong đợi |
 |---|---|---|---|
-| SEC-01 | P0 | Gửi request từ Host lạ, Origin lạ và trang web khác | RequestGuard chặn trước nghiệp vụ; cùng origin hợp lệ vẫn được xử lý. |
-| SEC-02 | P0 | Gửi thiếu/sai mã phiên desktop tới API | Trả 403 trước khóa/tác vụ; không lộ dữ liệu hoặc tạo thay đổi. |
-| SEC-03 | P1 | Với từng route ở phụ lục: gửi đúng/sai HTTP method | Method đúng đi vào validation; sai trả 405 và Allow đúng. |
-| SEC-04 | P1 | POST sai Content-Type; JSON hỏng, thiếu field, null, sai kiểu, số vượt phạm vi | 415/400 phù hợp; lý do rõ, không 500 do input người dùng. |
-| SEC-05 | P0 | Gửi body vượt 1 MiB; riêng analyze/export thử biên 32 MiB | 413 theo hằng Request; giới hạn lớn chỉ áp dụng hai route được phép. |
-| SEC-06 | P0 | Path traversal, symlink ngoài root, absolute path không cho phép | Chặn ở boundary; không đọc/ghi ngoài allowed roots, kể cả Windows drive/UNC khi áp dụng. |
-| SEC-07 | P0 | Tên file/ref/remote có metacharacter hoặc bắt đầu dấu trừ | Git nhận argument literal đã kiểm duyệt; không thực thi lệnh ngoài ý muốn. |
-| SEC-08 | P0 | Dữ liệu GitHub/source chứa HTML/script/URL scheme nguy hiểm | Escape/sandbox đúng ở code, diff, Markdown, tên repo, issue và tooltip. |
-| SEC-09 | P0 | Giả owner/admin trong request, đổi repo/path của request hợp lệ | Backend tự kiểm tra quyền tài nguyên; không tin cờ quyền client. |
-| SEC-10 | P0 | Đọc lỗi/log/session/cache/export để tìm credential fixture | Không log/hiển thị token; export chỉ chứa mã nguồn có chủ đích, không credential phiên. |
-| SEC-11 | P1 | GitHub 401/403/404/422/429/5xx, timeout, JSON lỗi | Thông báo và retry phù hợp; tôn trọng giới hạn API, không tự ghi lặp. |
-| SEC-12 | P1 | Binary download filename có CR/LF, Unicode và dấu ngoặc | Header an toàn, Content-Type/disposition/nosniff đúng, không header injection. |
-| SEC-13 | P1 | Tệp/session config không ghi được hoặc dữ liệu phiên lỗi | Báo lỗi hành động thất bại; không im lặng bỏ qua hoặc làm người dùng tưởng đã lưu. |
-
-### DESK — Desktop, Docker, Nix và vòng đời
-
-Chuẩn bị: F1, F6; Linux desktop là phạm vi chính hiện có.
-
-Suite/nguồn liên quan (chưa khẳng định phủ hết ca): desktop/tests/check-concurrency.py; backend/tests/DesktopRouterTest.php; src-tauri/src/open_github_login.rs.
-
-| ID | Ưu tiên | Bước / biến thể | Kết quả mong đợi |
-|---|---|---|---|
-| DESK-01 | P0 | Mở/đóng desktop nhiều lần; quan sát backend PHP loopback | UI sẵn sàng với mã phiên riêng; đóng app dừng backend do app tạo, không dừng PHP khác. |
-| DESK-02 | P1 | Hai instance, cổng bận hoặc backend khởi động thất bại | Không nhầm phiên/cổng; lỗi có thể chẩn đoán, không để backend mồ côi. |
-| DESK-03 | P0 | Giữ khóa ghi rồi gọi GET và POST đọc; gọi thêm một POST ghi | GET và POST đọc không bị chặn nhầm; ghi trả 409; token sai vẫn 403 trước khóa. |
-| DESK-04 | P0 | Tác vụ ghi lỗi; khởi chạy tiến trình con rồi thử ghi sau đó | finally nhả khóa; descriptor không truyền sang con gây khóa vĩnh viễn. |
-| DESK-05 | P1 | Đọc API khi tác vụ dài 3 giây đang chạy trên Linux | Ghi thời gian đọc, phản hồi không phải chờ toàn bộ tác vụ; đo cùng điều kiện với bài regression. |
-| DESK-06 | P1 | Wayland mặc định và X11; chuột thật, zoom/hover/đóng Inspector | Ghi riêng môi trường và lag; test X11 qua không thay thế kết luận Wayland. |
-| DESK-07 | P1 | Giải nén tar Linux và chạy gói Nix trên máy tương thích | Có PHP/extensions/assets/Git fallback/Zenity; filter hoạt động khi PHP dùng -n. |
-| DESK-08 | P1 | Không có Git/gh hệ thống và có Git/gh trong PATH | Ưu tiên bản hệ thống khi chạy được, fallback đóng gói đúng; không tự cài vào hệ thống. |
-| DESK-09 | P1 | Docker mount repo UID/GID đúng; down/up giữ volume | Tệp Git thuộc user phù hợp; identity/phiên lưu theo thiết kế. |
-| DESK-10 | P1 | Xóa volume cấu hình thử nghiệm bằng down -v rồi chạy lại | Mất cấu hình đúng kỳ vọng; chỉ dùng project/volume test, không đụng dữ liệu thật. |
-| DESK-11 | P1 | Docker Windows/WSL2 và web PHP Windows | Kiểm tra mapping đường dẫn, newline, picker web; không coi Docker Linux là test desktop Windows. |
-| DESK-12 | P1 | Thử desktop Windows/macOS nếu có bản build mục tiêu | Ghi N/A nếu không phát hành bản đó; kiểm tra riêng vòng đời và concurrency theo nền tảng, không suy từ Linux workers. |
+| SEC-01 | P0 | Gửi request từ Host lạ, Origin lạ và trang web khác | `RequestGuard` chặn trước nghiệp vụ; cùng origin hợp lệ (`localhost`/`127.0.0.1`) vẫn được xử lý. |
+| SEC-02 | P1 | Với từng route ở phụ lục: gửi đúng/sai HTTP method | Method đúng đi vào validation; sai trả 405 và header `Allow` đúng. |
+| SEC-03 | P1 | POST sai `Content-Type`; JSON hỏng, thiếu field, null, sai kiểu, số vượt phạm vi | 415/400 phù hợp; lý do rõ, không 500 do input người dùng. |
+| SEC-04 | P0 | Gửi body vượt 1 MiB; riêng analyze/export thử biên 32 MiB | 413 theo hằng `Request`; giới hạn lớn chỉ áp dụng hai route được phép. |
+| SEC-05 | P0 | Path traversal (`..\`), symlink/junction ngoài root, ổ đĩa Windows ngoài `allowed_roots` (`D:\...`) và UNC path (`\\server\share`) | Chặn ở boundary; không đọc/ghi ngoài `allowed_roots`. |
+| SEC-06 | P0 | Tên file/ref/remote có metacharacter hoặc bắt đầu dấu trừ | Git nhận argument literal đã kiểm duyệt; không thực thi lệnh ngoài ý muốn. |
+| SEC-07 | P0 | Dữ liệu GitHub/source chứa HTML/script/URL scheme nguy hiểm | Escape/sandbox đúng ở code, diff, Markdown, tên repo, issue và tooltip. |
+| SEC-08 | P0 | Giả owner/admin trong request, đổi repo/path của request hợp lệ | Backend tự kiểm tra quyền tài nguyên; không tin cờ quyền client. |
+| SEC-09 | P0 | Đọc lỗi/log/session/cache/export để tìm credential fixture | Không log/hiển thị token; export chỉ chứa mã nguồn có chủ đích, không credential phiên. |
+| SEC-10 | P1 | GitHub 401/403/404/422/429/5xx, timeout, JSON lỗi | Thông báo và retry phù hợp; tôn trọng giới hạn API, không tự ghi lặp. |
+| SEC-11 | P1 | Binary download filename có CR/LF, Unicode và dấu ngoặc | Header an toàn, `Content-Type`/`Content-Disposition`/`nosniff` đúng, không header injection. |
+| SEC-12 | P1 | Tệp/session config trên Windows không ghi được (read-only/thiếu quyền) hoặc dữ liệu phiên lỗi | Báo lỗi hành động thất bại; không im lặng bỏ qua hoặc làm người dùng tưởng đã lưu. |
 
 ### UX — Khả dụng, truy cập và kiểm thử đầu-cuối
 
 Chuẩn bị: F1–F6.
 
-Suite/nguồn liên quan (chưa khẳng định phủ hết ca): frontend/tests; kiểm thử thủ công với trình duyệt/WebView thật.
+Suite/nguồn liên quan (chưa khẳng định phủ hết ca): frontend/tests; kiểm thử thủ công trên trình duyệt Windows (Chrome/Edge/Firefox).
 
 | ID | Ưu tiên | Bước / biến thể | Kết quả mong đợi |
 |---|---|---|---|
@@ -418,12 +394,12 @@ Suite/nguồn liên quan (chưa khẳng định phủ hết ca): frontend/tests;
 | UX-04 | P1 | Mất mạng rồi phục hồi giữa thao tác đọc/ghi | Giữ draft, nhả loading, retry có kiểm soát; ghi kết quả không rõ phải đối chiếu server. |
 | UX-05 | P0 | E2E local: init → sửa → stage → commit → diff → restore | Nội dung/hash/status khớp Git CLI sau mỗi bước; không mất thay đổi chưa chọn. |
 | UX-06 | P0 | E2E remote: đăng nhập → repo test → nhánh → issue → gửi tệp → History | Dữ liệu đối chiếu GitHub thật; ghi URL/SHA bằng chứng, không chỉ dựa toast. |
-| UX-07 | P0 | E2E Analysis: commit → mở Analysis → zoom → chọn file → cuộn liên kết → đóng | Chạy 20 vòng trên WebView và máy người dùng; không treo/mất click, document không trôi. |
+| UX-07 | P0 | E2E Analysis: commit → mở Analysis → zoom → chọn file → cuộn liên kết → đóng | Chạy 20 vòng trên trình duyệt Windows; không treo/mất click, document không trôi. |
 | UX-08 | P1 | E2E xuất: quét fixture → sửa mô phỏng → xuất HTML → ngắt mạng → mở | Offline dùng đúng workspace đã xuất; repo trên đĩa giữ nguyên. |
 
 ## 4. Ma trận route API hiện có
 
-Danh sách đối chiếu `ApiController::ROUTES` và `requireMethod` tại ngày cập nhật; không phải báo cáo đo coverage. Với **mỗi route**, chạy ca nhóm chức năng tương ứng cùng SEC-01 đến SEC-05, SEC-09/SEC-11 khi áp dụng: request hợp lệ, thiếu/sai input, sai method, chưa đăng nhập/thiếu quyền nếu cần, upstream lỗi, trạng thái UI sau lỗi. Endpoint không yêu cầu đăng nhập phải giữ khả năng truy cập hợp lệ của nó. Không gửi request ghi thật hàng loạt để kiểm tra ma trận.
+Danh sách đối chiếu `ApiController::ROUTES` và `requireMethod` tại ngày cập nhật; không phải báo cáo đo coverage. Với **mỗi route**, chạy ca nhóm chức năng tương ứng cùng `SEC-01` đến `SEC-04`, `SEC-08`/`SEC-10` khi áp dụng: request hợp lệ, thiếu/sai input, sai method, chưa đăng nhập/thiếu quyền nếu cần, upstream lỗi, trạng thái UI sau lỗi. Endpoint không yêu cầu đăng nhập phải giữ khả năng truy cập hợp lệ của nó. Không gửi request ghi thật hàng loạt để kiểm tra ma trận.
 
 | Route | Method hiện tại | Nhóm ca chức năng |
 |---|---|---|
@@ -492,56 +468,60 @@ Danh sách đối chiếu `ApiController::ROUTES` và `requireMethod` tại ngà
 | `/api/github/device/poll` | POST | AUTH |
 | `/api/github/device/cancel` | POST | AUTH |
 
-## 5. Chạy các suite hiện có
+## 5. Khởi chạy và chạy suite trên Windows bằng XAMPP
 
-Chạy từ root dự án trong môi trường dev đã cài dependency. Các lệnh dưới là hướng dẫn; **không được coi là đã chạy trong lần soạn tài liệu**.
+Chạy trong **PowerShell** tại thư mục gốc dự án sau khi đã cài XAMPP (PHP 8.2+), Git for Windows và Composer (trỏ tới `C:\xampp\php\php.exe`). Các lệnh dưới là hướng dẫn; **không được coi là đã chạy trong lần soạn tài liệu**.
 
-```bash
-# Backend: Git và PHP CLI cùng extension PHPUnit cần có trong PATH.
-vendor/bin/phpunit
+```powershell
+# 1. Cài dependency (lần đầu hoặc sau khi thay đổi composer.json)
+composer install
 
-# Frontend: Node.js; dừng ngay khi có suite thất bại.
-for suite in frontend/tests/*.cjs; do
-  node "$suite" || exit 1
-done
+# 2. Khởi chạy ứng dụng bằng PHP của XAMPP (cách chuẩn, không cần bật Apache)
+C:\xampp\php\php.exe -S localhost:8000 -t frontend/public backend/router.php
 
-# Rust desktop: cần Rust và các thư viện phát triển Tauri của Linux.
-cargo test --manifest-path src-tauri/Cargo.toml
+# (Tùy chọn) Cho phép mở repo ở các ổ đĩa khác trên Windows (phân cách bằng dấu ;)
+$env:GIT_GUI_ALLOWED_ROOTS = "C:\Projects;D:\Repos"
+C:\xampp\php\php.exe -S localhost:8000 -t frontend/public backend/router.php
 
-# Build Nix gồm kiểm tra đóng gói theo desktop/package.nix.
-nix build 'path:.#default' --out-link dist/git-gui-nix
+# 3. Chạy suite Backend (PHPUnit) bằng PHP của XAMPP
+C:\xampp\php\php.exe vendor\bin\phpunit
 
-# Chỉ chạy sau khi có dist/git-gui-nix và cho phép mở localhost.
-python3 desktop/tests/check-concurrency.py
+# 4. Chạy toàn bộ suite Frontend (cần cài Node.js trên Windows); dừng ngay khi có suite thất bại
+Get-ChildItem frontend\tests\*.cjs | ForEach-Object {
+  node $_.FullName
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 ```
 
-Nếu dùng Windows, chạy PHPUnit bằng PHP/Composer tương ứng và chạy từng file `.cjs` bằng Node hoặc vòng lặp PowerShell tương đương; không dùng cú pháp vòng lặp Bash trực tiếp trong PowerShell. Nếu thiếu runtime/build/network/quyền mở cổng, ghi Blocked, không đánh dấu Pass. Có thể dùng `docker compose run --rm git-gui vendor/bin/phpunit` trong Compose **của môi trường test**. Docker Linux không thay cho kiểm thử Windows native.
-
-CI hiện có `.github/workflows/tests.yml` chạy PHPUnit với Ubuntu/Windows và PHP 8.2/8.3. Các suite frontend, Rust, desktop/concurrency, giao diện thật và GitHub thật cần có log chạy riêng; không mặc định CI đã phủ chúng.
+Lưu ý riêng cho XAMPP trên Windows:
+- Đảm bảo các extension cần thiết trong `C:\xampp\php\php.ini` đã được bật (`curl`, `mbstring`, `openssl`, `fileinfo`). Nếu thử quét/phân tích dự án lớn hoặc export 32 MiB, kiểm tra `post_max_size` (nên đặt từ `40M` trở lên) và `memory_limit`.
+- Nếu muốn test qua **Apache** trong XAMPP Control Panel thay cho `C:\xampp\php\php.exe -S`, cần cấu hình VirtualHost có `DocumentRoot` trỏ tới `frontend\public` và rewrite mọi route `/api/...` về `backend\router.php`.
+- Nếu thiếu runtime/Node.js/mạng/quyền mở cổng, ghi **Blocked**, không đánh dấu Pass.
+- CI `.github/workflows/tests.yml` có chạy PHPUnit trên Windows (PHP 8.2/8.3); các suite frontend, kiểm thử thủ công trên trình duyệt Windows và GitHub thật cần có log chạy riêng.
 
 ## 6. Thứ tự chạy và đo hiệu năng
 
 1. Smoke: ENV-01, GIT-01/GIT-09, HIS-03, AUTH-03, REP-08, PUSH-01, SCAN-01, GRAPH-01, EXPORT-06; ghi Blocked riêng nếu không có GitHub thật.
-2. Toàn bộ P0, đặc biệt RST/PUSH/SEC/DESK; đối chiếu nội dung và quyền sau thao tác.
-3. P1 trên môi trường chính, rồi biến thể hệ điều hành/trình duyệt và token/policy.
-4. Hồi quy E2E, xuất HTML offline và Inspector trên máy người dùng; chạy lại ca thất bại và phần bị ảnh hưởng sau sửa.
+2. Toàn bộ P0, đặc biệt RST/PUSH/SEC; đối chiếu nội dung và quyền sau thao tác.
+3. P1 trên trình duyệt chính (Chrome hoặc Edge trên Windows), sau đó kiểm tra chéo trình duyệt phụ (Firefox) và các biến thể token/policy.
+4. Hồi quy E2E, xuất HTML offline và tương tác Inspector 20 vòng trên trình duyệt Windows; chạy lại ca thất bại và phần bị ảnh hưởng sau sửa.
 
-Ghi CPU/RAM/OS/WebView, số node/edge, phạm vi quét (có chứa bản Linux đóng gói hay không), thời gian scan, thời gian phản hồi, frame/timer lag và bộ nhớ trước/sau 20 vòng. So sánh hai bản cùng fixture/máy, không dùng số đo trong nhật ký cũ làm SLA. Cửa sổ thao tác phải tiếp tục nhận click/đóng; treo hoặc mất tương tác là Fail. Nếu cần SLA định lượng về độ mượt/thời gian quét, thống nhất ngưỡng trước khi nghiệm thu; hiện tài liệu không tự đặt giới hạn chưa được duyệt.
+Ghi cấu hình CPU/RAM, phiên bản Windows, phiên bản XAMPP/PHP, phiên bản trình duyệt, số node/edge, thời gian scan, thời gian phản hồi, frame/timer lag và bộ nhớ trước/sau 20 vòng. So sánh hai bản trên cùng fixture/máy, không dùng số đo trong nhật ký cũ làm SLA. Cửa sổ trình duyệt phải tiếp tục nhận click/đóng; treo hoặc mất tương tác là Fail. Nếu cần SLA định lượng về độ mượt/thời gian quét, thống nhất ngưỡng trước khi nghiệm thu; hiện tài liệu không tự đặt giới hạn chưa được duyệt.
 
 ## 7. Ghi kết quả và báo lỗi
 
-Lưu bản kết quả riêng cho mỗi build/môi trường. Một ID có thể có nhiều dòng biến thể; không chỉnh trạng thái kế hoạch thành bằng chứng đã chạy.
+Lưu bản kết quả riêng cho mỗi commit/môi trường. Một ID có thể có nhiều dòng biến thể (theo trình duyệt hoặc chế độ `php.exe -S` / Apache); không chỉnh trạng thái kế hoạch thành bằng chứng đã chạy.
 
-| Run ID | Commit/build | Case ID + biến thể | OS/runtime/browser | Fixture | Trạng thái | Thực tế | Bằng chứng / bug | Người chạy / ngày |
+| Run ID | Commit | Case ID + biến thể | Windows / XAMPP PHP / Trình duyệt | Fixture | Trạng thái | Thực tế | Bằng chứng / bug | Người chạy / ngày |
 |---|---|---|---|---|---|---|---|---|
-| Điền khi chạy | SHA hoặc tên gói | Ví dụ GRAPH-08 / Wayland | Phiên bản cụ thể | Mã fixture | Not run | Chưa thực hiện | Chưa có | Chưa có |
+| Điền khi chạy | SHA commit | Ví dụ GRAPH-08 / Chrome | Ví dụ Win 11 / XAMPP PHP 8.2 / Chrome | Mã fixture | Not run | Chưa thực hiện | Chưa có | Chưa có |
 
-Mẫu bug: tiêu đề; case/biến thể; commit/build; môi trường; điều kiện đầu vào; bước tái hiện; mong đợi; thực tế; mức độ; tần suất; log/screenshot/video đã che token và dữ liệu cá nhân. Với lỗi dữ liệu thêm snapshot trước/sau; với request ghi timeout ghi rõ kết quả remote đã được kiểm tra hay chưa. Với Inspector ghi Wayland/X11, tọa độ/zoom, cách click thật hay giả lập và còn pointer capture hay không.
+Mẫu bug: tiêu đề; case/biến thể; commit; phiên bản Windows/XAMPP/PHP/Git for Windows/trình duyệt; điều kiện đầu vào; bước tái hiện; mong đợi; thực tế; mức độ; tần suất; log/screenshot/video đã che token và dữ liệu cá nhân. Với lỗi dữ liệu thêm snapshot trước/sau; với request ghi timeout ghi rõ kết quả remote đã được kiểm tra hay chưa. Với Inspector ghi mức zoom trình duyệt/Windows scaling, tọa độ/zoom canvas, cách click và còn pointer capture hay không.
 
-## 8. Những phần cần xác minh tiếp từ PROGRESS.md
+## 8. Những phần cần xác minh tiếp trên Windows (XAMPP)
 
 - GitHub thật: quyền Checks, lịch sử merge/tệp lớn, tìm kiếm public, fork/policy org, Collaborators và issue metadata. Mock qua không chứng minh API thật qua.
-- Treo Inspector: tái hiện luồng commit → Analysis → zoom → chọn node → cuộn/hover liên kết cuối → đóng trên máy người dùng. Không coi hồi quy hoặc X11 qua là đã hết lỗi Wayland.
-- Nút mở trình duyệt đăng nhập trong phiên desktop thật, nhất là máy chưa có trình duyệt mặc định.
-- Khác biệt build tar/Nix/source và Windows; ghi chính xác gói kiểm tra, không suy từ bản nguồn hoặc container sang bản desktop.
-- Tài liệu này chưa chạy thêm test, chưa tạo/sửa dữ liệu GitHub thật và không thay đổi source/schema/dependency. Việc bổ sung test plan không đóng các mục đang chờ xác minh trong nhật ký.
+- Tương tác Inspector trên trình duyệt Windows: luồng commit → Analysis → zoom → chọn node → cuộn/hover liên kết cuối → đóng lặp 20 vòng.
+- Đặc thù Windows: hộp thoại chọn thư mục Windows Explorer (qua PowerShell), đường dẫn tiếng Việt/khoảng trắng, phân quyền nhiều ổ đĩa với `GIT_GUI_ALLOWED_ROOTS` (dấu `;`), xử lý CRLF của Git for Windows và tên tệp tải về.
+- Chế độ Apache trong XAMPP (nếu sử dụng): xác minh VirtualHost/rewrite `/api/...` về `backend/router.php` và giới hạn `post_max_size` trong `php.ini`.
+- Tài liệu này chưa chạy thêm test, chưa tạo/sửa dữ liệu GitHub thật và không thay đổi source/schema/dependency. Việc thu gọn kế hoạch kiểm thử không đóng các mục đang chờ xác minh trong nhật ký.
