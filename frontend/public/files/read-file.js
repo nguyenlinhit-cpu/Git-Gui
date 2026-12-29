@@ -5,64 +5,86 @@
  * FILE: frontend/public/files/read-file.js
  * ============================================================================
  * CHỨC NĂNG CỦA FILE:
- *   Hiển thị nội dung mã nguồn của một tệp được chọn ở tab "Xem mã nguồn"
- *   (có đánh số dòng, tô màu cú pháp theo ngôn ngữ lập trình) và cho phép xem
- *   ai là người viết/sửa từng dòng (`git blame`) ngay khi di chuột hoặc bấm
- *   vào dòng đó.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được gọi từ `browse-files.js`, `manage-changes.js`, `render-diff.js` thông
- *     qua `openCodeView(path)` và từ form `#code-form` trong `workspace.php`.
- *   - Gọi các API backend: `/api/explorer?cwd=...&file=...` (đọc nội dung tệp)
- *     và `/api/blame?cwd=...&file=...` (lấy thông tin tác giả từng dòng, chỉ tải
- *     khi người dùng thực sự rê chuột/chọn dòng để tiết kiệm tài nguyên).
- *   - Gọi `highlightCodeLines()` (`syntax/highlight-code.js`), `stageFile()`
- *     (`manage-changes.js`), và các hàm dùng chung trong `app.js` (`$`, `api`,
- *     `switchMainTab`, `showMsg`, `hideMsg`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Bước 1: `openCodeView(path)` lưu tệp đang chọn, chuyển sang tab `'code'`,
- *           điền đường dẫn vào `#code-file` rồi gọi `loadCode()`.
- *   Bước 2: `loadCode()` gọi `/api/explorer` đọc nội dung tệp, gọi
- *           `highlightCodeLines()` để tô màu cú pháp từng dòng và dựng bảng HTML.
- *   Bước 3: Trên mỗi dòng, gắn sự kiện `pointerenter` / `focus` một lần (`once: true`)
- *           để chỉ tải `/api/blame` đúng 1 lần duy nhất cho cả tệp (dùng chung
- *           Promise `blameRequest`) và hiển thị tác giả + mã commit ngắn.
- *   Bước 4: Gắn nút "Stage tệp này" (`#code-stage-btn`) để stage nhanh tệp đang đọc.
+ *   Hiển thị nội dung mã nguồn của tệp đang chọn ở tab "Code & Blame" (có đánh
+ *   số dòng, tô màu cú pháp, xem `git blame` theo từng dòng) và hỗ trợ chuyển
+ *   sang chế độ chỉnh sửa trực tiếp, lưu xuống đĩa qua `/api/file/save` (hỗ trợ
+ *   Ctrl+S / Cmd+S), rồi cập nhật lại bảng mã, blame và trạng thái Git.
  * ============================================================================
  */
 
-// Biểu thức kiểm tra mã hash toàn số 0 (quy ước của Git cho dòng mới chưa từng commit)
 const NOT_COMMITTED_RE = /^0+$/;
 
-/*
- * Chức năng: Tải nội dung mã nguồn của tệp trong ô `#code-file`, tô màu cú pháp từng dòng và gắn tính năng xem tác giả (`git blame`).
- * Đầu vào / Đầu ra: Đọc `repoCwd` và giá trị `#code-file`; dựng toàn bộ các hàng `<tr>` trong `#code-body` và đồng bộ `#restore-file`.
- * Gọi đến đâu: Gọi `hideMsg`, `api('/api/explorer?...')`, `api('/api/blame?...')`, `highlightCodeLines`, `$`.
- * Cách hoạt động:
- *   Bước 1: Kiểm tra đã mở kho và có tên tệp; tăng `codeSeq` để bỏ qua phản hồi cũ nếu người dùng bấm chuyển tệp nhanh.
- *   Bước 2: Gọi `/api/explorer` lấy nội dung văn bản `code`, tách dòng và tô màu bằng `highlightCodeLines()`.
- *   Bước 3: Với từng dòng, tạo ô số dòng (nút bấm xem blame) và ô nội dung mã nguồn kèm thẻ `.code-blame-detail`.
- *   Bước 4: Gắn hàm `showLineBlame()` dùng chung 1 biến Promise `blameRequest` (lazy-load: chỉ gọi `/api/blame` khi thực sự cần xem)
- *           để tra cứu và hiển thị tên tác giả, mã hash ngắn, tiêu đề commit (hoặc "Chưa commit" nếu hash toàn số 0).
- *   Bước 5: Hiện bảng `#code-output` và điền sẵn tên tệp vào ô `#restore-file` phòng khi người dùng muốn khôi phục tệp này.
- */
-async function loadCode() {
-    if (!repoCwd) return;
-    const seq = ++codeSeq;
-    hideMsg($('code-error'));
-    const file = $('code-file').value.trim();
-    if (!file) return;
-    $('code-output').hidden = true;
-    const { code } = await api(`/api/explorer?cwd=${encodeURIComponent(repoCwd)}&file=${encodeURIComponent(file)}`);
-    if (seq !== codeSeq) return;
+let currentCodeFile = null;
+let currentCodeContent = '';
+let codeEditing = false;
+let codeSaving = false;
+
+function isCodeDirty() {
+    const editor = $('code-editor');
+    return codeEditing && currentCodeFile !== null && editor !== null && editor.value !== currentCodeContent;
+}
+
+function confirmDiscardCodeChanges() {
+    if (!isCodeDirty()) return true;
+    return typeof confirm === 'function'
+        ? confirm('Tệp đang có thay đổi chưa lưu. Bạn có chắc muốn bỏ các thay đổi này không?')
+        : true;
+}
+
+function syncCodeEditorControls() {
+    const hasFile = currentCodeFile !== null;
+    const editBtn = $('code-edit-btn');
+    const saveBtn = $('code-save-btn');
+    const cancelBtn = $('code-cancel-btn');
+    const output = $('code-output');
+    const editorWrap = $('code-editor-wrap');
+    const editor = $('code-editor');
+    const meta = $('code-meta');
+
+    if (editBtn) {
+        editBtn.hidden = !hasFile || codeEditing;
+        editBtn.disabled = codeSaving;
+    }
+    if (saveBtn) {
+        saveBtn.hidden = !hasFile || !codeEditing;
+        saveBtn.disabled = codeSaving || !isCodeDirty();
+        saveBtn.textContent = codeSaving ? 'Đang lưu…' : 'Lưu';
+    }
+    if (cancelBtn) {
+        cancelBtn.hidden = !hasFile || !codeEditing;
+        cancelBtn.disabled = codeSaving;
+    }
+    if (output) output.hidden = !hasFile || codeEditing;
+    if (editorWrap) editorWrap.hidden = !hasFile || !codeEditing;
+    if (editor) editor.readOnly = codeSaving;
+
+    if (meta && hasFile) {
+        meta.textContent = codeEditing
+            ? `${currentCodeFile}${isCodeDirty() ? ' · Chưa lưu (Ctrl+S để lưu)' : ' · Đang chỉnh sửa'}`
+            : currentCodeFile;
+    }
+}
+
+function resetCodeEditorState() {
+    currentCodeFile = null;
+    currentCodeContent = '';
+    codeEditing = false;
+    codeSaving = false;
+    const editor = $('code-editor');
+    if (editor) editor.value = '';
+    const result = $('code-result');
+    if (result) hideMsg(result);
+    syncCodeEditorControls();
+}
+
+function renderCodeTable(file, content) {
     const tbody = $('code-body');
     tbody.replaceChildren();
     const params = new URLSearchParams({ cwd: repoCwd, file });
     let blameRequest;
-    const highlightedLines = highlightCodeLines(String(code ?? ''), file);
-    // Tách nội dung thành từng dòng (giữ cả dòng cuối dù không có ký tự xuống dòng)
-    const lines = String(code ?? '').match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    const text = String(content ?? '');
+    const highlightedLines = highlightCodeLines(text, file);
+    const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
     lines.forEach((line, index) => {
         const lineNumber = index + 1;
         const row = tbody.insertRow();
@@ -82,19 +104,11 @@ async function loadCode() {
         detail.setAttribute('role', 'status');
         sourceCell.appendChild(detail);
 
-        /*
-         * Chức năng: Tải (nếu chưa tải) và hiển thị thông tin tác giả (`git blame`) cho đúng dòng `lineNumber`.
-         * Đầu vào / Đầu ra: Dùng biến bao đóng `lineNumber`, `detail`, `blameRequest`; cập nhật chữ và tooltip của `detail`.
-         * Gọi đến đâu: Gọi `api('/api/blame?...')` (tối đa 1 lần cho cả tệp nhờ toán tử `??=`).
-         * Cách hoạt động:
-         *   Bước 1: Hiện chữ tạm "Đang tải blame…", sau đó dùng `blameRequest ??= ...` để gọi API 1 lần và lập bản đồ theo `finalLine`.
-         *   Bước 2: Tra dòng hiện tại; nếu không có thì báo chưa có, nếu hash toàn số 0 thì báo "Chưa commit", ngược lại ghép `tác giả · hash ngắn · tiêu đề`.
-         */
         async function showLineBlame() {
             detail.textContent = 'Đang tải blame…';
             try {
-                blameRequest ??= api('/api/blame?' + params).then(({ lines }) =>
-                    new Map(lines.map((entry) => [entry.finalLine, entry]))
+                blameRequest ??= api('/api/blame?' + params).then(({ lines: blameLines }) =>
+                    new Map(blameLines.map((entry) => [entry.finalLine, entry]))
                 );
                 const entry = (await blameRequest).get(lineNumber);
                 if (!entry) detail.textContent = 'Chưa có thông tin blame';
@@ -113,36 +127,138 @@ async function loadCode() {
         button.addEventListener('focus', showLineBlame, { once: true });
         row.addEventListener('click', () => button.focus());
     });
-    $('code-meta').textContent = file;
-    $('code-output').hidden = false;
+}
+
+async function loadCode() {
+    if (!repoCwd) return;
+    const file = $('code-file').value.trim();
+    if (!file) return;
+    if (file !== currentCodeFile && !confirmDiscardCodeChanges()) {
+        if (currentCodeFile) $('code-file').value = currentCodeFile;
+        return;
+    }
+    const seq = ++codeSeq;
+    hideMsg($('code-error'));
+    if ($('code-result')) hideMsg($('code-result'));
+    codeEditing = false;
+    codeSaving = false;
+    $('code-output').hidden = true;
+    if ($('code-editor-wrap')) $('code-editor-wrap').hidden = true;
+
+    let code;
+    try {
+        ({ code } = await api(`/api/explorer?cwd=${encodeURIComponent(repoCwd)}&file=${encodeURIComponent(file)}`));
+    } catch (error) {
+        if (seq === codeSeq) resetCodeEditorState();
+        throw error;
+    }
+    if (seq !== codeSeq) return;
+
+    currentCodeFile = file;
+    currentCodeContent = String(code ?? '');
+    if ($('code-editor')) $('code-editor').value = currentCodeContent;
+    renderCodeTable(file, currentCodeContent);
+    syncCodeEditorControls();
     $('restore-file').value = file;
 }
 
-/*
- * Chức năng: Mở tab "Xem mã nguồn" cho một đường dẫn tệp cụ thể.
- * Đầu vào / Đầu ra: Nhận `path` (đường dẫn tệp tương đối trong repo); chọn tệp, chuyển tab sang `'code'` và nạp nội dung.
- * Gọi đến đâu: Gọi `switchMainTab('code')`, `loadCode()`, `showMsg`, `$`.
- * Cách hoạt động:
- *   Bước 1: Lưu `selectedFile = path`, chuyển giao diện chính sang tab `'code'` và gán `path` vào ô `#code-file`.
- *   Bước 2: Gọi `loadCode()` và hiển thị lỗi ra `#code-error` nếu đọc tệp thất bại.
- */
+function enterCodeEditMode() {
+    if (!currentCodeFile || codeSaving) return;
+    hideMsg($('code-error'));
+    if ($('code-result')) hideMsg($('code-result'));
+    const editor = $('code-editor');
+    if (editor) editor.value = currentCodeContent;
+    codeEditing = true;
+    syncCodeEditorControls();
+    if (editor) editor.focus();
+}
+
+function cancelCodeEditMode() {
+    if (!codeEditing || codeSaving) return;
+    if (!confirmDiscardCodeChanges()) return;
+    hideMsg($('code-error'));
+    if ($('code-result')) hideMsg($('code-result'));
+    codeEditing = false;
+    if ($('code-editor')) $('code-editor').value = currentCodeContent;
+    syncCodeEditorControls();
+}
+
+async function saveCodeFile() {
+    if (!repoCwd || !currentCodeFile || !codeEditing || codeSaving) return;
+    const editor = $('code-editor');
+    if (!editor) return;
+    const targetCwd = repoCwd;
+    const targetFile = currentCodeFile;
+    const nextContent = editor.value;
+    if (nextContent === currentCodeContent) return;
+
+    const seq = codeSeq;
+    codeSaving = true;
+    hideMsg($('code-error'));
+    if ($('code-result')) hideMsg($('code-result'));
+    syncCodeEditorControls();
+    if (typeof setStatus === 'function') setStatus('busy', `Đang lưu ${targetFile}…`);
+
+    try {
+        await api('/api/file/save', { cwd: targetCwd, file: targetFile, content: nextContent });
+        if (seq !== codeSeq || repoCwd !== targetCwd) return;
+        currentCodeContent = nextContent;
+        codeEditing = false;
+        renderCodeTable(targetFile, currentCodeContent);
+        if ($('code-result')) showMsg($('code-result'), `Đã lưu ${targetFile}.`);
+        if (typeof setStatus === 'function') setStatus('ok', `Đã lưu ${targetFile}`);
+        if (typeof loadCommitState === 'function') {
+            loadCommitState().catch(() => {});
+        }
+    } catch (error) {
+        if (seq !== codeSeq || repoCwd !== targetCwd) return;
+        showMsg($('code-error'), error.message, true);
+        if (typeof setStatus === 'function') setStatus('error', error.message);
+    } finally {
+        if (seq === codeSeq) {
+            codeSaving = false;
+            syncCodeEditorControls();
+        }
+    }
+}
+
 function openCodeView(path) {
+    if (path !== currentCodeFile && !confirmDiscardCodeChanges()) return;
     selectedFile = path;
     switchMainTab('code');
     $('code-file').value = path;
     loadCode().catch((e) => showMsg($('code-error'), e.message, true));
 }
 
-/*
- * Chức năng: Gắn sự kiện cho form nhập tên tệp cần xem (`#code-form`) và nút "Stage tệp này" (`#code-stage-btn`).
- * Đầu vào / Đầu ra: Sự kiện `submit` và `click`; nạp mã nguồn của tệp nhập tay hoặc stage tệp đang mở.
- * Gọi đến đâu: Gọi `loadCode()`, `showMsg`, `stageFile()` (`manage-changes.js`).
- * Cách hoạt động:
- *   Bước 1: Khi submit `#code-form`, chặn tải lại trang và gọi `loadCode()`.
- *   Bước 2: Khi bấm `#code-stage-btn`, gọi `stageFile()` với đường dẫn đang nằm trong `#code-file`.
- */
 $('code-form').addEventListener('submit', (event) => {
     event.preventDefault();
     loadCode().catch((error) => showMsg($('code-error'), error.message, true));
 });
 $('code-stage-btn').addEventListener('click', () => stageFile($('code-file').value.trim(), $('code-stage-btn')));
+if ($('code-edit-btn')) $('code-edit-btn').addEventListener('click', enterCodeEditMode);
+if ($('code-save-btn')) $('code-save-btn').addEventListener('click', () => { saveCodeFile(); });
+if ($('code-cancel-btn')) $('code-cancel-btn').addEventListener('click', cancelCodeEditMode);
+if ($('code-editor')) {
+    $('code-editor').addEventListener('input', () => {
+        if ($('code-result')) hideMsg($('code-result'));
+        syncCodeEditorControls();
+    });
+    $('code-editor').addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 's') {
+            event.preventDefault();
+            saveCodeFile();
+            return;
+        }
+        if (event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            const el = event.currentTarget;
+            if (typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number') {
+                event.preventDefault();
+                const start = el.selectionStart;
+                const end = el.selectionEnd;
+                el.value = el.value.slice(0, start) + '    ' + el.value.slice(end);
+                el.selectionStart = el.selectionEnd = start + 4;
+                syncCodeEditorControls();
+            }
+        }
+    });
+}

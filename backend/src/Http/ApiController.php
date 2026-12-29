@@ -20,6 +20,7 @@ use App\Git\History\ReadCommitHistory;
 use App\Git\Identity\ConfigureGitIdentity;
 use App\Git\RepositoryFiles\BrowseRepositoryFiles;
 use App\Git\RepositoryFiles\RestoreRepositoryFiles;
+use App\Git\RepositoryFiles\SaveRepositoryFile;
 use App\Git\Setup\InitializeRepository;
 use App\Git\WorkingTree\ReadWorkingTreeStatus;
 use App\Git\WorkingTree\StageChanges;
@@ -78,6 +79,7 @@ final class ApiController
     public const ROUTES = [
         '/api/check' => 'check',
         '/api/explorer' => 'explorer',
+        '/api/file/save' => 'saveFile',
         '/api/restore' => 'restore',
         '/api/browse' => 'browse',
         '/api/pick-folder' => 'pickFolder',
@@ -577,6 +579,29 @@ final class ApiController
         }
 
         return (new BrowseRepositoryFiles($this->repository()))->run($this->request->query('file'));
+    }
+
+    /**
+     * Xử lý `POST /api/file/save` — lưu nội dung văn bản đã chỉnh sửa cho một tệp trong Explorer.
+     *
+     * @return array<string, mixed>
+     */
+    public function saveFile(): array
+    {
+        $this->request->requireMethod('POST');
+        if (trim($this->request->cwd() ?? '') === '') {
+            throw new HttpException('Cần chọn thư mục repo trước khi lưu tệp.');
+        }
+        $file = $this->request->bodyString('file');
+        if ($file === null || trim($file) === '') {
+            throw new HttpException('Thiếu tham số file.');
+        }
+        $content = $this->request->bodyString('content');
+        if ($content === null) {
+            throw new HttpException('Thiếu tham số content.');
+        }
+
+        return (new SaveRepositoryFile($this->repository()))->run($file, $content);
     }
 
     /**

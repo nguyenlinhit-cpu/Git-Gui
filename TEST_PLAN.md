@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-29. Đây là danh mục **cần kiểm thử**, không phải báo cáo đã chạy. Phạm vi: chỉ kiểm thử trên **Windows chạy bằng XAMPP** (`C:\xampp\php\php.exe -S localhost:8000 -t frontend/public backend/router.php`, và tùy chọn kiểm tra qua Apache VirtualHost của XAMPP), mở trên trình duyệt Windows (Chrome / Edge / Firefox). Không thuộc phạm vi bản này: Linux/macOS, ứng dụng desktop Tauri/WebViewGTK, gói Nix/tar Linux và Docker. Không thể chứng minh mọi lỗi đều được bao phủ chỉ từ danh mục này.
 
-Tổng danh mục: **196 ca / 19 nhóm** (84 P0, 112 P1) và **64 route API**. Biến thể theo trình duyệt/dữ liệu có thể làm số lượt chạy lớn hơn số ca.
+Tổng danh mục: **196 ca / 19 nhóm** (84 P0, 112 P1) và **65 route API**. Biến thể theo trình duyệt/dữ liệu có thể làm số lượt chạy lớn hơn số ca.
 
 ## 1. Cách sử dụng và điều kiện nghiệm thu
 
@@ -405,6 +405,7 @@ Danh sách đối chiếu `ApiController::ROUTES` và `requireMethod` tại ngà
 |---|---|---|
 | `/api/check` | GET | ENV, SEC |
 | `/api/explorer` | GET | HIS, RST |
+| `/api/file/save` | POST | HIS, GIT, SEC |
 | `/api/restore` | POST | RST |
 | `/api/browse` | GET | ENV, SEC |
 | `/api/pick-folder` | POST | ENV, SEC |

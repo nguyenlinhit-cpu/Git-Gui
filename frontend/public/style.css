@@ -292,6 +292,26 @@
     .code-blame-button { color: inherit; background: transparent; border: 0; padding: 0 4px; font: inherit; cursor: pointer; }
     .code-blame-detail { display: none; margin-inline-start: 1em; color: var(--muted); }
     #code-body tr:hover .code-blame-detail, #code-body tr:focus-within .code-blame-detail { display: inline; }
+    .code-editor-wrap { margin-top: 6px; }
+    .code-editor {
+      width: 100%;
+      min-height: 440px;
+      height: calc(100vh - 230px);
+      padding: 12px;
+      box-sizing: border-box;
+      resize: vertical;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      tab-size: 4;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      white-space: pre;
+      overflow: auto;
+    }
+    .code-editor:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
     .diff-output { font-family: var(--mono); font-size: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; }
     .diff-results { display: grid; gap: 14px; }
     .diff-file { min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }

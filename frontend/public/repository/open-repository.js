@@ -82,7 +82,11 @@ function resetRepoViews() {
     $('code-body').replaceChildren();
     $('code-output').hidden = true;
     $('code-meta').textContent = 'Chọn một tệp trong Explorer để xem mã nguồn và tác giả từng dòng.';
-    ['explorer-error', 'log-error', 'diff-error', 'code-error', 'restore-error', 'restore-result', 'commit-result'].forEach((id) => hideMsg($(id)));
+    if (typeof resetCodeEditorState === 'function') resetCodeEditorState();
+    ['explorer-error', 'log-error', 'diff-error', 'code-error', 'code-result', 'restore-error', 'restore-result', 'commit-result'].forEach((id) => {
+        const el = $(id);
+        if (el) hideMsg(el);
+    });
     syncRestoreCommitSelect();
 }
 
