@@ -189,3 +189,24 @@ Flake khóa nixpkgs theo revision NixOS 26.11 từ cấu hình máy hiện tại
 Desktop ưu tiên Git trong PATH của máy người dùng. Khi không chạy được Git đó, ứng dụng dùng bản Git đi kèm trong runtime/git, gồm executable, lệnh hỗ trợ và templates. Ứng dụng không cài Git vào hệ thống. Git đi kèm vẫn cần các thư viện động tương thích với môi trường build.
 
 Gói desktop cũng kèm Zenity để nút Chọn thư mục tìm được công cụ hộp thoại khi chạy ngoài dev shell. Bước đóng gói cần zenity trong PATH (đã có trong nix develop).
+
+## Ứng dụng desktop Electron (PHP nhúng)
+
+Thư mục `desktop-electron/` đóng gói Git GUI bằng Electron (giữ nguyên bản Tauri ở `src-tauri/`), tự khởi chạy backend PHP cục bộ qua `desktop/router.php` với token phiên gắn ở tầng mạng Electron (`onBeforeSendHeaders`), khóa điều hướng nội bộ và nhúng sẵn runtime `php`, `php.ini`, `git`, `gh`, `zenity`.
+
+```bash
+# Cài phụ thuộc (trên NixOS dùng ELECTRON_SKIP_BINARY_DOWNLOAD=1 để tận dụng Electron bản địa của Nix)
+ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm --prefix desktop-electron install
+
+# Chạy kiểm thử đơn vị
+npm --prefix desktop-electron test
+
+# Chạy thử chế độ dev
+npm --prefix desktop-electron start
+
+# Đóng gói bản Linux kèm PHP/Git/gh/Zenity nhúng
+npm --prefix desktop-electron run pack:linux
+
+# Mở bản đã đóng gói
+./dist/electron/linux-unpacked/git-gui
+```
