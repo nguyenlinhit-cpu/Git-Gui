@@ -1,5 +1,27 @@
+/*
+ * ==============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ * - Định dạng toàn bộ bảng điều khiển nổi bên trái (`.sidebar`) giống thanh
+ *   Explorer của VS Code: ô nhập đường dẫn quét, danh sách chip lọc ngôn ngữ kèm
+ *   biểu tượng hình học tương ứng với nút trên Canvas, công tắc hiển thị, chú giải
+ *   chiều mũi tên và cây thư mục/file tương tác có ô sửa tên tại chỗ.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được nạp bởi `./index.html`, sử dụng các biến màu/font từ `./base.css`.
+ * - Các class `.lang-chip`, `.lang-dot.*`, `.tree-row`, `.tree-children`,
+ *   `.tree-inline-input` được sinh động bởi `./main.js` và `./render_explorer_ui.js`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. Bố trí hộp `.sidebar` cố định mép trái với hiệu ứng trượt ẩn `.collapsed`.
+ * 2. Vẽ các chấm hình học `.lang-dot` (tam giác JS, vuông PHP, thoi HTML, vòng CSS,
+ *    trụ DB, lục giác API) bằng CSS thuần khớp với hình vẽ Canvas.
+ * 3. Định dạng cây thư mục phân cấp: ẩn nút thao tác `.tree-actions` cho đến khi
+ *    rê chuột hoặc chọn dòng đó (`.tree-row:hover` / `.active`).
+ * ==============================================================================
+ */
 /* Left floating VS Code Explorer sidebar, filters, and folder tree */
 
+/* --- Khung bảng Sidebar nổi bên trái và trạng thái thu gọn --- */
 .sidebar {
   position: fixed;
   left: 14px;
@@ -21,6 +43,7 @@
 .sidebar-reveal { position: fixed; left: 14px; top: 72px; z-index: 14; display: none; }
 .sidebar.collapsed + .sidebar-reveal { display: inline-flex; }
 
+/* Phần đầu hiển thị tên dự án và phần thân có thanh cuộn mảnh */
 .sidebar-head {
   display: flex;
   align-items: center;
@@ -51,6 +74,7 @@
 .sidebar-body::-webkit-scrollbar { width: 5px; }
 .sidebar-body::-webkit-scrollbar-thumb { background: rgba(118, 152, 202, 0.2); border-radius: 4px; }
 
+/* --- Ô nhập đường dẫn thư mục local để quét --- */
 .path-row { display: flex; gap: 5px; }
 .path-input {
   flex: 1;
@@ -66,6 +90,7 @@
 }
 .path-input:focus { border-color: var(--panel-border-strong); }
 
+/* --- Danh sách nút lọc ngôn ngữ (chip) và chấm biểu tượng hình học khớp với Canvas --- */
 .lang-list { display: flex; flex-wrap: wrap; gap: 5px; }
 .lang-chip {
   display: inline-flex;
@@ -83,6 +108,7 @@
 }
 .lang-chip.off { opacity: 0.35; }
 
+/* Biểu tượng mini của từng ngôn ngữ: tam giác JS, vuông PHP/SQL, thoi HTML, vòng CSS, trụ DB, lục giác API */
 .lang-dot { width: 7px; height: 7px; border-radius: 2px; }
 .lang-dot.js {
   width: 0; height: 0;
@@ -100,6 +126,7 @@
 .lang-dot.api { background: #f472b6; clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); width: 8px; height: 8px; border-radius: 0; }
 .lang-dot.other { background: #94a3b8; border-radius: 50%; }
 
+/* --- Các công tắc bật/tắt lớp hiển thị và chú giải màu chiều Gọi đi / Được gọi --- */
 .toggle-list { display: flex; flex-direction: column; gap: 6px; }
 .toggle-item {
   display: flex;
@@ -127,6 +154,7 @@
 .dir-out { color: #38bdf8; }
 .dir-in { color: #facc15; }
 
+/* --- Thanh nút biểu tượng nhỏ (tạo file/folder, mở rộng, thu gọn, đặt lại góc nhìn) --- */
 .explorer-toolbar { display: inline-flex; align-items: center; gap: 2px; }
 .icon-btn {
   display: inline-flex;
@@ -145,6 +173,7 @@
 .icon-btn:hover { background: rgba(118, 152, 202, 0.16); color: #f8fafc; }
 .icon-btn.danger:hover { background: rgba(251, 113, 133, 0.2); color: var(--rose); }
 
+/* --- Cây thư mục đa cấp: thụt lề nhánh con, dòng mục, mũi tên xoay và nút sửa/xóa khi rê chuột --- */
 .folder-list { display: flex; flex-direction: column; gap: 1px; user-select: none; }
 .tree-node { display: flex; flex-direction: column; }
 .tree-children {
@@ -184,6 +213,7 @@
 .tree-row:hover .folder-count { display: none; }
 .folder-count { color: var(--muted); font-size: 10.5px; padding-right: 2px; }
 
+/* Ô nhập liệu tại chỗ khi tạo mới hoặc đổi tên file/thư mục trực tiếp trên cây */
 .tree-inline-input {
   flex: 1;
   min-width: 0;
@@ -198,4 +228,5 @@
   outline: none;
 }
 
+/* Thu hẹp bảng Sidebar trên màn hình nhỏ */
 @media (max-width: 768px) { .sidebar { width: 228px; } }

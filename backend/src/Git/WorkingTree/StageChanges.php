@@ -8,26 +8,72 @@ use App\Git\GitException;
 use App\Git\GitRepository;
 
 /*
- * CHỨC NĂNG "ADD" (`git add`): đưa thay đổi vào "khu chờ commit".
+ * =============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Thực hiện chức năng "Add / Stage" (`git add`) — đưa các file vừa chỉnh sửa,
+ *   tạo mới hoặc xóa vào "khu chờ commit" (staging area / index).
+ *   Hãy tưởng tượng việc commit giống như đóng thùng gửi hàng:
+ *     1. `StageChanges` (`git add`) = nhặt những món đồ muốn gửi bỏ vào thùng.
+ *     2. `CreateCommit` (`git commit`) = dán băng keo, ghi nhãn và gửi vào lịch sử.
+ *   Hỗ trợ 3 chế độ: add tất cả (`-A`), chỉ cập nhật file đã theo dõi (`-u`), hoặc
+ *   add đích danh một danh sách đường dẫn file cụ thể.
  *
- * Commit trong git gồm 2 bước, giống gửi bưu kiện:
- *   1. `git add`   = bỏ đồ vào thùng (chọn những thay đổi muốn lưu).
- *   2. `git commit`= dán nhãn và gửi đi (lưu vĩnh viễn vào lịch sử).
- * File này lo bước 1.
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được gọi từ tầng Router/API (endpoint `/api/add`) khi người dùng bấm Stage file
+ *     hoặc "Stage tất cả", và được gọi từ `InitializeRepository::runWithAddAll()`.
+ *   - Gọi tới `GitRepository::assertPath()` để kiểm tra an toàn từng tên file và
+ *     `GitRepository::runOrFail()` để chạy lệnh `git add ...`.
+ *   - Ném `GitException` khi tham số không hợp lệ hoặc lệnh `git add` thất bại.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   1. Xác nhận mọi phần tử trong `$paths` đều là chuỗi hợp lệ (không rỗng, không NUL).
+ *   2. Chọn chế độ theo thứ tự ưu tiên: `$all` (`git add -A`) -> `$update` (`git add -u`)
+ *      -> `$paths` (`git add -- <files>`). Nếu cả 3 đều trống thì báo lỗi.
+ *   3. Chạy lệnh qua `GitRepository::runOrFail()` và trả về thông tin kết quả.
+ * =============================================================================
  */
 final class StageChanges
 {
-    // Nhận repo cần làm việc.
+    /**
+     * Chức năng:
+     *   Khởi tạo dịch vụ stage (add) thay đổi gắn với một repo Git cụ thể.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: $repository (GitRepository) - Repo Git đang thao tác.
+     *   - Đầu ra: Đối tượng `StageChanges` sẵn sàng chạy `run()`.
+     *
+     * Gọi đến đâu:
+     *   - Không gọi hàm ngoài nào; chỉ lưu `$repository` vào thuộc tính chỉ đọc.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Ghi nhớ `$repository` để thực thi các lệnh `git add`.
+     */
     public function __construct(private readonly GitRepository $repository)
     {
     }
 
     /**
-     * Thực hiện add theo một trong 3 cách (ưu tiên từ trên xuống):
-     *   - $all = true    : add MỌI thay đổi, kể cả file mới và file đã xoá (`git add -A`).
-     *   - $update = true : chỉ add thay đổi của các file git ĐÃ theo dõi, bỏ qua file mới (`git add -u`).
-     *   - còn lại        : chỉ add các file có tên trong $paths.
-     * Không chọn gì cả thì báo lỗi.
+     * Chức năng:
+     *   Đưa các thay đổi trong thư mục làm việc vào khu chờ commit (staging area) theo
+     *   một trong 3 chế độ: toàn bộ (`$all`), chỉ file đã theo dõi (`$update`), hoặc theo danh sách `$paths`.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào:
+     *       + $paths  (list<string>): Danh sách đường dẫn file/thư mục cần add (có thể rỗng nếu bật `$all` hoặc `$update`).
+     *       + $all    (bool): `true` = chạy `git add -A` (stage mọi thay đổi gồm thêm mới, sửa và xóa).
+     *       + $update (bool): `true` = chạy `git add -u` (chỉ stage sửa/xóa của file đã theo dõi, bỏ qua file mới).
+     *   - Đầu ra: (array) Gồm `'ok'` (`true`), `'mode'` (`'all'|'update'|'paths'`), `'paths'`, và `'output'` (stdout của Git).
+     *   - Ngoại lệ: Ném `GitException` nếu phần tử trong `$paths` không phải chuỗi hợp lệ, không chọn chế độ/file nào, hoặc `git add` lỗi.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `GitRepository::assertPath()` cho từng đường dẫn trong `$paths`.
+     *   - Gọi `$this->repository->runOrFail($args)` (chạy `git add [-A|-u] [-- <paths...>]`).
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra mọi phần tử trong `$paths` đều là chuỗi hợp lệ và chuẩn hóa lại chỉ số mảng.
+     *   - Bước 2: Xác định chế độ (`all` ưu tiên cao nhất -> `update` -> `paths`) và dựng mảng tham số `$args`; nếu không có gì được chọn thì ném `GitException`.
+     *   - Bước 3: Nếu có `$paths`, thêm dấu phân tách `'--'` rồi mới nối từng đường dẫn (tránh tên file bắt đầu bằng `-` bị hiểu nhầm là tùy chọn).
+     *   - Bước 4: Chạy lệnh bằng `runOrFail()` và trả về kết quả thành công.
      *
      * @param list<string> $paths Danh sách tên file cần add.
      * @return array Kết quả: ok, cách đã dùng (mode), các file đã yêu cầu, chữ git in ra.

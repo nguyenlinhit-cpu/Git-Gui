@@ -1,4 +1,36 @@
-  <div id="workspace" class="shell">
+
+<?php
+/*
+ * ============================================================================
+ * FILE: frontend/views/workspace.php
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Đây là "khu vực làm việc trung tâm" chiếm gần như toàn bộ màn hình ứng dụng.
+ *   Nó chia làm 3 cột từ trái sang phải (giống giao diện VS Code):
+ *   1. Thanh biểu tượng ngoài cùng bên trái (Activity Bar): chuyển giữa 5 khu vực
+ *      Explorer, Changes, History, Phân tích Codebase và GitHub.
+ *   2. Cột thanh bên (Sidebar): hiển thị nội dung tương ứng với nút đang chọn
+ *      (cây tệp, danh sách thay đổi + khung Commit, lịch sử commit, hoặc tài khoản GitHub).
+ *   3. Khu vực nội dung chính (Main): hiển thị Xem mã nguồn & Blame, So sánh Diff,
+ *      Khôi phục tệp, khung iframe Phân tích Codebase, và toàn bộ màn hình GitHub.
+ *   Ngoài ra còn có thẻ `#not-repo-card` hiện ra khi thư mục đang chọn chưa phải kho Git.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được nhúng bởi `frontend/public/index.php`.
+ *   - Tự nhúng tiếp 7 file giao diện con của GitHub: `github/issues/index.php`,
+ *     `github/collaborators/index.php`, `github/forks/index.php`, `github-branches.php`,
+ *     `github-push.php`, `github-create.php`, và `github/history/index.php`.
+ *   - Được điều khiển bởi `app.js` (chuyển tab) cùng toàn bộ các script trong
+ *     `frontend/public/files/`, `changes/`, `history/`, `repository/` và `github/`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   Tất cả các màn hình con được dựng sẵn trong HTML và ẩn/hiện tức thì bằng lớp
+ *   `is-hidden` hoặc thuộc tính `hidden` khi người dùng chuyển tab hoặc mở kho.
+ * ============================================================================
+ */
+?>
+<div id="workspace" class="shell">
+<?php /* Khối 1: Thanh biểu tượng điều hướng bên trái (Explorer, Changes, History, Analysis, GitHub) */ ?>
     <nav class="activity-bar" aria-label="Điều hướng">
       <button class="act-btn active" data-side-tab="explorer" title="Explorer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></button>
       <button class="act-btn" data-side-tab="changes" title="Changes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7"/><path d="M18 10.5c0 4-3 5-9.5 6"/></svg><span id="badge-changes" class="act-badge" hidden>0</span></button>
@@ -6,10 +38,11 @@
       <button class="act-btn" type="button" data-side-tab="analysis" title="Phân tích Codebase"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><line x1="8.2" y1="7.2" x2="10.8" y2="15.8"/><line x1="15.8" y1="7.2" x2="13.2" y2="15.8"/><line x1="8.5" y1="6" x2="15.5" y2="6"/></svg></button>
       <button class="act-btn" type="button" data-side-tab="github" title="GitHub"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg><span id="badge-github" class="gh-dot" hidden></span></button>
       <span class="act-spacer"></span>
-      <button class="act-btn" type="button" onclick="document.getElementById('repo-modal').showModal()" title="Tài khoản / Repo">👤</button>
     </nav>
 
+<?php /* Khối 2: Cột thanh bên (Sidebar) chứa 4 bảng con: Explorer, Changes, History và GitHub */ ?>
     <aside class="sidebar">
+<?php /* Sidebar 2.1: Cây thư mục Explorer & ô tìm kiếm tệp (điều khiển bởi files/browse-files.js) */ ?>
       <section id="side-explorer" class="side-section">
         <div class="side-head">
           <span class="side-title">EXPLORER</span>
@@ -24,6 +57,7 @@
         </div>
       </section>
 
+<?php /* Sidebar 2.2: Quản lý thay đổi (Xung đột, Đã stage, Chưa stage, Tệp mới) & khung nhập Commit (changes/manage-changes.js) */ ?>
       <section id="side-changes" class="side-section is-hidden">
         <div class="side-head">
           <span class="side-title">CHANGES</span>
@@ -64,6 +98,7 @@
         </div>
       </section>
 
+<?php /* Sidebar 2.3: Lịch sử các commit của kho hiện tại (history/read-history.js) */ ?>
       <section id="side-history" class="side-section is-hidden">
         <div class="side-head">
           <span class="side-title">HISTORY</span>
@@ -77,6 +112,7 @@
         </div>
       </section>
 
+<?php /* Sidebar 2.4: Tài khoản GitHub (đăng nhập OAuth Device Flow / PAT, thẻ hồ sơ và các nút thao tác nhanh trên repo) */ ?>
       <section id="side-github" class="side-section is-hidden">
         <div class="side-head">
           <span class="side-title">GITHUB</span>
@@ -135,7 +171,6 @@
                 </div>
                 <div id="github-login" class="muted"></div>
                 <div id="github-email" class="muted"></div>
-                <a id="github-profile-link" class="gh-link" target="_blank" rel="noopener noreferrer"></a>
               </div>
             </div>
             <div id="github-logged-at" class="muted gh-meta-time"></div>
@@ -145,10 +180,11 @@
               <button id="github-logout-btn" class="btn btn-danger" type="button" style="width:100%;">Đăng xuất</button>
             </div>
             <div id="github-repo-actions" class="gh-form" hidden>
-              <button id="github-push-btn" class="btn btn-primary" type="button" disabled title="Chưa có commit để push">Push</button>
-              <button id="github-branch-btn" class="btn" type="button" disabled title="Chưa có chức năng Branch">Branch</button>
-              <button id="github-issue-btn" class="btn" type="button" disabled title="Chưa có chức năng Issue">Issue</button>
-              <button id="github-manage-btn" class="btn" type="button" disabled title="Chưa có chức năng Manage">Manage</button>
+              <button id="github-push-btn" class="btn btn-primary" type="button" hidden disabled title="Chưa có commit để push">Push</button>
+              <button id="github-branch-btn" class="btn" type="button" hidden disabled title="Mở repository để quản lý nhánh">Branch</button>
+              <button id="github-issue-btn" class="btn" type="button" disabled title="Mở repository để xem Issues và Labels">Issue</button>
+              <button id="github-fork-btn" class="btn" type="button" disabled hidden>Fork</button>
+              <div id="github-manage-wrap" class="gh-manage-wrap" hidden><button id="github-manage-btn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" disabled title="Quản lý repository">Manage ▾</button><div id="github-manage-menu" class="gh-manage-menu" role="menu" hidden><button id="github-collaborators-btn" type="button" role="menuitem">Collaborators</button></div></div>
             </div>
           </div>
 
@@ -158,7 +194,9 @@
       </section>
     </aside>
 
+<?php /* Khối 3: Vùng nội dung chính bên phải (Main Area) */ ?>
     <main class="main">
+<?php /* Thanh chuyển 3 tab nội dung cục bộ (Code & Blame, So sánh, Khôi phục) và nút Stage nhanh */ ?>
       <div class="main-tabs">
         <button class="main-tab active" data-main-tab="code" type="button">Code & Blame</button>
         <button class="main-tab" data-main-tab="diff" type="button">So sánh</button>
@@ -168,6 +206,7 @@
         </div>
       </div>
 
+<?php /* Màn hình 3.1: Xem mã nguồn có tô màu cú pháp và thông tin tác giả từng dòng (files/read-file.js) */ ?>
       <section id="view-code" class="view-pane">
         <form id="code-form" class="toolbar">
           <input id="code-file" type="text" aria-label="Đường dẫn tệp, nhấn Enter để mở" placeholder="Đường dẫn tệp..." style="min-width:220px;">
@@ -179,6 +218,7 @@
         </div>
       </section>
 
+<?php /* Màn hình 3.2: So sánh thay đổi 2 cột Trước/Sau theo chế độ Worktree / Staged / 1 Commit / A → B (history/compare-changes.js & render-diff.js) */ ?>
       <section id="view-diff" class="view-pane is-hidden">
         <form id="diff-form" class="toolbar">
           <select id="diff-mode">
@@ -216,6 +256,7 @@
         <div id="diff-output" class="diff-results" hidden></div>
       </section>
 
+<?php /* Màn hình 3.3: Khôi phục 1 tệp, nhiều tệp hoặc toàn bộ kho về một commit cũ (files/restore-files.js) */ ?>
       <section id="view-restore" class="view-pane is-hidden">
         <form id="restore-form" class="toolbar">
           <select id="restore-scope">
@@ -233,6 +274,7 @@
         <div id="restore-error" class="msg-error" hidden></div>
       </section>
 
+<?php /* Màn hình 3.4: Sơ đồ phân tích kiến trúc Codebase nhúng qua iframe (điều khiển bởi app.js) */ ?>
       <section id="view-analysis" class="view-pane view-pane-analysis is-hidden">
         <div id="analysis-empty" class="empty-state" hidden>
           <div class="empty-card">
@@ -247,17 +289,34 @@
         <iframe id="analysis-frame" class="analysis-frame" title="Codebase Constellation"></iframe>
       </section>
 
+<?php /* Màn hình 3.5: Toàn bộ không gian làm việc GitHub (nhúng các màn hình con Issues, Collaborators, Forks, Branches, Push, Create, Danh sách & Chi tiết repo) */ ?>
       <section id="view-github" class="view-pane is-hidden">
+        <?php require __DIR__ . '/github/issues/index.php'; ?>
+        <?php require __DIR__ . '/github/collaborators/index.php'; ?>
+        <?php require __DIR__ . '/github/forks/index.php'; ?>
+        <?php require __DIR__ . '/github-branches.php'; ?>
         <?php require __DIR__ . '/github-push.php'; ?>
         <?php require __DIR__ . '/github-create.php'; ?>
+<?php /* Panel danh sách kho GitHub của bạn + ô tìm kiếm khám phá repository/tài khoản GitHub */ ?>
         <div id="gh-repos-panel">
+          <div id="gh-profile" class="gh-profile" hidden></div>
           <div class="gh-repos-header">
             <div>
-              <h3 class="gh-repos-title">Repository GitHub của bạn</h3>
+              <h3 id="gh-repos-title" class="gh-repos-title">Repository GitHub của bạn</h3>
               <div id="gh-repos-summary" class="muted">Đăng nhập GitHub ở cột bên trái để xem danh sách repository.</div>
             </div>
             <div class="gh-repos-controls toolbar" style="margin:0;">
-              <input id="gh-repos-filter" type="search" placeholder="Tìm repository..." style="width:210px;">
+              <button id="gh-profile-back" class="btn" type="button" hidden>Repo của tôi</button>
+              <form id="gh-discovery-form" class="gh-discovery-form" role="search">
+                <div class="gh-discovery-field">
+                  <input id="gh-repos-filter" class="filter-input" type="search" placeholder="Tên repo, username hoặc link GitHub…" aria-label="Tìm repository, tài khoản hoặc link GitHub" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="gh-discovery-options" aria-expanded="false" aria-describedby="gh-discovery-hint">
+                  <div id="gh-discovery-popup" class="gh-discovery-popup" hidden>
+                    <div id="gh-discovery-status" class="muted" role="status"></div>
+                    <div id="gh-discovery-options" role="listbox" aria-label="Gợi ý repository và tài khoản"></div>
+                  </div>
+                </div>
+                <button id="gh-discovery-submit" class="btn btn-primary" type="submit">Tìm</button>
+              </form>
               <select id="gh-repos-visibility" aria-label="Lọc chế độ hiển thị">
                 <option value="all">Tất cả</option>
                 <option value="public">Public</option>
@@ -266,6 +325,7 @@
               <button id="gh-repos-refresh" class="btn" type="button">↻ Tải lại</button>
             </div>
           </div>
+          <p id="gh-discovery-hint" class="muted gh-discovery-hint">Nhập tên để lọc và xem gợi ý GitHub; dùng owner/repo hoặc @username rồi Enter để mở trực tiếp.</p>
           <div id="gh-repos-error" class="msg-error" hidden></div>
           <div id="gh-repos-empty" class="empty-state" hidden>
             <div class="empty-card">
@@ -275,9 +335,12 @@
             </div>
           </div>
           <ul id="gh-repos-list" class="gh-repos-grid" hidden></ul>
+          <button id="gh-profile-more" class="btn" type="button" hidden>Tải thêm repo</button>
         </div>
 
+<?php /* Panel chi tiết một kho GitHub: cây thư mục, xem tệp, README, menu Clone/ZIP, lịch sử commit và cột About/Contributors/Languages */ ?>
         <div id="gh-repo-detail" hidden>
+          <?php require __DIR__ . "/github/history/index.php"; ?>
           <div class="gh-detail-header">
             <div class="gh-detail-title-group">
               <button id="gh-detail-back" class="btn" type="button">← Danh sách</button>
@@ -289,7 +352,6 @@
               <span class="gh-stat-pill">Watch <strong id="gh-pill-watch">0</strong></span>
               <span class="gh-stat-pill">Fork <strong id="gh-pill-fork">0</strong></span>
               <span class="gh-stat-pill">★ Star <strong id="gh-pill-star">0</strong></span>
-              <a id="gh-detail-open-external" class="btn" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;text-decoration:none;">GitHub ↗</a>
             </div>
           </div>
 
@@ -332,6 +394,7 @@
                   <div class="gh-commit-right muted">
                     <code id="gh-commit-sha"></code>
                     <span id="gh-commit-date"></span>
+                    <button id="gh-commit-history" class="row-act" type="button" disabled>◷ History</button>
                   </div>
                 </div>
                 <div id="gh-detail-loading" class="gh-entries-empty muted" hidden>Đang tải nội dung repository…</div>
@@ -344,9 +407,6 @@
                     <button id="gh-file-back" class="row-act" type="button">← Thư mục</button>
                     <strong id="gh-file-title"></strong>
                     <span id="gh-file-meta" class="muted"></span>
-                  </div>
-                  <div class="gh-commit-right">
-                    <a id="gh-file-external" class="row-act" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Xem trên GitHub ↗</a>
                   </div>
                 </div>
                 <div id="gh-file-content-wrap" class="gh-file-content-wrap"></div>
@@ -391,6 +451,7 @@
     </main>
   </div>
 
+<?php /* Khối 4: Màn hình nhắc khởi tạo kho Git (`git init`) hiện ra khi thư mục người dùng chọn chưa phải repo Git */ ?>
       <div id="not-repo-card" class="empty-state" hidden>
         <div class="empty-card">
           <div class="empty-ico">📄</div>

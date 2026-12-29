@@ -1,0 +1,91 @@
+/*
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE (history/history.css)
+ * ============================================================================
+ * - Quy định toàn bộ giao diện trực quan cho khu vực Lịch sử Commit GitHub:
+ *   + Màn hình danh sách commit theo dòng thời gian từng ngày (kèm đường nối
+ *     dọc timeline, thanh lọc nhánh/tác giả/thời gian, nhãn Verified, màu
+ *     trạng thái CI checks và hộp thoại Checks).
+ *   + Màn hình chi tiết một commit (bố cục 2 cột gồm cây thư mục tệp cố định
+ *     bên trái và vùng diff bên phải, thanh tìm kiếm code, tô sáng kết quả
+ *     khớp, chế độ diff unified và thanh tỷ lệ thêm/xóa 8 ô).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được nạp bởi giao diện chính và áp dụng cho các phần tử do
+ *   `history/read-history.js`, `history/commit-detail.js`,
+ *   `history/commit-files.js` và `history/commit-checks.js` điều khiển.
+ * - Dùng biến màu chủ đề chung (`--text`, `--muted`, `--bg`, `--panel`,
+ *   `--panel-2`, `--border`, `--hover`, `--accent`, `--sans`, `--mono`).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * - Phần 1: Ẩn nội dung repo detail khi bật lịch sử + thanh công cụ lọc.
+ * - Phần 2: Trục thời gian commit theo ngày, dòng commit, trạng thái checks và modal.
+ * - Phần 3: Màn hình chi tiết commit, bảng thống kê và bố cục 2 cột cây tệp + diff.
+ * - Phần 4: Vùng diff unified, tô sáng kết quả tìm kiếm và responsive dưới 1000px/800px.
+ * ============================================================================
+ */
+
+/* --- 1. Bao ngoài trang lịch sử, tiêu đề và thanh công cụ lọc --- */
+#gh-repo-detail.gh-history-active > :not(#gh-history-page):not(dialog) { display: none !important; }
+.gh-history-page { padding: 18px 16px 40px; color: var(--text); min-width: 0; }
+.gh-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.gh-history-heading h2 { margin: 0; font-size: 24px; font-weight: 400; }.gh-history-heading h3 { margin: 0; font-size: 16px; }
+.gh-history-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 16px 0 20px; }
+.gh-history-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.gh-history-toolbar select { background-color: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 28px 7px 10px; min-height: 32px; font: inherit; cursor: pointer; }
+.gh-history-toolbar .gh-branch-picker > summary { background: var(--panel-2); min-width: 124px; max-width: 300px; }
+.gh-history-dates { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 16px; }.gh-history-dates label { display: grid; gap: 5px; }.gh-history-dates input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 6px; }
+#gh-history-context, #gh-history-copy-status, .gh-history-options-status { font-size: 12px; overflow-wrap: anywhere; }.gh-history-options-status { display: flex; gap: 8px; align-items: center; white-space: pre-wrap; }
+#gh-history-copy-status:empty, #gh-history-context:empty, .gh-history-options-status:has(#gh-history-options-warning:empty) { display: none; }
+
+/* --- 2. Trục thời gian theo ngày, từng dòng commit, huy hiệu Verified/Checks và modal --- */
+.gh-history-day { position: relative; padding: 0 0 20px 40px; }
+.gh-history-day::before { content: ''; position: absolute; left: 16px; top: 29px; bottom: 0; border-left: 2px solid var(--border); }
+.gh-history-day h3 { position: relative; margin: 0 0 12px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.gh-history-day h3::before { content: '⊙'; position: absolute; left: -32px; color: var(--muted); }
+.gh-history-day-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.gh-history-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 16px; min-height: 65px; }.gh-history-row + .gh-history-row { border-top: 1px solid var(--border); }
+.gh-history-row-content { flex: 1; min-width: 0; }.gh-history-subject { display: block; }
+.gh-history-title-button { border: 0; padding: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }.gh-history-title-button:hover { color: var(--accent); }
+.gh-history-message { display: inline; margin-left: 8px; }.gh-history-message[open] { display: block; margin-left: 0; }.gh-history-message summary { display: inline; list-style: none; cursor: pointer; color: var(--muted); font-size: 14px; }.gh-history-message summary::-webkit-details-marker { display: none; }.gh-history-message pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 var(--sans); margin-bottom: 0; }
+.gh-history-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.gh-history-avatar { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: var(--panel-2); overflow: hidden; flex: 0 0 17px; font-size: 10px; }.gh-history-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gh-history-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; flex-shrink: 0; max-width: 100%; }.gh-history-icon-button { background: transparent; border: 0; color: var(--muted); font: inherit; font-size: 17px; padding: 4px; cursor: pointer; }.gh-history-icon-button:hover { color: var(--accent); }.gh-history-sha { color: var(--text); font-size: 12px; font-family: var(--mono); }
+.gh-history-verified { color: #3fb950; border: 1px solid #238636; border-radius: 12px; padding: 1px 6px; font-size: 11px; }
+.gh-history-checks { display: inline-flex; gap: 5px; align-items: center; background: transparent; border: 0; padding: 0 2px; color: var(--muted); cursor: pointer; font: inherit; }.gh-history-checks.failure { color: #f85149; }.gh-history-checks.success { color: #3fb950; }.gh-history-checks.pending { color: #d29922; }
+.gh-history-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+#gh-history-checks-dialog { width: min(560px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; }#gh-history-checks-list { list-style: none; padding: 0; }#gh-history-checks-list li { padding: 10px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+
+#gh-history-page :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 800px) { .gh-history-row-content { flex-basis: 100%; } .gh-history-row { align-items: flex-start; flex-wrap: wrap; gap: 8px; padding: 12px; }.gh-history-row-actions { margin-left: auto; }.gh-history-toolbar { flex-wrap: wrap; }.gh-history-filters { margin-left: auto; }.gh-history-page { padding: 14px 10px 30px; }.gh-history-day { padding-left: 30px; }.gh-history-day::before { left: 10px; }.gh-history-day h3::before { left: -26px; } }
+
+/* --- 3. Màn hình chi tiết một commit: tiêu đề, tóm tắt, thống kê và bố cục 2 cột --- */
+.gh-history-page.gh-commit-active { padding: 18px 0 30px; }.gh-history-page.gh-commit-active > .gh-history-heading { display: none; }
+html:not([data-theme="light"]) #gh-history-detail-pane { --border: #30363d; --panel-2: #151b23; }
+.gh-commit-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 0 16px; }.gh-commit-heading-actions { display: flex; gap: 8px; }
+#gh-history-detail-title { font-size: 24px; font-weight: 400; margin: 0; overflow-wrap: anywhere; }#gh-history-detail-title code { padding: 3px 5px; background: var(--panel-2); border-radius: 5px; font-size: inherit; }
+.gh-commit-author { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 12px 16px 18px; font-size: 12px; }.gh-commit-author .gh-history-avatar { width: 20px; height: 20px; flex-basis: 20px; }
+.gh-commit-summary { margin: 0 16px 22px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }.gh-history-full-message { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--mono); margin: 0; padding: 12px; }
+.gh-commit-reference-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; border-top: 1px solid var(--border); font: 12px var(--mono); }.gh-commit-branch { color: #58a6ff; background: #58a6ff12; padding: 4px 6px; border-radius: 5px; overflow-wrap: anywhere; }
+#gh-history-detail-parents { margin-left: auto; color: var(--muted); }.gh-history-parent { border: 0; padding: 0 4px; color: var(--text); background: transparent; text-decoration: underline; font: inherit; cursor: pointer; }
+.gh-commit-stats { display: flex; align-items: center; gap: 8px; padding: 12px; border-top: 1px solid var(--border); font-size: 12px; }#gh-history-detail-stats { margin-left: auto; font-weight: 600; }.gh-commit-additions { color: #3fb950; }.gh-commit-deletions { color: #f85149; }
+.gh-commit-change-meter { display: inline-flex; gap: 2px; }.gh-commit-change-meter > span { width: 6px; height: 7px; border-radius: 1px; }.gh-commit-change-meter > .added { background: #238636; }.gh-commit-change-meter > .removed { background: #da3633; }
+#gh-history-detail-copy-status, #gh-history-detail-error { margin: 12px 16px; font-size: 12px; }#gh-history-detail-copy-status:empty, #gh-history-detail-filter-status:empty { display: none; }
+.gh-commit-layout { display: grid; grid-template-columns: 250px minmax(0,1fr); border-top: 1px solid var(--border); }.gh-commit-layout.gh-commit-tree-hidden { grid-template-columns: minmax(0,1fr); }
+.gh-commit-sidebar { min-width: 0; border-right: 1px solid var(--border); padding: 24px 12px; position: sticky; top: 0; align-self: start; max-height: calc(100vh - 130px); overflow: auto; }
+.gh-commit-file-filters { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }.gh-commit-file-filters > input { width: 100%; min-width: 0; }.gh-commit-file-filters details { position: relative; }.gh-commit-file-filters summary { cursor: pointer; list-style: none; }.gh-commit-file-filters summary::-webkit-details-marker { display: none; }
+.gh-commit-file-filter-popup { position: absolute; right: 0; top: calc(100% + 5px); width: 200px; z-index: 4; border: 1px solid var(--border); border-radius: 6px; padding: 12px; background: var(--panel); }.gh-commit-file-filter-popup label { display: block; margin-bottom: 8px; }.gh-commit-file-filter-popup select { width: 100%; }
+.gh-commit-file-tree, .gh-commit-file-tree ul { list-style: none; padding: 0; margin: 0; }.gh-commit-file-tree .tree-btn { width: 100%; min-height: 30px; }.gh-commit-file-tree .tree-ico { flex-shrink: 0; }
+
+/* --- 4. Vùng diff chi tiết, thanh tìm kiếm mã, diff unified và responsive --- */
+.gh-commit-diffs { min-width: 0; padding: 24px; }.gh-commit-notice { display: flex; justify-content: space-between; gap: 16px; padding: 16px; margin-bottom: 24px; border: 1px solid #9e6a0366; border-radius: 6px; background: #9e6a031f; font-size: 12px; line-height: 1.6; }.gh-commit-notice p { margin: 4px 0 0; }.gh-commit-notice > button { color: #d29922; align-self: start; }
+.gh-commit-code-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }.gh-commit-code-search { display: flex; gap: 6px; flex: 0 1 350px; min-width: 0; }.gh-commit-code-search input { min-width: 0; width: 100%; }.gh-commit-code-toolbar .btn { padding: 5px 8px; }
+.gh-commit-settings { position: relative; }.gh-commit-settings summary { cursor: pointer; list-style: none; }.gh-commit-settings summary::-webkit-details-marker { display: none; }.gh-commit-settings > div { position: absolute; top: calc(100% + 6px); right: 0; z-index: 4; width: 170px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px; }.gh-commit-settings label { display: block; padding: 5px 0; }
+.gh-commit-file-filters input, .gh-commit-code-search input, .gh-commit-file-filter-popup select { background-color: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 7px 9px; font: inherit; }
+#gh-history-detail-search-status, #gh-history-detail-filter-status, #gh-history-detail-tree-empty { font-size: 12px; line-height: 1.5; }
+.gh-commit-file-container { margin-bottom: 16px; scroll-margin-top: 14px; }.gh-commit-file-container .diff-file { margin: 0; overflow: hidden; }.gh-commit-file-container .diff-file > summary { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border); font: 11px var(--mono); }
+.gh-commit-file-container .diff-file > summary > strong { flex: 1; font-weight: 500; overflow-wrap: anywhere; }.gh-commit-file-container .diff-file > summary span { margin-inline-start: 0; }.gh-commit-file-actions { display: inline-flex; gap: 3px; margin-left: 6px; }.gh-commit-file-actions .gh-history-icon-button { padding: 2px 4px; font-size: 15px; }.gh-commit-file-actions button[aria-pressed="true"] { background: var(--hover); border-radius: 4px; }
+.gh-commit-load-diff { margin: 16px; }#gh-history-detail-files .diff-code { white-space: pre-wrap; overflow-wrap: anywhere; }#gh-history-detail-files.gh-commit-nowrap .diff-code { white-space: pre; overflow-wrap: normal; }
+.gh-commit-unified { margin: 0; padding: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; font: 12px/1.65 var(--mono); }.gh-commit-unified-line { display: block; min-height: 1.65em; padding: 0 12px; }.gh-commit-unified-line.added { background: #23863626; }.gh-commit-unified-line.removed { background: #da363326; }.gh-commit-nowrap .gh-commit-unified { white-space: pre; overflow-wrap: normal; }.gh-commit-code-match { background: #d2992233 !important; box-shadow: inset 0 0 0 2px #d29922; }
+@media (max-width: 1000px) { .gh-commit-layout { grid-template-columns: 210px minmax(0,1fr); }.gh-commit-diffs { padding: 16px; } }
+@media (max-width: 800px) { .gh-commit-layout { grid-template-columns: minmax(0,1fr); }.gh-commit-sidebar { position: static; max-height: 220px; border-right: 0; border-bottom: 1px solid var(--border); padding: 12px; }.gh-commit-heading, .gh-commit-author { padding-left: 10px; padding-right: 10px; }.gh-commit-summary { margin-left: 10px; margin-right: 10px; }.gh-commit-stats { flex-wrap: wrap; }.gh-commit-heading-actions { flex-wrap: wrap; }.gh-commit-file-container .diff-file > summary { flex-wrap: wrap; }.gh-commit-file-container .diff-file > summary > strong { flex-basis: 100%; }.gh-commit-diffs { padding: 12px; } }
