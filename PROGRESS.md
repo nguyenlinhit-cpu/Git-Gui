@@ -2,6 +2,10 @@
 
 ## Đã xong
 
+- Đóng gói lại **Electron và WebView/Tauri Linux x86_64** từ source đã chia domain (2026-12-31): `dist/electron/git-gui-electron-0.1.0-linux-x86_64.tar.gz` (149,6 MiB) và `dist/git-gui-linux-x86_64.tar.gz` (357,4 MiB), cập nhật `dist/SHA256SUMS` và kiểm tra checksum qua. Giải nén từng archive vào thư mục tạm, đối chiếu đủ 292 file source/asset với source chính, kiểm tra Composer autoload/65 route/Analysis export, không có `.env`, `.git`, `.aws`, `.codex` hoặc `.agents` trong app. Sửa `desktop/package-linux.sh` trước đây chỉ kèm filter: bổ sung ctype/curl/openssl từ PHP của môi trường build và cấu hình upload 40 MB/memory 256 MB; không thêm thư viện vào dự án. Regression mới `desktop/tests/check-package-runtime.sh` thất bại trên archive cũ thiếu extension, qua trên cả hai archive cuối và thư mục Linux đã đồng bộ. Smoke trên Xvfb: Electron archive trả SMOKE_OK cả PATH thường lẫn PATH rỗng (dùng Git đi kèm); WebView archive mở cửa sổ native, khởi động PHP, `/api/check`, Analysis demo, từ chối token sai (403) và ID fork không hợp lệ (400). Đồng bộ binary WebView và PHP runtime mới vào `git-gui-linux-x86_64/`. 10 test Electron, 23 bộ frontend, shell syntax và diff check qua; cập nhật README. Không chạy lại PHPUnit vì không đổi nghiệp vụ PHP. Chưa kiểm thử Windows hoặc bản phân phối Linux khác; các binary build trên NixOS còn phụ thuộc thư viện Nix của môi trường build.
+
+- Sắp xếp backend/frontend theo domain **Git, GitHub, CodeAnalysis, Machine** và phần dùng chung (2026-12-31). Backend Analysis chia Scan/References/Sql/Graph/Export; GitHub chia Auth/Api/Repository/Push, tách đọc repository thành các service overview/file/archive/clone và DataAccess. HTTP tách 65 endpoint thành 19 controller trong `Http/Git`, `GitHub`, `CodeAnalysis`, `Machine`; `ApiController` còn 383 dòng, giữ đủ 65 cặp URL/action và giao diện gọi cũ. Frontend chia JS/CSS và view theo `git`, `github`, `code-analysis`, `machine`, `shared`; tách workspace/view/sidebar/dialog, đăng nhập/danh sách/duyệt repo/clone-ZIP, điều hướng và Analysis host; icon và highlighter dùng chung. Cập nhật namespace, import, include, thứ tự script, fixture và asset bản xuất offline. Sửa hai caller cũ gọi `requestJson()` không tồn tại bằng API hiện có, giữ chuẩn hóa kết quả create ở service; sửa fixture SaveRepositoryFile truyền tham số GitRunner bị bỏ qua để cấu hình Git luôn ở thư mục tạm. Không thêm thư viện/schema. Đồng bộ source và Composer autoload vào bản Linux và Electron có sẵn; bản Nix build/install checks qua, Electron `--smoke-check` trả `SMOKE_OK`. Kiểm tra: **299 PHPUnit test / 3003 assertion**, **23 bộ frontend**, **10 test Electron**, kiểm tra PHP/JS syntax và diff đều qua; regression mới kiểm tra mọi endpoint chặn sai method, autoload toàn bộ class, view ID/asset và import Analysis; Firefox với Git/PHP thật qua init/stage/2 commit/sửa-lưu/diff/history/blame/hủy-xác nhận restore/duyệt thư mục/Analysis/HTML offline, 10 kịch bản UI GitHub qua với API giả lập; test concurrency desktop qua. Thêm bài browser tái chạy được `frontend/tests/browser/check-workspace.py`, cập nhật README. Giữ thay đổi có sẵn của người dùng trong TEST_PLAN.md. Chưa kiểm tra Windows/XAMPP, chưa ghi GitHub thật và chưa đóng lại archive `.tar.gz` cũ. Rà soát cấu trúc mới và các file lớn còn lại bên dưới.
+
 - Thêm chức năng chỉnh sửa và lưu tệp trực tiếp ở tab **Code & Blame**: thêm service `backend/src/Git/RepositoryFiles/SaveRepositoryFile.php` (80 dòng) và route `POST /api/file/save` trong `ApiController` (bắt buộc `cwd` tường minh, chặn traversal/đường dẫn tuyệt đối/symlink/file ngoài Explorer/file ignored/`.git/*`/binary NUL/UTF-8 lỗi/>512 KiB, ghi với `LOCK_EX`); thêm nút **Chỉnh sửa / Lưu / Hủy**, khung `<textarea id="code-editor">` hỗ trợ `Ctrl+S`/`Cmd+S` và phím `Tab`, cảnh báo mất dữ liệu chưa lưu khi hủy/chuyển tệp, giữ draft khi lưu lỗi, chặn gửi lặp, sau lưu vẽ lại mã tô cú pháp, reset cache blame và làm mới trạng thái Git (`loadCommitState`) trong `read-file.js` (264 dòng), `workspace.php`, `open-repository.js` và `style.css`. Đã đồng bộ sang `dist/electron/linux-unpacked/resources/app/` và cập nhật bảng route trong `TEST_PLAN.md` (65 route). Kiểm tra: PHP lint, JS syntax, 22 bộ test frontend (gồm `edit-code-file.cjs` mới), 33 PHPUnit tests / 263 assertions (`SaveRepositoryFileTest`, `GitCommandsTest`, `HttpTest`, `DesktopRouterTest`) và `git diff --check` đều qua. Chưa kiểm thử click thật trên cửa sổ Electron/trình duyệt và chưa build lại gói Nix/tar mới. Tiếp theo: bấm F5/Ctrl+R hoặc mở lại app để thử chỉnh sửa & lưu tệp trực tiếp.
 
 - Thử đóng gói PHP desktop bằng Electron trong `desktop-electron/` (giữ nguyên Tauri ở `src-tauri/`): tách 5 file nguồn (`main.js`, `resolve_runtime_service.js`, `php_server_service.js`, `security_guard_service.js`, `open_device_login_service.js`, tối đa 192 dòng/file) và 3 script (`stage_runtime.cjs`, `build_linux.cjs`, `start_dev.cjs`). Tái dùng `desktop/router.php`; gắn header phiên `X-Git-Gui-Desktop` ở tầng mạng Electron (`onBeforeSendHeaders`, xóa khỏi mọi request ngoài origin nên không lộ token vào JS renderer), khóa `will-navigate`/`will-redirect`, chặn cửa sổ phụ và chỉ mở hằng số `https://github.com/login/device` qua trình duyệt hệ thống. Khởi động PHP với 2 worker/process group trên Unix, tự dọn tiến trình khi thoát; đóng gói `app/` (kèm `vendor`) và `runtime/` (`php` 8.3.38, `php.ini`, `git`, `gh`, `zenity`) vào `dist/electron/linux-unpacked/` và `dist/electron/git-gui-electron-0.1.0-linux-x86_64.tar.gz` (148 MB) dùng Electron 45.4.1 bản địa của NixOS. 10/10 unit & integration test `npm --prefix desktop-electron test` qua; smoke test bản đóng gói `./dist/electron/linux-unpacked/git-gui --smoke-check` qua cả khi có `PATH` (dùng `git` hệ thống 2.56.1) lẫn `PATH=` rỗng (tự fallback sang `resources/runtime/git/git`), không để sót tiến trình PHP; `git diff --check` qua. Cập nhật `.gitignore` và `README.md`. Chưa kiểm thử tương tác chuột/UI thủ công trong cửa sổ đồ họa hoặc đóng gói sang bản Windows `.exe`/máy Linux non-NixOS. Tiếp theo: chạy thử `./dist/electron/linux-unpacked/git-gui` để kiểm tra giao diện trực quan và quyết định có mở rộng đóng gói Windows hay không.
@@ -204,9 +208,13 @@
 
 ## Đang làm
 
+Đợt sắp xếp domain và đóng gói Electron/WebView Linux đã hoàn tất; không còn lỗi từ các suite và smoke-test đã chạy. Các mục dưới đây là kiểm chứng môi trường thật còn tồn từ trước.
+
 Chờ xác minh phản hồi khi bấm các nút metadata trên phiên thật của người dùng (không phản ứng, mở form nhưng không lưu, hoặc chỉ bấm tên mục); môi trường owner giả lập mở và lưu được cả ba mục.
 
 ## Tiếp theo
+
+Archive Electron/WebView Linux đã tạo lại và kiểm tra; tiếp theo đối chiếu trên Windows/XAMPP, bản phân phối Linux đích và phiên GitHub thật. Nếu tiếp tục chia nhỏ các file cảnh báo bên dưới, duyệt từng phần rồi build/test sau mỗi phần.
 
 Kiểm tra nút mở trình duyệt đăng nhập GitHub trong phiên desktop đồ họa thật, gồm trường hợp chưa cấu hình trình duyệt mặc định.
 
@@ -238,31 +246,27 @@ Thêm Highlight.js 11.0.1 chạy offline và CSS bảng màu Dracula cho Code v�
 
 Sửa lỗi History gọi filter_var không tồn tại do PHP desktop dùng -n. Gói mới kèm filter.so khi PHP chưa tích hợp filter, tạo php.ini riêng và đặt extension_dir theo vị trí runtime để chạy sau giải nén. Đã kiểm tra query limit bằng PHP tối giản có filter và 40 test PHPUnit qua.
 
-## Rà soát Size Limits / Folder Structure (2026-12-29)
+## Rà soát Size Limits / Folder Structure (2026-12-31)
 
-Không tính test, vendor, mã thư viện nhúng, build output và bản Linux được tạo từ source. Đây là cảnh báo cần rà trách nhiệm, không tự chia file để đạt số dòng. Chưa di chuyển file; cần người dùng duyệt trước. Đề xuất bắt đầu từng phần với camera/input của Analysis, rồi build/test trước phần tiếp theo.
+Đã rà toàn bộ source backend/frontend và phần desktop; không tính test, vendor, thư viện nhúng, build output và bản sao được tạo từ source. Không còn thư mục source tự viết nào trong backend/frontend trực tiếp chứa hơn 7 file nguồn. Các thư mục con có tên theo chức năng; data access của repository GitHub nằm riêng trong `Repository/DataAccess`, UI theo domain ở frontend. API URL và hành vi được kiểm tra giữ nguyên. Không tách file chỉ để đạt số dòng.
 
-- `backend/src/Http/ApiController.php` (2066 dòng): tách controller theo Git, GitHub và Analysis; giữ dispatcher HTTP mỏng.
-- `frontend/public/github/manage-github.js` (1429 dòng): tách đăng nhập, danh sách repo và trang repo theo các domain đã có.
-- `backend/src/GitHub/ReadGitHubRepository.php` (1005 dòng): tách đọc tệp, README và thống kê ngôn ngữ.
-- `frontend/public/analysis/constellation_graph.js` (818 dòng): tách camera và xử lý input khỏi điều phối graph.
-- `backend/src/GitHub/GitHubCliClient.php` (793 dòng): tách luồng đăng nhập CLI khỏi truy vấn repository.
-- `frontend/public/style.css` (779 dòng): chuyển style theo domain, giữ nền/tokens dùng chung.
-- `backend/src/GitHub/GitHubApiClient.php` (642 dòng): tách OAuth khỏi REST transport.
-- `frontend/public/analysis/main.js` (613 dòng): tách quét dự án, thay đổi workspace và xuất dữ liệu.
-- `backend/src/Machine/FolderPicker/NativeFolderPicker.php` (577 dòng): tách triển khai chọn thư mục theo nền tảng.
-- `backend/src/CodebaseAnalysis/ParseSqlSchemaService.php` (510 dòng): tách parser table/view/foreign key khi xác nhận chúng là các trách nhiệm riêng.
-- `backend/src/GitHub/AuthenticateGitHub.php` (486 dòng): tách device flow khỏi token login/logout.
-- `frontend/views/workspace.php` (468 dòng): tách partial theo vùng giao diện như các view GitHub hiện có.
-- `frontend/public/analysis/render_canvas_service.js` (451 dòng): tách vẽ hull, edge và nhãn trong domain graph.
-- `backend/src/Http/Request.php` (451 dòng): utility cùng một đối tượng Request; rà validation, không tách chỉ vì số dòng.
-- `backend/src/CodebaseAnalysis/GraphBuilder.php` (438 dòng): rà bước tạo node/cạnh; giữ nếu vẫn là một trách nhiệm xây graph.
-- `frontend/public/app.js` (432 dòng): tách điều hướng khỏi API client/trạng thái repository.
-- `frontend/public/github/manage-branches.js` (423 dòng): tách danh sách nhánh khỏi các form thao tác nhánh.
-- `frontend/public/github/issues/issue-detail.js` (421 dòng): tách tương tác metadata khỏi nội dung chi tiết issue.
+Các file lớn vẫn cần theo dõi (đã rà trách nhiệm, chưa thực hiện các đề xuất tiếp theo):
 
-Thư mục trực tiếp vượt 7 source file:
+| File | Dòng | Rà soát / đề xuất khi tiếp tục |
+| --- | ---: | --- |
+| `backend/src/Http/Request.php` | 451 | Utility của một đối tượng request; giữ validation tập trung, chỉ tách parser nếu phát sinh trách nhiệm riêng. |
+| `backend/src/CodeAnalysis/Sql/ParseSqlSchemaService.php` | 512 | Parser schema SQL; có thể tách table/view/foreign-key khi mở rộng cú pháp. |
+| `backend/src/CodeAnalysis/Graph/GraphBuilder.php` | 441 | Builder cho một đồ thị; có thể tách tổng hợp thống kê khỏi tạo node/cạnh. |
+| `backend/src/GitHub/Auth/AuthenticateGitHub.php` | 491 | Điều phối phiên xác thực; đề xuất tách token login và device flow trong Auth. |
+| `backend/src/GitHub/Api/GitHubApiClient.php` | 644 | Client HTTP GitHub; đề xuất tách OAuth transport khỏi REST khi thay đổi tiếp. |
+| `backend/src/GitHub/Api/GitHubCliClient.php` | 795 | Adapter cho gh CLI; đề xuất tách đăng nhập CLI khỏi đọc repository. |
+| `backend/src/Machine/FolderPicker/NativeFolderPicker.php` | 577 | Chọn thư mục theo nền tảng; đề xuất adapter Windows/Linux/macOS riêng khi bổ sung kiểm thử từng OS. |
+| `frontend/public/code-analysis/graph/constellation_graph.js` | 818 | Controller graph; đề xuất tách camera và pointer/input trong domain graph. |
+| `frontend/public/code-analysis/graph/render_canvas_service.js` | 451 | Một trách nhiệm vẽ canvas; có thể tách hull/edge/label khi thay đổi bộ vẽ. |
+| `frontend/public/code-analysis/workspace/main.js` | 613 | Điều phối workspace Analysis; đề xuất tách chỉnh sửa workspace, quét và binding export. |
+| `frontend/public/github/issues/issue-detail.js` | 421 | Giao diện chi tiết issue; đề xuất tách editor metadata khỏi nội dung chi tiết. |
+| `frontend/public/github/branches/manage-branches.js` | 423 | Giao diện quản lý nhánh; đề xuất tách form thao tác khỏi danh sách. |
 
-- `backend/src/CodebaseAnalysis` (15): nhóm Scan, References, SQL, Graph và Export.
-- `backend/src/GitHub` (10): dùng các domain Repository/Repositories hiện có, nhóm Auth và API; rà trùng giao diện trước khi chuyển.
-- `frontend/public/analysis` (19): nhóm graph, explorer, inspector, workspace và export; UI thuộc từng nhóm đó.
+Rà số hàm: `ApiController` có 66 hàm vì giữ constructor và 65 action công khai để tương thích, chỉ chuyển tiếp tới các controller domain; không còn nghiệp vụ trong dispatcher này. `Request` (14), `PathUtils` (11), `GitHubSessionStore` (14), API client (13) và CLI client (26) là utility/adapter cho cùng một đối tượng. `AuthenticateGitHub` (11) nằm trong đề xuất tách Auth ở trên. Các controller mới tối đa 7 hàm trực tiếp; các service repository mới có một hành động chính cùng helper riêng.
+
+Các đề xuất tiếp theo chưa được dùng để tự ý di chuyển thêm file; lần sau cần xác định rõ phần được duyệt và chạy lại test/build tương ứng.

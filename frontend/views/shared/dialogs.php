@@ -1,0 +1,41 @@
+<?php
+/*
+ * ============================================================================
+ * FILE: frontend/views/shared/dialogs.php
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Chứa 4 hộp thoại bật lên (`<dialog>`) dùng chung trong toàn bộ ứng dụng:
+ *   1. `#repo-modal`: Xem thông tin Git/kho hiện tại và cấu hình tên/email (`user.name`, `user.email`).
+ *   2. `#browser`: Trình duyệt thư mục trên giao diện web (dùng khi không mở được hộp thoại hệ điều hành).
+ *   3. `#restore-dialog`: Hộp thoại xác nhận lần cuối trước khi khôi phục tệp/repo về commit cũ.
+ *   4. `#status-detail-dialog`: Hộp thoại xem toàn văn thông báo/lỗi dài từ thanh trạng thái dưới cùng.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được nhúng bởi `frontend/public/index.php`.
+ *   - Các hộp thoại được điều khiển bởi: `app.js` (mở/đóng & bấm nền tối),
+ *     `open-repository.js` (`#repo-modal`, `#identity`), `choose-folder.js` (`#browser`),
+ *     và `restore-files.js` (`#restore-dialog`).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   Các thẻ `<dialog>` mặc định ẩn; khi JavaScript gọi `.showModal()`, hộp thoại
+ *   hiện nổi ở giữa màn hình với lớp nền tối mờ phía sau.
+ * ============================================================================
+ */
+?>
+<?php /* Hộp thoại 1: Cấu hình Repository & Danh tính Git (tên, email, thông tin phiên bản Git) */ ?>
+<?php require __DIR__ . '/../git/repository/settings.php'; ?>
+
+<?php /* Hộp thoại 2: Trình duyệt thư mục trên web (dự phòng khi máy chủ không mở được hộp thoại OS) */ ?>
+<?php require __DIR__ . '/../machine/directories/browser.php'; ?>
+
+<?php /* Hộp thoại 3: Xác nhận khôi phục dữ liệu về một commit cũ (hiển thị lại repo, phạm vi, hash và danh sách tệp) */ ?>
+<?php require __DIR__ . '/../git/files/confirm-restore.php'; ?>
+
+<?php /* Hộp thoại 4: Hiển thị đầy đủ nội dung chi tiết/lỗi nhiều dòng từ thanh trạng thái dưới cùng */ ?>
+  <dialog id="status-detail-dialog">
+    <h3>Chi tiết trạng thái</h3>
+    <pre id="status-detail-text" class="diff-output"></pre>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+      <button id="status-detail-close" class="btn" type="button">Đóng</button>
+    </div>
+  </dialog>

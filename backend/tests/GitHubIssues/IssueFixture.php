@@ -3,8 +3,8 @@
 declare(strict_types=1);
 namespace Tests\GitHubIssues;
 
-use App\GitHub\GitHubApiClient;
-use App\GitHub\GitHubSessionStore;
+use App\GitHub\Api\GitHubApiClient;
+use App\GitHub\Auth\GitHubSessionStore;
 use App\GitHub\Repository\RepositoryAccess;
 use App\GitHub\Issues\IssueRepository;
 

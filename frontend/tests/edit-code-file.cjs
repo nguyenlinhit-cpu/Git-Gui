@@ -120,7 +120,7 @@ async function runTests() {
         },
     };
 
-    const source = fs.readFileSync(path.join(__dirname, '../public/files/read-file.js'), 'utf8');
+    const source = fs.readFileSync(path.join(__dirname, '../public/git/files/read-file.js'), 'utf8');
     vm.runInNewContext(source, context, { filename: 'read-file.js' });
 
     // 1. Mở tệp hiển thị bảng code và hiện nút Chỉnh sửa

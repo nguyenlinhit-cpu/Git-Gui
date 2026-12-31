@@ -17,9 +17,9 @@ declare(strict_types=1);
  * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
  *    - Thuộc nhóm dịch vụ thao tác kho lưu trữ `App\GitHub\Repositories`.
  *    - Gọi tới:
- *      + `App\GitHub\GitHubSessionStore::loadToken()` & `path()`: kiểm tra đăng nhập và đọc token.
- *      + `App\GitHub\GitHubCliClient::isAuthenticated()` & `run()`: chạy `gh repo list`.
- *      + `App\GitHub\GitHubApiClient::requestJson()`: gọi `GET /user/repos` khi không dùng `gh-cli`.
+ *      + `App\GitHub\Auth\GitHubSessionStore::loadToken()` & `path()`: kiểm tra đăng nhập và đọc token.
+ *      + `App\GitHub\Api\GitHubCliClient::isAuthenticated()` & `run()`: chạy `gh repo list`.
+ *      + `App\GitHub\Api\GitHubApiClient::requestJson()`: gọi `GET /user/repos` khi không dùng `gh-cli`.
  *      + `App\GitHub\GitHubException`: báo lỗi 400 (limit sai), 401 (chưa đăng nhập / hết hạn), 502 (lỗi dữ liệu).
  *
  * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
@@ -32,10 +32,10 @@ declare(strict_types=1);
 
 namespace App\GitHub\Repositories;
 
-use App\GitHub\GitHubApiClient;
-use App\GitHub\GitHubCliClient;
+use App\GitHub\Api\GitHubApiClient;
+use App\GitHub\Api\GitHubCliClient;
 use App\GitHub\GitHubException;
-use App\GitHub\GitHubSessionStore;
+use App\GitHub\Auth\GitHubSessionStore;
 
 /**
  * Lấy danh sách repository GitHub của tài khoản đã đăng nhập trong Git GUI.
@@ -120,10 +120,9 @@ final class ListGitHubRepositories
         }
 
         // Nhánh 2: Phiên đăng nhập bằng OAuth token / PAT -> gọi thẳng REST API `/user/repos`.
-        $items = $this->api->requestJson(
-            'GET',
-            "/user/repos?sort=updated&per_page={$limit}&affiliation=owner,collaborator,organization_member",
+        $items = $this->api->getJson(
             $token,
+            "/user/repos?sort=updated&per_page={$limit}&affiliation=owner,collaborator,organization_member",
         );
 
         return self::parseApiItems($items);

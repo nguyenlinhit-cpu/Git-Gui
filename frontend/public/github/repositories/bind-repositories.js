@@ -1,0 +1,20 @@
+'use strict';
+
+$('github-find-repo').addEventListener('click', () => {
+    showGitHubReposList();
+    $('gh-repos-filter').focus();
+});
+
+// Khi đổi bộ lọc Public/Private thì lọc và vẽ lại danh sách repo ngay lập tức.
+
+$('gh-repos-visibility').addEventListener('change', renderGitHubRepos);
+
+// Nút tải lại danh sách repository và báo kết quả tương ứng lên thanh trạng thái.
+
+$('gh-repos-refresh').addEventListener('click', async () => {
+    await loadGitHubRepos(true);
+    const error = $('gh-repos-error');
+    setStatus(error.hidden ? 'ok' : 'error', error.hidden ? 'Đã tải lại danh sách repository GitHub.' : error.textContent);
+});
+
+// Nút "Quay lại" trong màn hình chi tiết repo: trở về danh sách repo (tự tải lại nếu danh sách đang rỗng).

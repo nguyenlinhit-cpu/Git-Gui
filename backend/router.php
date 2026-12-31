@@ -29,7 +29,7 @@ declare(strict_types=1);
  *     + `App\Http\RequestGuard::check()` (kiểm tra bảo mật Host/Origin/Content-Type).
  *     + `App\Machine\Directories\PathGuard::fromConfig()` (hàng rào giới hạn thư mục).
  *     + `App\Git\GitLocator`, `App\Git\GitRunner` (tìm và chạy lệnh Git).
- *     + `App\GitHub\AuthenticateGitHub` (xác thực tài khoản GitHub).
+ *     + `App\GitHub\Auth\AuthenticateGitHub` (xác thực tài khoản GitHub).
  *     + `App\Http\JsonResponse::send()` (gửi dữ liệu JSON chuẩn UTF-8 về trình duyệt).
  *
  * CÁCH HOẠT ĐỘNG TỔNG QUAN:
@@ -54,7 +54,7 @@ declare(strict_types=1);
 use App\Git\GitException;
 use App\Git\GitLocator;
 use App\Git\GitRunner;
-use App\GitHub\AuthenticateGitHub;
+use App\GitHub\Auth\AuthenticateGitHub;
 use App\GitHub\GitHubException;
 use App\Http\ApiController;
 use App\Http\HttpException;

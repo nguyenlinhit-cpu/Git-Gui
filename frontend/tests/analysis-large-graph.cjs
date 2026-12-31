@@ -7,7 +7,7 @@ let physicsCalls = 0;
 let scheduledFrames = 0;
 let hullCalls = 0;
 const frames = [];
-const source = fs.readFileSync('frontend/public/analysis/constellation_graph.js', 'utf8')
+const source = fs.readFileSync('frontend/public/code-analysis/graph/constellation_graph.js', 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export class ConstellationGraph', 'class ConstellationGraph')
     + '\nthis.Graph = ConstellationGraph;';
 const context = vm.createContext({

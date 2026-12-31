@@ -17,10 +17,10 @@ declare(strict_types=1);
  * 3. Khi gọi `user($raw)`: kiểm tra `login` hợp lệ và rút gọn dữ liệu người dùng/tổ chức về các trường chuẩn (`login`, `name`, `bio`, `location`, `company`, `email`, `type`, `avatarUrl`, `publicRepos`, `followers`, `following`).
  */
 namespace App\GitHub\Discovery;
-use App\GitHub\GitHubApiClient;
-use App\GitHub\GitHubCliClient;
+use App\GitHub\Api\GitHubApiClient;
+use App\GitHub\Api\GitHubCliClient;
 use App\GitHub\GitHubException;
-use App\GitHub\GitHubSessionStore;
+use App\GitHub\Auth\GitHubSessionStore;
 
 final class DiscoveryRepository
 {

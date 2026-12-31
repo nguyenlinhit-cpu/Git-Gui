@@ -30,20 +30,24 @@ final class SaveRepositoryFileTest extends TestCase
 
     private string $globalConfig;
 
+    private string|false $previousGlobalConfig;
+
     protected function setUp(): void
     {
         $configDir = $this->makeTempDir();
         $this->globalConfig = $configDir . DIRECTORY_SEPARATOR . 'gitconfig';
+        $this->previousGlobalConfig = getenv('GIT_CONFIG_GLOBAL');
+        putenv('GIT_CONFIG_GLOBAL=' . $this->globalConfig);
         $this->runner = new GitRunner(
             (new GitLocator([]))->locate(),
             30,
-            ['GIT_CONFIG_GLOBAL' => $this->globalConfig],
         );
         (new ConfigureGitIdentity($this->runner))->setGlobal('Test User', 'test@example.com');
     }
 
     protected function tearDown(): void
     {
+        putenv($this->previousGlobalConfig === false ? 'GIT_CONFIG_GLOBAL' : 'GIT_CONFIG_GLOBAL=' . $this->previousGlobalConfig);
         foreach (array_reverse($this->tempDirs) as $dir) {
             $this->removeDir($dir);
         }

@@ -16,9 +16,9 @@ declare(strict_types=1);
  * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
  *    - Thuộc nhóm dịch vụ quản lý kho GitHub `App\GitHub\Repositories`.
  *    - Gọi tới:
- *      + `App\GitHub\GitHubSessionStore::loadToken()` & `path()`: kiểm tra đăng nhập và đọc token.
- *      + `App\GitHub\GitHubCliClient::isAvailable()` & `run()`: chạy `gh repo create --source=. --remote=origin ...`.
- *      + `App\GitHub\GitHubApiClient::requestJson()`: gọi `POST /user/repos` khi máy không cài `gh`.
+ *      + `App\GitHub\Auth\GitHubSessionStore::loadToken()` & `path()`: kiểm tra đăng nhập và đọc token.
+ *      + `App\GitHub\Api\GitHubCliClient::isAvailable()` & `run()`: chạy `gh repo create --source=. --remote=origin ...`.
+ *      + `App\GitHub\Api\GitHubApiClient::requestJson()`: gọi `POST /user/repos` khi máy không cài `gh`.
  *      + `App\Git\GitRepository::run()` & `runOrFail()`: thêm remote `origin`, đọc tên nhánh hiện tại và chạy `git push -u origin <branch>`.
  *      + `App\GitHub\GitHubException` & `App\Git\GitException`: xử lý và báo lỗi thân thiện.
  *
@@ -35,10 +35,10 @@ namespace App\GitHub\Repositories;
 
 use App\Git\GitException;
 use App\Git\GitRepository;
-use App\GitHub\GitHubApiClient;
-use App\GitHub\GitHubCliClient;
+use App\GitHub\Api\GitHubApiClient;
+use App\GitHub\Api\GitHubCliClient;
 use App\GitHub\GitHubException;
-use App\GitHub\GitHubSessionStore;
+use App\GitHub\Auth\GitHubSessionStore;
 
 /**
  * Tạo repository mới trên GitHub từ repo Git local hiện tại (`gh repo create` hoặc REST API).
@@ -125,7 +125,7 @@ final class PublishGitHubRepository
 
         // Nhánh dự phòng: gọi REST API tạo kho mới, rồi tự chạy git remote add & git push.
         $repoOnly = str_contains($name, '/') ? explode('/', $name, 2)[1] : $name;
-        $created = $this->api->requestJson('POST', '/user/repos', $token, [
+        $created = $this->api->createRepository($token, [
             'name' => $repoOnly,
             'private' => $vis === 'private',
         ]);

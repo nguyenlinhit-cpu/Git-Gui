@@ -7,10 +7,10 @@ namespace Tests;
 use App\Git\GitLocator;
 use App\Git\GitRepository;
 use App\Git\GitRunner;
-use App\GitHub\GitHubApiClient;
-use App\GitHub\GitHubCliClient;
+use App\GitHub\Api\GitHubApiClient;
+use App\GitHub\Api\GitHubCliClient;
 use App\GitHub\GitHubException;
-use App\GitHub\GitHubSessionStore;
+use App\GitHub\Auth\GitHubSessionStore;
 use App\GitHub\Repositories\CloneGitHubRepository;
 use App\GitHub\Repositories\ListGitHubRepositories;
 use App\GitHub\Repositories\PublishGitHubRepository;
@@ -139,6 +139,8 @@ final class GitHubRepositoriesTest extends TestCase
             return [
                 'status' => 201,
                 'body' => json_encode([
+                    'name' => 'demo-repo',
+                    'owner' => ['login' => 'LoiHoRyan'],
                     'full_name' => 'LoiHoRyan/demo-repo',
                     'html_url' => 'https://github.com/LoiHoRyan/demo-repo',
                     'clone_url' => $remoteBare,

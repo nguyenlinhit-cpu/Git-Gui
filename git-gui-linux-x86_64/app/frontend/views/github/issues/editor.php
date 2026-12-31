@@ -1,6 +1,30 @@
+<?php
+/*
+ * ============================================================================
+ * FILE: frontend/views/github/issues/editor.php
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Hiển thị màn hình soạn thảo để tạo Issue mới hoặc chỉnh sửa Issue hiện có.
+ *   Bố cục chia 2 cột: bên trái gồm thanh chọn Status, ô nhập tiêu đề, trình soạn
+ *   mô tả Markdown (chuyển đổi Write/Preview + các nút định dạng nhanh) và nút
+ *   "Create more" / Cancel / Create; bên phải cho chọn Assignees, Labels và Type.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được nhúng bởi `frontend/views/github/issues/index.php`.
+ *   - Được điều khiển bởi `frontend/public/github/issues/issue-editor.js` và
+ *     `frontend/public/github/issues/markdown.js`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   Mặc định ẩn (`hidden`); khi người dùng bấm "New issue" hoặc nút sửa "✎",
+ *   panel hiện lên và tự tải các lựa chọn Assignees/Labels/Types của kho GitHub.
+ * ============================================================================
+ */
+?>
+<?php /* Màn hình tạo mới / chỉnh sửa Issue gồm form 2 cột (nội dung chính bên trái, thuộc tính bên phải) */ ?>
 <div id="gh-issue-editor-pane" hidden>
   <h3 id="gh-issue-editor-title">Create new issue</h3>
   <form id="gh-issue-editor-form" class="gh-issue-columns">
+<?php /* Cột trái: Trạng thái ban đầu, ô tiêu đề bắt buộc, trình soạn Markdown có Preview và nút gửi */ ?>
     <div class="gh-issue-content">
       <label for="gh-issue-title-input">Add a title <span class="gh-required">*</span></label>
       <div class="gh-issue-title-row">
@@ -41,6 +65,7 @@
         <button id="gh-issue-submit" class="btn btn-commit" type="submit" disabled>Create</button>
       </div>
     </div>
+<?php /* Cột phải: Bộ chọn Assignees (kèm gán nhanh cho chính mình), Labels và Type */ ?>
     <aside class="gh-issue-sidebar">
       <div class="gh-issue-metadata">
         <details class="gh-issue-choice" id="gh-issue-assignees-menu"><summary>Assignees <span aria-hidden="true">⚙</span></summary><div class="gh-issue-choice-popup"><h4>Select assignees</h4><input id="gh-issue-assignee-search" type="search" placeholder="Filter assignees" aria-label="Filter assignees"><div id="gh-issue-assignee-choices" class="gh-issue-choice-list"></div></div></details>

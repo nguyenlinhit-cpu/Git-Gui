@@ -70,7 +70,7 @@ tar -xzf dist/git-gui-linux-x86_64.tar.gz
 ./git-gui-linux-x86_64/git-gui-desktop
 ```
 
-Gói tar kèm PHP CLI, mã frontend/backend và Composer autoload dành cho production. Máy chạy cần Git, phiên đồ họa, WebKitGTK 4.1, GTK 3 và các thư viện hệ thống tương thích với máy build. Bản build trên NixOS sử dụng các thư viện Nix đã được liên kết, nên hãy build trên bản phân phối cần phát hành. Dùng `bash desktop/package-linux.sh --debug` để tạo bản kiểm thử nhanh.
+Gói tar kèm PHP CLI với `filter`, `ctype`, `curl`, `openssl`, mã frontend/backend và Composer autoload dành cho production. Sau khi giải nén, kiểm tra runtime bằng `bash desktop/tests/check-package-runtime.sh /đường/dẫn/git-gui-linux-x86_64`. Máy chạy cần Git, phiên đồ họa, WebKitGTK 4.1, GTK 3 và các thư viện hệ thống tương thích với máy build. Bản build trên NixOS sử dụng các thư viện Nix đã được liên kết, nên hãy build trên bản phân phối cần phát hành. Dùng `bash desktop/package-linux.sh --debug` để tạo bản kiểm thử nhanh.
 
 ### XAMPP (Windows)
 1. Cài [XAMPP](https://www.apachefriends.org/) (chọn bản PHP 8.2+) và [Git for Windows](https://git-scm.com/download/win).
@@ -90,7 +90,27 @@ Gói tar kèm PHP CLI, mã frontend/backend và Composer autoload dành cho prod
 ## Test
 ```
 vendor/bin/phpunit
+node --test frontend/tests/*.cjs
+npm --prefix desktop-electron test
 ```
+
+Kiểm thử thao tác Git local, duyệt thư mục và Analysis bằng Firefox thật trên repository tạm (cần Firefox và PHP trong `PATH`):
+
+```
+python3 frontend/tests/browser/check-workspace.py
+```
+
+Có thể đặt `PHP_EXECUTABLE` nếu PHP không nằm trong `PATH`. Bài test tự tạo profile Firefox, cấu hình Git và repository riêng; kiểm tra init/stage/commit, sửa và lưu file, diff/history/blame, xác nhận/hủy restore, chọn thư mục, Analysis và bản xuất HTML offline.
+
+## Cấu trúc mã nguồn
+
+`backend/src/` chia thành `Git/`, `GitHub/`, `CodeAnalysis/`, `Machine/` và `Http/`. Trong mỗi domain, các nhóm con đi theo chức năng: Git có WorkingTree, History, RepositoryFiles…; GitHub có Auth, Api, Repository, Branches, Issues, Forks…; CodeAnalysis có Scan, References, Sql, Graph và Export. Phần đọc repository GitHub có lớp `DataAccess/` riêng.
+
+`backend/src/Http/` chỉ xử lý HTTP: `Git/`, `GitHub/`, `CodeAnalysis/`, `Machine/` chứa các controller theo chức năng. `ApiController` giữ bảng route và giao diện gọi chung, `ApiContext` giữ phụ thuộc của một request; Request, RequestGuard, JsonResponse và HttpException dùng chung. URL `/api/...` giữ nguyên.
+
+`frontend/public/` và `frontend/views/` cùng chia theo `git/`, `github/`, `code-analysis/`, `machine/`, `shared/`. JS/CSS và view thuộc domain tương ứng; shared chứa khung ứng dụng, điều hướng, bộ icon và thư viện tô màu dùng chung. Trang chính vẫn là `frontend/public/index.php`; Analysis nằm tại `code-analysis/index.html`. Khi thêm script cổ điển, giữ thứ tự `defer` trong trang chính vì các nhóm vẫn dùng giao diện hàm/trạng thái hiện có.
+
+Chỉnh sửa mã nguồn tại `backend/` và `frontend/`. Các bản trong `git-gui-linux-x86_64/app/` và `dist/` là bản đóng gói, cần đồng bộ hoặc build lại sau thay đổi.
 
 ## Docker
 Image dựa trên `php:8.3-cli`, đã cài sẵn `git`, `gh` (GitHub CLI), `Composer`, cấu hình `post_max_size = 40M` cho tính năng Phân tích Codebase và đầy đủ thư viện (không cần cài PHP hay `gh` trên máy). Chỉ chạy trên Linux containers, không thay cho việc kiểm tra bản desktop Windows.

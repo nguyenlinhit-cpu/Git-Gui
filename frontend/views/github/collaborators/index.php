@@ -10,7 +10,7 @@
  *   thoại xác nhận trước khi gỡ quyền hoặc hủy lời mời.
  *
  * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng vào `#view-github` trong `frontend/views/workspace.php`.
+ *   - Được nhúng vào `#view-github` trong `frontend/views/shared/workspace.php`.
  *   - Được điều khiển bởi `frontend/public/github/collaborators/manage-collaborators.js`
  *     và trang trí bởi `frontend/public/github/collaborators/collaborators.css`.
  *

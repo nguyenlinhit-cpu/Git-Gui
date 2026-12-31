@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace Tests\GitHubHistory;
 require_once __DIR__ . '/../GitHubIssues/IssueFixture.php';
-use App\GitHub\GitHubApiClient;
+use App\GitHub\Api\GitHubApiClient;
 use App\GitHub\Repository\RepositoryAccess;
 use Tests\GitHubIssues\IssueFixture;
 

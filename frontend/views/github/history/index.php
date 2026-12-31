@@ -13,7 +13,7 @@
  *   3. Hộp thoại Checks (`#gh-history-checks-dialog`): xem trạng thái kiểm tra CI/CD.
  *
  * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng vào `#gh-repo-detail` trong `frontend/views/workspace.php`.
+ *   - Được nhúng vào `#gh-repo-detail` trong `frontend/views/shared/workspace.php`.
  *   - Được điều khiển bởi các script trong `frontend/public/github/history/`:
  *     `read-history.js`, `commit-checks.js`, `commit-detail.js`, `commit-files.js`
  *     và trang trí bởi `frontend/public/github/history/history.css`.

@@ -9,7 +9,7 @@
  *   kho, mô tả và chọn chỉ sao chép nhánh mặc định hay tất cả các nhánh.
  *
  * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng vào `#view-github` trong `frontend/views/workspace.php`.
+ *   - Được nhúng vào `#view-github` trong `frontend/views/shared/workspace.php`.
  *   - Được điều khiển bởi `frontend/public/github/forks/create-fork.js` và trang
  *     trí bởi `frontend/public/github/forks/forks.css`.
  *

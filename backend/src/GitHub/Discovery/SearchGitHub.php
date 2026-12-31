@@ -19,7 +19,7 @@ declare(strict_types=1);
  */
 namespace App\GitHub\Discovery;
 use App\GitHub\GitHubException;
-use App\GitHub\ListGitHubRepositories;
+use App\GitHub\Repository\ListGitHubRepositories;
 
 final class SearchGitHub
 {

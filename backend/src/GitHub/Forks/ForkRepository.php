@@ -10,7 +10,7 @@ declare(strict_types=1);
  * LIÊN KẾT / GỌI ĐẾN ĐÂU:
  * - Được gọi bởi `GetForkOptions`, `CreateFork`, và `GetForkStatus` trong cùng namespace `App\GitHub\Forks`.
  * - Gọi tới `App\GitHub\Repository\RepositoryAccess::open()` để xác thực và tải metadata repo nguồn.
- * - Gọi tới `App\GitHub\GitHubApiClient` (`getJson()` và `mutateJson()`) cho các endpoint: `GET user`, `GET user/memberships/orgs`, `GET repos/{owner}/{name}`, `POST repos/{owner}/{repo}/forks`, `PATCH repos/{owner}/{name}`, `GET repos/{owner}/{name}/git/ref/heads/{branch}`.
+ * - Gọi tới `App\GitHub\Api\GitHubApiClient` (`getJson()` và `mutateJson()`) cho các endpoint: `GET user`, `GET user/memberships/orgs`, `GET repos/{owner}/{name}`, `POST repos/{owner}/{repo}/forks`, `PATCH repos/{owner}/{name}`, `GET repos/{owner}/{name}/git/ref/heads/{branch}`.
  * - Sử dụng `ForkInput::login()` để xác thực tên tổ chức và `GitHubException` cho mọi lỗi nghiệp vụ/mạng.
  *
  * CÁCH HOẠT ĐỘNG TỔNG QUAN:
@@ -20,7 +20,7 @@ declare(strict_types=1);
  * 4. `create()` gửi lệnh tạo fork bất đồng bộ (chấp nhận HTTP 202), `describe()` cập nhật mô tả, và `ready()` kiểm tra nhánh mặc định của fork đã sẵn sàng để mở hay chưa.
  */
 namespace App\GitHub\Forks;
-use App\GitHub\GitHubApiClient;
+use App\GitHub\Api\GitHubApiClient;
 use App\GitHub\GitHubException;
 use App\GitHub\Repository\RepositoryAccess;
 

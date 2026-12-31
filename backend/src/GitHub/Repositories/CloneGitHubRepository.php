@@ -16,8 +16,8 @@ declare(strict_types=1);
  * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
  *    - Thuộc nhóm dịch vụ quản lý kho GitHub (`App\GitHub\Repositories`).
  *    - Gọi tới:
- *      + `App\GitHub\GitHubSessionStore::loadToken()` & `path()`: kiểm tra phiên đăng nhập.
- *      + `App\GitHub\GitHubCliClient::isAvailable()` & `run()`: thực thi `gh repo clone`.
+ *      + `App\GitHub\Auth\GitHubSessionStore::loadToken()` & `path()`: kiểm tra phiên đăng nhập.
+ *      + `App\GitHub\Api\GitHubCliClient::isAvailable()` & `run()`: thực thi `gh repo clone`.
  *      + `App\Git\GitRunner::run()`: phương án dự phòng chạy `git clone https://github.com/<owner>/<repo>.git`.
  *      + `App\GitHub\GitHubException` & `App\Git\GitException`: xử lý và chuẩn hóa lỗi trả về.
  *
@@ -34,9 +34,9 @@ namespace App\GitHub\Repositories;
 
 use App\Git\GitException;
 use App\Git\GitRunner;
-use App\GitHub\GitHubCliClient;
+use App\GitHub\Api\GitHubCliClient;
 use App\GitHub\GitHubException;
-use App\GitHub\GitHubSessionStore;
+use App\GitHub\Auth\GitHubSessionStore;
 
 /**
  * Clone một repository từ GitHub về thư mục được phép trên máy.

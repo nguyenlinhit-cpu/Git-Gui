@@ -10,7 +10,7 @@
  *   con (danh sách issue, trình soạn thảo issue, chi tiết issue, và quản lý nhãn).
  *
  * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng vào `#view-github` trong `frontend/views/workspace.php`.
+ *   - Được nhúng vào `#view-github` trong `frontend/views/shared/workspace.php`.
  *   - Nhúng 4 file view con: `list.php`, `editor.php`, `detail.php`, và `../labels/index.php`.
  *   - Được điều khiển bởi `issue-view.js`, `issue-detail.js`, `issue-editor.js`,
  *     `manage-labels.js` và trang trí bởi `frontend/public/github/issues/issues.css`.
