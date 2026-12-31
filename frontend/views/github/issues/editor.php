@@ -1,8 +1,24 @@
 <?php
-/**
- * Làm gì: Hiển thị biểu mẫu tạo hoặc sửa công việc trên GitHub.
+/*
+ * ============================================================================
+ * FILE: frontend/views/github/issues/editor.php
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Hiển thị màn hình soạn thảo để tạo Issue mới hoặc chỉnh sửa Issue hiện có.
+ *   Bố cục chia 2 cột: bên trái gồm thanh chọn Status, ô nhập tiêu đề, trình soạn
+ *   mô tả Markdown (chuyển đổi Write/Preview + các nút định dạng nhanh) và nút
+ *   "Create more" / Cancel / Create; bên phải cho chọn Assignees, Labels và Type.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được nhúng bởi `frontend/views/github/issues/index.php`.
+ *   - Được điều khiển bởi `frontend/public/github/issues/issue-editor.js` và
+ *     `frontend/public/github/issues/markdown.js`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   Mặc định ẩn (`hidden`); khi người dùng bấm "New issue" hoặc nút sửa "✎",
+ *   panel hiện lên và tự tải các lựa chọn Assignees/Labels/Types của kho GitHub.
+ * ============================================================================
  */
-
 ?>
 <?php /* Màn hình tạo mới / chỉnh sửa Issue gồm form 2 cột (nội dung chính bên trái, thuộc tính bên phải) */ ?>
 <div id="gh-issue-editor-pane" hidden>

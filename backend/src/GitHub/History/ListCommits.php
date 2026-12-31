@@ -1,17 +1,37 @@
 <?php
-/**
- * Làm gì: Đọc lịch sử GitHub theo trang, giữ đúng nhánh và bộ lọc đã chọn.
- * Dùng đến:
- * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
- * - backend/src/GitHub/Branches/BranchRepository.php: đọc thông tin kho, kiểm tra tên nhánh và gửi các thao tác về nhánh lên GitHub.
- * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
- * - backend/src/GitHub/History/CommitData.php: kiểm tra mã nhận diện bản lưu và gom thông tin bản lưu GitHub theo một cách thống nhất.
- */
-
 
 declare(strict_types=1);
 
-
+/**
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ * - File này lấy danh sách các commit (lịch sử thay đổi) của một kho trên GitHub
+ *   theo trang, hỗ trợ lọc theo nhánh/SHA (`ref`), theo đường dẫn tệp/thư mục
+ *   (`path`), theo tác giả (`author`) và theo khoảng thời gian (`since`, `until`).
+ * - Đặc biệt, khi tải trang 1 của một tên nhánh, file sẽ "neo" (chốt) lại mã SHA
+ *   mới nhất tại thời điểm đó để khi người dùng bấm sang trang 2, trang 3 thì danh
+ *   sách không bị lệch hoặc trùng lặp nếu có ai vừa đẩy commit mới lên nhánh.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được gọi từ: controller / endpoint API danh sách lịch sử commit GitHub.
+ * - Gọi tới:
+ *   + `App\GitHub\Branches\BranchRepository::validateName()` để kiểm tra tên nhánh/ref.
+ *   + `App\GitHub\Repository\RepositoryAccess` (`open()`, `get()`) để gọi API
+ *     `commits/{ref}` và `commits?...` trên GitHub.
+ *   + `CommitData::normalize()` để chuẩn hóa từng commit trả về.
+ *   + `App\GitHub\GitHubException` khi đầu vào sai hoặc API trả lỗi.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. Kiểm tra an toàn mọi tham số đầu vào: tên nhánh/ref, số trang, đường dẫn tệp
+ *    (chống ký tự điều khiển và vượt thư mục `..`), tên tác giả, mốc ngày UTC.
+ * 2. Mở `$scope` của kho lưu trữ.
+ * 3. Nếu đang ở trang 1 và `$ref` là tên nhánh (chưa phải SHA), gọi API lấy commit
+ *    đỉnh của nhánh để chốt lại mã SHA làm điểm neo cho việc phân trang ổn định.
+ * 4. Gọi API lấy 30 commit của trang yêu cầu; riêng trường hợp kho rỗng chưa có
+ *    commit nào thì trả về danh sách rỗng thay vì báo lỗi.
+ * 5. Chuẩn hóa danh sách commit và trả kèm cờ `hasNext` cùng mã `ref` đã neo.
+ * ============================================================================
+ */
 namespace App\GitHub\History;
 
 use App\GitHub\Branches\BranchRepository;
@@ -21,21 +41,53 @@ use App\GitHub\Repository\RepositoryAccess;
 final class ListCommits
 {
     /**
-     * Làm gì: Chuẩn bị các phần hỗ trợ để đọc lịch sử GitHub theo trang, giữ đúng nhánh và bộ lọc đã chọn.
+     * Chức năng:
+     * - Khởi tạo đối tượng `ListCommits` với công cụ gọi API kho GitHub.
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào: `$access` (tùy chọn, mặc định tạo mới `RepositoryAccess`).
+     * - Đầu ra: Không trả về giá trị (hàm khởi tạo).
+     *
+     * Gọi đến đâu:
+     * - Lưu `App\GitHub\Repository\RepositoryAccess` vào `$this->access`.
+     *
+     * Cách hoạt động:
+     * - Bước 1: Gán dịch vụ truy cập kho lưu trữ vào thuộc tính chỉ đọc để hàm `run()` sử dụng.
      */
     public function __construct(private readonly RepositoryAccess $access = new RepositoryAccess()) {}
 
     /**
-     * Làm gì: Đọc lịch sử GitHub theo trang, giữ đúng nhánh và bộ lọc đã chọn.
-     * Cách làm:
-     * 1. Xác định kho và những thông tin cần xử lý.
-     * 2. Đọc lịch sử GitHub theo trang, giữ đúng nhánh và bộ lọc đã chọn.
-     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
-     * Dùng đến:
-     * - backend/src/GitHub/Branches/BranchRepository.php: đọc thông tin kho, kiểm tra tên nhánh và gửi các thao tác về nhánh lên GitHub.
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/History/CommitData.php: kiểm tra mã nhận diện bản lưu và gom thông tin bản lưu GitHub theo một cách thống nhất.
-     * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
+     * Chức năng:
+     * - Lấy một trang lịch sử commit (tối đa 30 commit/trang) từ GitHub theo nhánh/SHA
+     *   và các bộ lọc tùy chọn (đường dẫn, tác giả, từ ngày, đến ngày).
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$owner`: tên chủ sở hữu kho GitHub.
+     *   + `$repo`: tên kho lưu trữ.
+     *   + `$ref`: tên nhánh, tag hoặc mã SHA commit làm điểm bắt đầu.
+     *   + `$path`: đường dẫn tệp/thư mục cần lọc lịch sử (mặc định rỗng = cả kho).
+     *   + `$page`: số trang cần tải (mặc định `1`, tối đa `10000`).
+     *   + `$filters`: mảng bộ lọc tùy chọn gồm `author`, `since`, `until` (định dạng UTC ISO-8601).
+     * - Đầu ra: Mảng gồm `items` (danh sách commit đã chuẩn hóa), `hasNext` (true nếu có thể
+     *   còn trang sau), và `ref` (mã SHA neo hoặc ref đang dùng).
+     *
+     * Gọi đến đâu:
+     * - Gọi `BranchRepository::validateName($ref)` để kiểm tra tên ref hợp lệ.
+     * - Gọi `$this->access->open($owner, $repo)` và `$this->access->get(...)`.
+     * - Gọi `CommitData::normalize(...)` để chuẩn hóa commit neo và từng commit trong danh sách.
+     * - Ném `App\GitHub\GitHubException` khi dữ liệu đầu vào sai (400) hoặc dữ liệu GitHub lỗi (502).
+     *
+     * Cách hoạt động:
+     * - Bước 1: Kiểm tra `$ref`, `$page` (1..10000), và `$path` (không quá 4096 byte, không chứa
+     *   ký tự điều khiển/dấu `\`, không bắt đầu bằng `/`, không chứa `.` hoặc `..`).
+     * - Bước 2: Kiểm tra bộ lọc `author` (khớp tên tài khoản GitHub hoặc dạng `[bot]`) và hai mốc
+     *   thời gian `since`/`until` (đúng định dạng `YYYY-MM-DDTHH:MM:SSZ` UTC, `since <= until`).
+     * - Bước 3: Mở `$scope` của kho. Nếu đang tải trang 1 bằng tên nhánh (chưa phải mã SHA), gọi
+     *   API lấy 1 commit đầu nhánh để chốt SHA làm mốc neo chống xô lệch khi phân trang.
+     * - Bước 4: Gọi API `commits?...` lấy 30 mục. Nếu GitHub báo "Git Repository is empty" và
+     *   dung lượng kho bằng 0 thì trả về mảng rỗng êm đẹp thay vì lỗi.
+     * - Bước 5: Chuẩn hóa toàn bộ danh sách commit qua `CommitData::normalize` và trả kết quả.
      */
     public function run(string $owner, string $repo, string $ref, string $path = '', int $page = 1, array $filters = []): array
     {

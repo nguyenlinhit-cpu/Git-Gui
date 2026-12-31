@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = fs.readFileSync('frontend/public/code-analysis/graph/render_canvas_service.js', 'utf8');
+const source = fs.readFileSync('frontend/public/analysis/render_canvas_service.js', 'utf8');
 const start = source.indexOf('function createLabelGrid(');
 const end = source.indexOf('function drawNestedHulls(', start);
 const context = vm.createContext({});

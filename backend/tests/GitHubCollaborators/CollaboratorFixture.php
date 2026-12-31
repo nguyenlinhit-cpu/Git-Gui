@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Tests\GitHubCollaborators;
 require_once __DIR__ . '/../GitHubIssues/IssueFixture.php';
 use App\GitHub\Collaborators\CollaboratorRepository;
-use App\GitHub\Api\GitHubApiClient;
+use App\GitHub\GitHubApiClient;
 use App\GitHub\Repository\RepositoryAccess;
 use Tests\GitHubIssues\IssueFixture;
 

@@ -1,35 +1,59 @@
 <?php
-/**
- * Làm gì: Tải kho GitHub về thư mục trên máy bằng chương trình gh.
- * Dùng đến:
- * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
- * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
- * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
- * - backend/src/Git/GitRunner.php: chạy Git, thu kết quả và dừng tác vụ nếu chờ quá lâu.
- * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
- */
-
 
 declare(strict_types=1);
 
-
+/*
+ * ============================================================================
+ * TỔNG QUAN FILE: Repositories/CloneGitHubRepository.php
+ * ============================================================================
+ *
+ * 1. CHỨC NĂNG CỦA FILE:
+ *    - Sao chép (clone) một kho lưu trữ từ GitHub dạng `owner/repo` về một thư mục
+ *      cụ thể trên máy tính cá nhân của người dùng.
+ *    - Ưu tiên dùng GitHub CLI (`gh repo clone`) khi máy đã cài `gh`, và tự động
+ *      chuyển sang lệnh `git clone` thông qua `GitRunner` nếu không có `gh`.
+ *
+ * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *    - Thuộc nhóm dịch vụ quản lý kho GitHub (`App\GitHub\Repositories`).
+ *    - Gọi tới:
+ *      + `App\GitHub\GitHubSessionStore::loadToken()` & `path()`: kiểm tra phiên đăng nhập.
+ *      + `App\GitHub\GitHubCliClient::isAvailable()` & `run()`: thực thi `gh repo clone`.
+ *      + `App\Git\GitRunner::run()`: phương án dự phòng chạy `git clone https://github.com/<owner>/<repo>.git`.
+ *      + `App\GitHub\GitHubException` & `App\Git\GitException`: xử lý và chuẩn hóa lỗi trả về.
+ *
+ * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *    - Bước 1: Kiểm tra tên repo dạng `owner/repo` bằng `assertRepoSlug()`, kiểm tra thư mục cha
+ *      tồn tại, tên thư mục con hợp lệ và chưa bị trùng trên đĩa.
+ *    - Bước 2: Kiểm tra người dùng đã đăng nhập GitHub chưa.
+ *    - Bước 3: Nếu máy có `gh`, chạy `gh repo clone <owner>/<repo> <folder>`; ngược lại chạy
+ *      `git clone` qua `GitRunner` và trả về đường dẫn thực tế cùng log đầu ra.
+ * ============================================================================
+ */
 
 namespace App\GitHub\Repositories;
 
 use App\Git\GitException;
 use App\Git\GitRunner;
-use App\GitHub\Api\GitHubCliClient;
+use App\GitHub\GitHubCliClient;
 use App\GitHub\GitHubException;
-use App\GitHub\Auth\GitHubSessionStore;
+use App\GitHub\GitHubSessionStore;
 
-
+/**
+ * Clone một repository từ GitHub về thư mục được phép trên máy.
+ */
 final class CloneGitHubRepository
 {
     private readonly GitHubSessionStore $store;
     private readonly GitHubCliClient $cli;
 
     /**
-     * Làm gì: Chuẩn bị các phần hỗ trợ để tải kho GitHub về thư mục trên máy bằng chương trình gh.
+     * Chức năng: Khởi tạo dịch vụ clone repository GitHub với bộ lưu phiên, CLI client và GitRunner dự phòng.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$store` (tùy chọn), `$cli` (tùy chọn), `$gitRunner` (tùy chọn, dùng khi máy không có `gh`).
+     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `CloneGitHubRepository`).
+     * Gọi đến đâu: Khởi tạo mặc định `GitHubSessionStore`, `GitHubCliClient` và gọi `$this->store->path()`.
+     * Cách hoạt động:
+     *   - Gán sẵn các đối tượng phụ thuộc vào thuộc tính `readonly`, dùng chung thư mục cấu hình với `$store`.
      */
     public function __construct(
         ?GitHubSessionStore $store = null,
@@ -41,17 +65,18 @@ final class CloneGitHubRepository
     }
 
     /**
-     * Làm gì: Tải kho GitHub về thư mục trên máy bằng chương trình gh.
-     * Cách làm:
-     * 1. Xác định kho và những thông tin cần xử lý.
-     * 2. Tải kho GitHub về thư mục trên máy bằng chương trình gh.
-     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
-     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
-     * - backend/src/Git/GitRunner.php: chạy Git, thu kết quả và dừng tác vụ nếu chờ quá lâu.
-     * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
+     * Chức năng: Thực hiện tải bản sao (clone) một repository GitHub về máy trong thư mục `$parentDir`.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$repo` (chuỗi dạng `owner/repo`), `$parentDir` (thư mục cha sẽ chứa bản clone), `$folderName` (tên thư mục con mong muốn, tùy chọn).
+     *   - Đầu ra: Mảng `['repo' => string, 'path' => string, 'output' => string]` gồm tên repo, đường dẫn vừa tạo và nội dung log lệnh.
+     * Gọi đến đâu: `self::assertRepoSlug()`, `$this->store->loadToken()`, `$this->cli->isAvailable()`,
+     *   `$this->cli->run()` (`gh repo clone`), `$this->gitRunner->run()` (`git clone`), `GitHubException`.
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra định dạng `owner/repo` qua `assertRepoSlug()` và đảm bảo `$parentDir` đang tồn tại trên máy.
+     *   - Bước 2: Xác định tên thư mục đích (mặc định là phần tên repo sau dấu `/`), chặn ký tự cấm và báo lỗi 409 nếu thư mục đích đã tồn tại.
+     *   - Bước 3: Kiểm tra đã có phiên đăng nhập GitHub chưa (chưa thì báo lỗi 401).
+     *   - Bước 4: Ưu tiên chạy `gh repo clone` với timeout 120 giây; nếu máy không cài `gh` thì dùng `$this->gitRunner->run(['clone', ...])` làm phương án dự phòng.
+     *   - Bước 5: Trả về đường dẫn chuẩn hóa (`realpath`) và nội dung nhật ký lệnh.
      *
      * @return array{repo: string, path: string, output: string}
      */
@@ -127,13 +152,15 @@ final class CloneGitHubRepository
     }
 
     /**
-     * Làm gì: Kiểm tra và làm sạch định danh kho theo chuẩn owner/repo để ngăn thông tin đưa vào độc hại.
-     * Cách làm:
-     * 1. Cắt khoảng trắng và tách chuỗi theo dấu /.
-     * 2. Đảm bảo có đúng 2 phần, chỉ chứa chữ/số/., _, -, không phải. hay.., và không bắt đầu bằng dấu - (tránh bị lệnh CLI hiểu nhầm là tùy chọn --flag).
-     * 3. Nếu hợp lệ thì đưa ra kết quả kho; ngược lại báo lỗi 400 kèm ví dụ minh họa.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * Chức năng: Kiểm tra và làm sạch định danh repository theo chuẩn `owner/repo` để ngăn tham số độc hại.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$repo` (chuỗi cần kiểm tra).
+     *   - Đầu ra: Chuỗi `owner/repo` hợp lệ đã cắt khoảng trắng; nếu sai ném `GitHubException` mã 400.
+     * Gọi đến đâu: `GitHubException`.
+     * Cách hoạt động:
+     *   - Bước 1: Cắt khoảng trắng và tách chuỗi theo dấu `/`.
+     *   - Bước 2: Đảm bảo có đúng 2 phần, chỉ chứa chữ/số/`.`, `_`, `-`, không phải `.` hay `..`, và không bắt đầu bằng dấu `-` (tránh bị lệnh CLI hiểu nhầm là tùy chọn `--flag`).
+     *   - Bước 3: Nếu hợp lệ thì trả về `$repo`; ngược lại báo lỗi 400 kèm ví dụ minh họa.
      */
     public static function assertRepoSlug(string $repo): string
     {

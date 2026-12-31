@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = fs.readFileSync('frontend/public/code-analysis/workspace/main.js', 'utf8');
+const source = fs.readFileSync('frontend/public/analysis/main.js', 'utf8');
 const start = source.indexOf('function ensureGraphStats(');
 const end = source.indexOf('function renderLangChips(', start);
 const context = vm.createContext({});

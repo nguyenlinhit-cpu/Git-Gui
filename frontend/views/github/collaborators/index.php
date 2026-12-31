@@ -1,8 +1,25 @@
 <?php
-/**
- * Làm gì: Hiển thị người cộng tác và biểu mẫu gửi hoặc hủy lời mời vào kho.
+/*
+ * ============================================================================
+ * FILE: frontend/views/github/collaborators/index.php
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Cung cấp giao diện quản lý cộng tác viên (Collaborators) của một kho GitHub:
+ *   mời thêm người dùng mới theo GitHub username, lọc danh sách cộng tác viên
+ *   hiện tại và các lời mời đang chờ chấp nhận (Pending invitations), cùng hộp
+ *   thoại xác nhận trước khi gỡ quyền hoặc hủy lời mời.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được nhúng vào `#view-github` trong `frontend/views/workspace.php`.
+ *   - Được điều khiển bởi `frontend/public/github/collaborators/manage-collaborators.js`
+ *     và trang trí bởi `frontend/public/github/collaborators/collaborators.css`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   Panel `#gh-collaborators-panel` mặc định ẩn; khi người dùng chọn mục
+ *   "Collaborators" trong menu "Manage ▾" của kho GitHub, panel hiện ra và tải
+ *   danh sách thành viên + lời mời đang chờ.
+ * ============================================================================
  */
-
 ?>
 <?php /* Panel quản lý Collaborators: tiêu đề, form mời thành viên mới, thanh lọc và 2 danh sách (Thành viên & Lời mời chờ) */ ?>
 <section id="gh-collaborators-panel" class="gh-collaborators" aria-labelledby="gh-collaborators-title" hidden>

@@ -1,0 +1,28 @@
+/*
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE (forks/forks.css)
+ * ============================================================================
+ * - Định kiểu riêng cho màn hình "Tạo Fork repository" (hộp chọn chủ sở hữu
+ *   đích, ô tích chọn sao chép nhánh mặc định, hàng nút kiểm tra/mở fork và
+ *   khung cảnh báo màu vàng).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được nạp cùng giao diện GitHub và tạo kiểu cho bảng `#gh-fork-panel` do
+ *   `forks/create-fork.js` điều khiển (kế thừa thêm bố cục chung từ form tạo repo).
+ * - Dùng các biến chủ đề chung: `--panel`, `--text`, `--border`, `--warn`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * - Đặt kiểu dropdown chủ sở hữu đích, căn hàng ngang cho checkbox nhánh mặc
+ *   định và các nút chờ, tô màu cảnh báo và cho phép ngắt dòng tên repo nguồn dài.
+ * ============================================================================
+ */
+
+/* --- 1. Dropdown chọn chủ sở hữu đích và ô tích chọn nhánh mặc định --- */
+.gh-fork #gh-fork-owner { display:block; margin-top:6px; min-width:180px; max-width:100%; padding:7px 10px; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; }
+.gh-fork label.gh-fork-branch { display:flex; align-items:center; gap:8px; margin-top:18px; }
+.gh-fork .gh-fork-branch input { width:auto; margin:0; }
+
+/* --- 2. Hàng nút chờ kiểm tra/mở fork, cảnh báo và ngắt dòng tên repo nguồn --- */
+.gh-fork-pending-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.gh-fork #gh-fork-warning { color:var(--warn); border-color:var(--warn); }
+.gh-fork #gh-fork-source { overflow-wrap:anywhere; }

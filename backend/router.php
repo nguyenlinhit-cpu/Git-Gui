@@ -1,30 +1,58 @@
 <?php
-/**
- * Làm gì: Nhận yêu cầu từ giao diện, kiểm tra an toàn và gửi kết quả hoặc lỗi cho đúng chức năng.
- * Dùng đến:
- * - backend/src/Http/ApiController.php: chuyển yêu cầu từ giao diện đến đúng nhóm Git, GitHub, phân tích mã nguồn hoặc chọn thư mục.
- * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
- * - backend/src/Http/RequestGuard.php: chặn yêu cầu đến từ trang lạ hoặc gửi sai loại dữ liệu.
- * - backend/src/Git/GitLocator.php: tìm chương trình Git chạy được và ưu tiên bản đã có trên máy.
- * - backend/src/Machine/Directories/PathGuard.php: giới hạn các thư mục mà ứng dụng được phép đọc hoặc thay đổi.
- * - backend/src/Git/GitRunner.php: chạy Git, thu kết quả và dừng tác vụ nếu chờ quá lâu.
- * - backend/src/GitHub/Auth/AuthenticateGitHub.php: quản lý đăng nhập, đăng xuất và thông tin tài khoản GitHub đang dùng.
- * - backend/src/Http/JsonResponse.php: gửi kết quả hoặc lỗi cho giao diện dưới dạng JSON (văn bản dữ liệu có cấu trúc).
- * - backend/src/Http/HttpException.php: giữ nội dung lỗi và mã kết quả để báo lại cho giao diện.
- * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
- * - backend/src/Machine/Directories/DirectoryException.php: giữ thông báo lỗi khi không thể truy cập thư mục được chọn.
- */
-
-
-
 
 declare(strict_types=1);
 
-
+/*
+ * ============================================================================
+ * TỔNG QUAN FILE: backend/router.php
+ * ============================================================================
+ *
+ * CHỨC NĂNG CỦA FILE:
+ *   Đây là "cửa chính" (lễ tân) của toàn bộ máy chủ PHP (backend).
+ *   Hãy tưởng tượng ứng dụng như một nhà hàng:
+ *     - Trình duyệt (giao diện web bạn bấm nút) là KHÁCH gửi yêu cầu (HTTP request).
+ *     - File `router.php` này là LỄ TÂN: đón mọi yêu cầu, phân loại xem khách xin xem
+ *       file tĩnh (HTML/CSS/JS/ảnh) hay gọi API xử lý dữ liệu (`/api/...`), kiểm tra
+ *       an ninh, giao việc cho đúng nhân viên, rồi đóng gói kết quả (JSON hoặc file tải về)
+ *       trả lại cho khách.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được gọi bởi: Máy chủ PHP tích hợp (`php -S ... -t frontend backend/router.php`)
+ *     cho MỌI đường dẫn mà trình duyệt truy cập.
+ *   - Gọi tới:
+ *     + `vendor/autoload.php` (tự động nạp các class PHP theo chuẩn Composer).
+ *     + `backend/config/app.php` (đọc bảng cấu hình).
+ *     + `App\Http\ApiController::ROUTES` và các hàm action tương ứng trên `ApiController`.
+ *     + `App\Http\Request::fromGlobals()` (đóng gói yêu cầu HTTP).
+ *     + `App\Http\RequestGuard::check()` (kiểm tra bảo mật Host/Origin/Content-Type).
+ *     + `App\Machine\Directories\PathGuard::fromConfig()` (hàng rào giới hạn thư mục).
+ *     + `App\Git\GitLocator`, `App\Git\GitRunner` (tìm và chạy lệnh Git).
+ *     + `App\GitHub\AuthenticateGitHub` (xác thực tài khoản GitHub).
+ *     + `App\Http\JsonResponse::send()` (gửi dữ liệu JSON chuẩn UTF-8 về trình duyệt).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   1. Nạp autoload của Composer để PHP biết cách tìm mọi class trong `src/`.
+ *   2. Lấy đường dẫn URL người dùng gọi, tra trong bảng `ApiController::ROUTES`:
+ *      - Nếu KHÔNG có trong bảng API -> trả `false` để máy chủ PHP tự gửi file tĩnh
+ *        trong thư mục `frontend/` (như `index.html`, `app.js`, file `.css`).
+ *      - Nếu CÓ trong bảng API -> xác định giới hạn dung lượng dữ liệu gửi lên (32 MB cho
+ *        API phân tích mã nguồn, 1 MB cho các API còn lại) và tạo đối tượng `Request`.
+ *   3. Đọc cấu hình từ `backend/config/app.php`.
+ *   4. Trong khối `try`:
+ *      - Cho `RequestGuard` kiểm tra an toàn yêu cầu.
+ *      - Khởi tạo `GitLocator`, `PathGuard`, `GitRunner`, `AuthenticateGitHub`, và `ApiController`.
+ *      - Gọi động đúng phương thức xử lý (`$controller->{$action}()`).
+ *      - Nếu kết quả chứa khóa `__binary` (như tải file ZIP từ GitHub) -> đặt header tải file
+ *        và xuất trực tiếp dữ liệu nhị phân. Ngược lại -> gửi JSON kèm `'ok' => true`.
+ *   5. Nếu có lỗi ở bất kỳ bước nào, các khối `catch` sẽ phân loại lỗi (`HttpException`,
+ *      `GitHubException`, `GitException | DirectoryException`, hoặc lỗi bất ngờ `\Throwable`)
+ *      và trả về JSON báo lỗi rõ ràng với mã trạng thái HTTP phù hợp.
+ * ============================================================================
+ */
 use App\Git\GitException;
 use App\Git\GitLocator;
 use App\Git\GitRunner;
-use App\GitHub\Auth\AuthenticateGitHub;
+use App\GitHub\AuthenticateGitHub;
 use App\GitHub\GitHubException;
 use App\Http\ApiController;
 use App\Http\HttpException;

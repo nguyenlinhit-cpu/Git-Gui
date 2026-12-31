@@ -37,14 +37,14 @@ const context=vm.createContext({ $, URLSearchParams, console,
     }
 });
 const run=code=>vm.runInContext(code,context);
-run(require('./helpers/read-github-workspace.cjs')());
+run(fs.readFileSync('frontend/public/github/manage-github.js','utf8'));
 run(fs.readFileSync('frontend/public/github/discovery/find-github.js','utf8'));
 const ev=key=>({key,preventDefault(){this.prevented=true;}});
 const search=async(value,submit=false)=>{$('gh-repos-filter').value=value;await run(`searchGitHub(${submit})`);};
 (async()=>{
     assert.equal($('gh-discovery-submit').disabled,true);
     run('ghAuthenticated=true;syncGitHubDiscovery();');
-    const template=fs.readFileSync('frontend/views/github/workspace.php','utf8');
+    const template=fs.readFileSync('frontend/views/workspace.php','utf8');
     assert.equal((template.match(/id="gh-repos-filter"/g)||[]).length,1);
     assert.ok(!template.includes('gh-repos-list-filter'));
     run("ghRepos=[{name:'mine',fullName:'viewer/mine',private:false}];renderGitHubRepos()");

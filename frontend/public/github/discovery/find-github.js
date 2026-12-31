@@ -1,14 +1,39 @@
-/**
- * Làm gì: Gợi ý kho và tài khoản GitHub khi tìm kiếm, đồng thời mở đúng kết quả được chọn.
- * Dùng đến:
- * - frontend/public/github/repositories/list-repositories.js: hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
- * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
- * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
- * - backend/src/Http/GitHub/Discovery/DiscoveryController.php: nhận yêu cầu tìm kho, tìm tài khoản và xem trang cá nhân GitHub.
- */
 'use strict';
 
-
+/**
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE (discovery/find-github.js)
+ * ============================================================================
+ * - Biến ô lọc repository (`#gh-repos-filter`) thành thanh tìm kiếm thông minh
+ *   trên toàn bộ GitHub: vừa lọc danh sách repo hiện tại, vừa gợi ý tài khoản
+ *   (`@username`), tổ chức và kho lưu trữ công khai (`owner/repo`) từ khắp
+ *   GitHub, đồng thời cho phép mở xem hồ sơ (profile) và phân trang danh sách
+ *   repo công khai của bất kỳ tài khoản/tổ chức nào.
+ * - Hình dung đơn giản: Giống thanh tìm kiếm trên đỉnh trang GitHub có bảng
+ *   gợi ý thả xuống khi gõ, có bộ nhớ đệm (cache) 10 từ khóa gần nhất để tìm
+ *   lại tức thì, và có nút "Xem thêm" để tải tiếp các trang repo của người khác.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được gọi từ `manage-github.js`: `closeGitHubSuggestions()`,
+ *   `syncGitHubDiscovery()`, `resetGitHubDiscovery()`, `loadGitHubProfile()`.
+ * - Gọi lại các hàm và biến toàn cục trong `manage-github.js`:
+ *   `showGitHubReposList()`, `renderGitHubRepos()`, `openGitHubRepo()`,
+ *   `loadGitHubRepos()`, `ghAuthenticated`, `ghProfile`, `ghRepos`,
+ *   `ghReposLoaded`, `ghReposSeq`.
+ * - Gọi API backend:
+ *   + `GET /api/github/discover?q=...` để tìm tài khoản và repository trên GitHub.
+ *   + `GET /api/github/profile?login=...&page=...` để tải hồ sơ và từng trang repo công khai của một tài khoản.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. Khi người dùng gõ vào `#gh-repos-filter`, lọc danh sách hiện có ngay lập
+ *    tức và chờ 600ms (debounce) rồi gọi `searchGitHub()` để hiển thị popup gợi ý.
+ * 2. Người dùng có thể dùng phím mũi tên Lên/Xuống + Enter hoặc bấm chuột chọn
+ *    một gợi ý -> nếu là repo thì mở thẳng chi tiết repo, nếu là tài khoản thì
+ *    gọi `loadGitHubProfile()` để xem thông tin hồ sơ và các repo công khai.
+ * 3. Khi bấm "Quay lại repo của tôi" (`#gh-profile-back`), xóa chế độ xem hồ sơ
+ *    và tải lại danh sách repository của chính người dùng.
+ * ============================================================================
+ */
 
 // Bộ hẹn giờ trễ (debounce 600ms) tránh gọi API tìm kiếm liên tục sau từng phím gõ.
 let ghSearchTimer = null;
@@ -22,12 +47,12 @@ let ghSearchSelected = -1;
 const ghSearchCache = new Map();
 
 /**
- * Làm gì: Đóng bảng gợi ý tìm kiếm và bỏ dòng đang chọn.
- * Cách làm:
- * 1. Ẩn bảng kết quả và đặt lại vị trí chọn.
- * 2. Cập nhật trạng thái ô tìm để bàn phím không trỏ vào gợi ý đã đóng.
- * Dùng đến:
- * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * Chức năng: Đóng popup gợi ý tìm kiếm GitHub, hủy hẹn giờ đang chờ và xóa trạng thái lựa chọn bàn phím.
+ * Đầu vào / Đầu ra: Không nhận tham số; ẩn `#gh-discovery-popup` và cập nhật thuộc tính ARIA trên `#gh-repos-filter`.
+ * Gọi đến đâu: Dùng `clearTimeout()` và thao tác DOM qua `$()`.
+ * Cách hoạt động:
+ *   - Bước 1: Hủy hẹn giờ tìm kiếm, tăng `ghSearchSeq` để hủy phản hồi mạng đang bay.
+ *   - Bước 2: Xóa mảng `ghSearchOptions`, đặt `ghSearchSelected = -1`, ẩn popup và xóa `aria-activedescendant`.
  */
 function closeGitHubSuggestions() {
     clearTimeout(ghSearchTimer);
@@ -40,7 +65,11 @@ function closeGitHubSuggestions() {
 }
 
 /**
- * Làm gì: Bật hoặc khóa ô tìm kiếm và nút tìm kiếm GitHub tùy theo trạng thái đã đăng nhập hay chưa.
+ * Chức năng: Bật hoặc khóa ô tìm kiếm và nút tìm kiếm GitHub tùy theo trạng thái đã đăng nhập hay chưa.
+ * Đầu vào / Đầu ra: Không có tham số; cập nhật thuộc tính `disabled` của `#gh-repos-filter` và `#gh-discovery-submit`.
+ * Gọi đến đâu: Đọc biến toàn cục `ghAuthenticated` và thao tác DOM qua `$()`.
+ * Cách hoạt động:
+ *   - Bước 1: Khóa cả ô nhập lẫn nút tìm khi `!ghAuthenticated`, mở lại khi đã đăng nhập.
  */
 function syncGitHubDiscovery() {
     $('gh-repos-filter').disabled = !ghAuthenticated;
@@ -48,12 +77,13 @@ function syncGitHubDiscovery() {
 }
 
 /**
- * Làm gì: Xóa kết quả tìm kiếm và tài khoản của lần xem trước.
- * Cách làm:
- * 1. Làm mất hiệu lực các yêu cầu cũ.
- * 2. Dọn gợi ý, thông tin tài khoản và các lựa chọn tìm kiếm.
- * Dùng đến:
- * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * Chức năng: Đặt lại toàn bộ tính năng khám phá/tìm kiếm GitHub (đóng popup, xóa cache, thoát chế độ xem hồ sơ người khác và khôi phục tiêu đề mặc định).
+ * Đầu vào / Đầu ra: Không nhận tham số; xóa `ghProfile`, xóa cache tìm kiếm và khôi phục giao diện danh sách repo của bản thân.
+ * Gọi đến đâu: Gọi `closeGitHubSuggestions()`, `syncGitHubDiscovery()` và thao tác DOM qua `$()`.
+ * Cách hoạt động:
+ *   - Bước 1: Đóng popup gợi ý, xóa bộ nhớ đệm `ghSearchCache` và tăng `ghReposSeq` để hủy request hồ sơ cũ.
+ *   - Bước 2: Đặt `ghProfile = null`, ẩn thẻ hồ sơ, nút quay lại, nút xem thêm và đặt lại tiêu đề + ô tìm kiếm.
+ *   - Bước 3: Gọi `syncGitHubDiscovery()` để đồng bộ trạng thái khóa/mở.
  */
 function resetGitHubDiscovery() {
     closeGitHubSuggestions();
@@ -70,12 +100,15 @@ function resetGitHubDiscovery() {
 }
 
 /**
- * Làm gì: Hiển thị thông tin công khai của tài khoản GitHub.
- * Cách làm:
- * 1. Dựng ảnh, tên và các thông tin mô tả có sẵn.
- * 2. Hiện các liên kết phù hợp và điều chỉnh nút quay về kho của mình.
- * Dùng đến:
- * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * Chức năng: Vẽ thẻ hồ sơ thông tin (ảnh đại diện, tên, `@login`, tiểu sử, công ty, vị trí, số repo công khai, người theo dõi) của tài khoản/tổ chức đang xem.
+ * Đầu vào / Đầu ra:
+ *   - Đầu vào: `user` (đối tượng thông tin người dùng/tổ chức từ API `/api/github/profile`).
+ *   - Đầu ra: Dựng DOM bên trong `#gh-profile` và hiển thị thẻ này.
+ * Gọi đến đâu: Thao tác DOM chuẩn qua `document.createElement()` và `$()`.
+ * Cách hoạt động:
+ *   - Bước 1: Xóa nội dung cũ trong `#gh-profile`.
+ *   - Bước 2: Nếu `avatarUrl` là đường dẫn `https://` hợp lệ thì thêm ảnh đại diện (tự ẩn nếu tải ảnh bị lỗi).
+ *   - Bước 3: Lần lượt tạo tên hiển thị, `@login` (kèm nhãn Tổ chức nếu là Organization), tiểu sử (nếu có) và dòng thông số phụ rồi hiện `#gh-profile`.
  */
 function renderGitHubProfile(user) {
     const box = $('gh-profile');
@@ -105,14 +138,17 @@ function renderGitHubProfile(user) {
 }
 
 /**
- * Làm gì: Tải thông tin tài khoản và các kho của tài khoản đó.
- * Cách làm:
- * 1. Ghi nhận tài khoản cần xem và gửi yêu cầu lấy hồ sơ.
- * 2. Bỏ kết quả đã cũ rồi hiển thị hồ sơ, danh sách kho hoặc lỗi.
- * Dùng đến:
- * - frontend/public/github/repositories/list-repositories.js: hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
- * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
- * - backend/src/Http/GitHub/Discovery/DiscoveryController.php: nhận yêu cầu tìm kho, tìm tài khoản và xem trang cá nhân GitHub.
+ * Chức năng: Tải hồ sơ và danh sách repository công khai của một tài khoản/tổ chức GitHub (hỗ trợ tải trang đầu hoặc nối thêm các trang tiếp theo).
+ * Đầu vào / Đầu ra:
+ *   - Đầu vào: `login` (tên đăng nhập GitHub cần xem), `append` (boolean — `false` để mở mới từ trang 1, `true` để tải trang kế tiếp).
+ *   - Đầu ra: Promise hoàn tất sau khi cập nhật `ghProfile`, `ghRepos`, vẽ thẻ hồ sơ và danh sách repository.
+ * Gọi đến đâu: Gọi API `GET /api/github/profile` qua `api()`, gọi `closeGitHubSuggestions()`, `showGitHubReposList()`, `renderGitHubProfile()`, `renderGitHubRepos()`, `hideMsg()`, `showMsg()`.
+ * Cách hoạt động:
+ *   - Bước 1: Kiểm tra đã đăng nhập; nếu là tải thêm (`append`) thì đảm bảo còn trang kế (`nextPage`) và không đang bận.
+ *   - Bước 2: Nếu mở hồ sơ mới (`!append`), quay về màn hình danh sách repo, khởi tạo `ghProfile`, xóa sạch `ghRepos`, đổi tiêu đề và hiện nút "Quay lại".
+ *   - Bước 3: Tăng `ghReposSeq`, khóa nút tải lại/xem thêm rồi gọi `/api/github/profile?login=...&page=...`.
+ *   - Bước 4: Kiểm tra kết quả còn khớp phiên `seq` và `ghProfile`, gộp danh sách repo và loại bỏ trùng lặp theo `fullName` bằng `Map`.
+ *   - Bước 5: Vẽ thẻ hồ sơ, vẽ danh sách repo, chỉ hiện nút "Xem thêm" nếu vẫn còn `nextPage`; nếu lỗi thì hiện thông báo lỗi.
  */
 async function loadGitHubProfile(login, append = false) {
     if (!ghAuthenticated || (append && (!ghProfile || ghProfile.busy || !ghProfile.nextPage))) return;
@@ -167,14 +203,14 @@ async function loadGitHubProfile(login, append = false) {
 }
 
 /**
- * Làm gì: Mở mục gợi ý mà người dùng vừa chọn (mở hồ sơ nếu là tài khoản/tổ chức, hoặc mở thẳng màn hình chi tiết nếu là kho).
- * Cách làm:
- * 1. Đóng popup gợi ý, xóa trắng ô tìm kiếm và vẽ lại danh sách hiện tại.
- * 2. Nếu kind === 'user' thì mở hồ sơ tài khoản đó; ngược lại tách owner/repo.
- * Dùng đến:
- * - frontend/public/github/repositories/list-repositories.js: hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
- * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
- * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * Chức năng: Mở mục gợi ý mà người dùng vừa chọn (mở hồ sơ nếu là tài khoản/tổ chức, hoặc mở thẳng màn hình chi tiết nếu là repository).
+ * Đầu vào / Đầu ra:
+ *   - Đầu vào: `option` (mục gợi ý có `kind: 'user' | 'repo'`, `login` hoặc `fullName` + `defaultBranch`).
+ *   - Đầu ra: Trả về Promise từ `loadGitHubProfile()` hoặc `openGitHubRepo()`.
+ * Gọi đến đâu: Gọi `closeGitHubSuggestions()`, `renderGitHubRepos()`, `loadGitHubProfile()`, `openGitHubRepo()`.
+ * Cách hoạt động:
+ *   - Bước 1: Đóng popup gợi ý, xóa trắng ô tìm kiếm và vẽ lại danh sách hiện tại.
+ *   - Bước 2: Nếu `kind === 'user'` thì mở hồ sơ tài khoản đó; ngược lại tách `owner/repo` và gọi `openGitHubRepo()`.
  */
 function openGitHubSuggestion(option) {
     closeGitHubSuggestions();
@@ -186,12 +222,14 @@ function openGitHubSuggestion(option) {
 }
 
 /**
- * Làm gì: Đánh dấu một gợi ý để người dùng chọn bằng bàn phím.
- * Cách làm:
- * 1. Giới hạn vị trí trong danh sách gợi ý hiện tại.
- * 2. Cập nhật hàng nổi bật và thông tin lựa chọn của ô tìm kiếm.
- * Dùng đến:
- * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * Chức năng: Tô sáng một mục gợi ý theo vị trí `index` khi người dùng di chuyển bằng phím mũi tên Lên/Xuống.
+ * Đầu vào / Đầu ra:
+ *   - Đầu vào: `index` (chỉ số của gợi ý cần chọn, hoặc `-1` để bỏ chọn).
+ *   - Đầu ra: Cập nhật `ghSearchSelected`, `aria-selected`, `aria-activedescendant` và cuộn mục đó vào vùng nhìn thấy.
+ * Gọi đến đâu: Thao tác DOM qua `$()` và `scrollIntoView()`.
+ * Cách hoạt động:
+ *   - Bước 1: Cập nhật `ghSearchSelected` và đặt `aria-selected="true"` cho đúng mục tại `index`.
+ *   - Bước 2: Nếu `index >= 0`, gắn `aria-activedescendant` cho ô tìm kiếm và cuộn mượt tới mục đang chọn; ngược lại gỡ thuộc tính này.
  */
 function highlightGitHubSuggestion(index) {
     ghSearchSelected = index;
@@ -204,13 +242,18 @@ function highlightGitHubSuggestion(index) {
 }
 
 /**
- * Làm gì: Tìm kho hoặc tài khoản GitHub theo nội dung người dùng nhập.
- * Cách làm:
- * 1. Đọc nội dung tìm kiếm và chuẩn bị yêu cầu tương ứng.
- * 2. Gửi yêu cầu, bỏ phản hồi cũ rồi hiện kết quả hoặc lỗi.
- * Dùng đến:
- * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
- * - backend/src/Http/GitHub/Discovery/DiscoveryController.php: nhận yêu cầu tìm kho, tìm tài khoản và xem trang cá nhân GitHub.
+ * Chức năng: Gửi truy vấn tìm tài khoản và repository trên toàn GitHub (có bộ nhớ đệm 10 từ khóa) rồi vẽ danh sách gợi ý hoặc mở thẳng kết quả khớp duy nhất khi bấm Submit.
+ * Đầu vào / Đầu ra:
+ *   - Đầu vào: `submit` (boolean — `false` khi đang gõ tự động gợi ý, `true` khi người dùng nhấn Enter/nút Tìm).
+ *   - Đầu ra: Promise hoàn tất sau khi hiển thị danh sách gợi ý trong `#gh-discovery-popup` (hoặc điều hướng thẳng tới mục khớp chính xác).
+ * Gọi đến đâu: Gọi API `GET /api/github/discover` qua `api()`, gọi `closeGitHubSuggestions()`, `openGitHubSuggestion()`.
+ * Cách hoạt động:
+ *   - Bước 1: Hủy bộ hẹn giờ cũ; đóng popup nếu chưa đăng nhập, từ khóa trống hoặc đang gõ tự động mà ngắn hơn 2 ký tự.
+ *   - Bước 2: Tăng `ghSearchSeq`, hiện trạng thái "Đang tìm trên GitHub…".
+ *   - Bước 3: Tra bộ nhớ đệm `ghSearchCache`; nếu chưa có thì gọi `/api/github/discover?q=...` và lưu vào cache (giới hạn 10 mục theo cơ chế FIFO).
+ *   - Bước 4: Sắp xếp ưu tiên kết quả: tài khoản khớp tên chính xác -> các repository -> các tài khoản còn lại.
+ *   - Bước 5: Nếu người dùng bấm Submit (`submit = true`) và có đúng 1 đích khớp rõ ràng (`data.target`, hoặc khớp duy nhất user/repo) thì mở thẳng luôn không cần chọn lại.
+ *   - Bước 6: Dựng các nút gợi ý (kèm huy hiệu Repo / Tổ chức / Tài khoản và mô tả ngắn) trong `#gh-discovery-options`; nếu lỗi thì hiển thị thông báo lỗi.
  */
 async function searchGitHub(submit = false) {
     clearTimeout(ghSearchTimer);

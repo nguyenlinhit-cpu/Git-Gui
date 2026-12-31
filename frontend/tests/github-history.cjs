@@ -57,7 +57,7 @@ const context=vm.createContext({$,URLSearchParams,IntersectionObserver:Observer,
         throw Error('Unexpected request '+url);
     }
 });
-vm.runInContext(fs.readFileSync('frontend/public/git/files/browse-files.js','utf8'),context);
+vm.runInContext(fs.readFileSync('frontend/public/files/browse-files.js','utf8'),context);
 for(const file of ['read-history','commit-checks','commit-detail','commit-files'])vm.runInContext(fs.readFileSync('frontend/public/github/history/'+file+'.js','utf8'),context);
 const run=code=>vm.runInContext(code,context);const tick=()=>new Promise(setImmediate);const historyRequests=()=>requests.filter(url=>url.startsWith('/api/github/commits?'));
 $('gh-detail-branch').replaceChildren({value:'main',textContent:'main'});

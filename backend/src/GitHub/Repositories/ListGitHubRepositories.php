@@ -1,26 +1,45 @@
 <?php
-/**
- * Làm gì: Liệt kê kho GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đến GitHub.
- * Dùng đến:
- * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
- * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
- * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
- * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
- */
-
 
 declare(strict_types=1);
 
-
+/*
+ * ============================================================================
+ * TỔNG QUAN FILE: Repositories/ListGitHubRepositories.php
+ * ============================================================================
+ *
+ * 1. CHỨC NĂNG CỦA FILE:
+ *    - Lấy danh sách các kho lưu trữ (repository) GitHub của tài khoản đã đăng nhập
+ *      và chuẩn hóa về một cấu trúc thống nhất (`nameWithOwner`, `description`, `url`,
+ *      `isPrivate`, `isFork`, `defaultBranch`, `updatedAt`).
+ *    - Hỗ trợ đồng thời cả hai nguồn dữ liệu: lệnh `gh repo list --json ...` (khi dùng
+ *      phiên GitHub CLI) và GitHub REST API `/user/repos` (khi dùng token trực tiếp).
+ *
+ * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *    - Thuộc nhóm dịch vụ thao tác kho lưu trữ `App\GitHub\Repositories`.
+ *    - Gọi tới:
+ *      + `App\GitHub\GitHubSessionStore::loadToken()` & `path()`: kiểm tra đăng nhập và đọc token.
+ *      + `App\GitHub\GitHubCliClient::isAuthenticated()` & `run()`: chạy `gh repo list`.
+ *      + `App\GitHub\GitHubApiClient::requestJson()`: gọi `GET /user/repos` khi không dùng `gh-cli`.
+ *      + `App\GitHub\GitHubException`: báo lỗi 400 (limit sai), 401 (chưa đăng nhập / hết hạn), 502 (lỗi dữ liệu).
+ *
+ * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *    - Bước 1: Kiểm tra tham số số lượng `$limit` nằm trong khoảng 1–100 và kiểm tra phiên đăng nhập.
+ *    - Bước 2: Nếu phiên là `gh-cli`, xác nhận CLI còn hiệu lực, chạy `gh repo list --json ...`
+ *      và phân tích bằng `self::parseCliJson()`.
+ *    - Bước 3: Nếu dùng token thường, gọi REST API `/user/repos` và chuẩn hóa bằng `self::parseApiItems()`.
+ * ============================================================================
+ */
 
 namespace App\GitHub\Repositories;
 
-use App\GitHub\Api\GitHubApiClient;
-use App\GitHub\Api\GitHubCliClient;
+use App\GitHub\GitHubApiClient;
+use App\GitHub\GitHubCliClient;
 use App\GitHub\GitHubException;
-use App\GitHub\Auth\GitHubSessionStore;
+use App\GitHub\GitHubSessionStore;
 
-
+/**
+ * Lấy danh sách repository GitHub của tài khoản đã đăng nhập trong Git GUI.
+ */
 final class ListGitHubRepositories
 {
     private readonly GitHubSessionStore $store;
@@ -28,14 +47,13 @@ final class ListGitHubRepositories
     private readonly GitHubApiClient $api;
 
     /**
-     * Làm gì: Chuẩn bị các phần hỗ trợ để liệt kê kho GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đến GitHub.
-     * Cách làm:
-     * 1. Nhận và giữ những thông tin hoặc phần hỗ trợ được nơi gọi cung cấp.
-     * 2. Chuẩn bị trạng thái ban đầu để các lần xử lý sau dùng chung.
-     * Dùng đến:
-     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
-     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
-     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * Chức năng: Khởi tạo dịch vụ lấy danh sách repository với bộ lưu phiên, CLI client và API client.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$store` (tùy chọn), `$cli` (tùy chọn), `$api` (tùy chọn).
+     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `ListGitHubRepositories`).
+     * Gọi đến đâu: Khởi tạo mặc định `GitHubSessionStore`, `GitHubCliClient`, `GitHubApiClient` và gọi `$this->store->path()`.
+     * Cách hoạt động:
+     *   - Nếu không truyền các đối tượng phụ thuộc từ ngoài thì tự tạo bản mặc định với cùng thư mục cấu hình phiên.
      */
     public function __construct(
         ?GitHubSessionStore $store = null,
@@ -48,25 +66,25 @@ final class ListGitHubRepositories
     }
 
     /**
-     * Làm gì: Liệt kê kho GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đến GitHub.
-     * Cách làm:
-     * 1. Xác định kho và những thông tin cần xử lý.
-     * 2. Liệt kê kho GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đến GitHub.
-     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
-     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
-     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * Chức năng: Lấy tối đa `$limit` repository gần đây của tài khoản GitHub đang đăng nhập.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$limit` (số lượng repository muốn lấy, từ 1 đến 100, mặc định 30).
+     *   - Đầu ra: Danh sách các mảng repo chuẩn hóa (`nameWithOwner`, `description`, `url`, `isPrivate`, `isFork`, `defaultBranch`, `updatedAt`).
+     * Gọi đến đâu: `$this->store->loadToken()`, `$this->cli->isAuthenticated()`, `$this->cli->run()` (`gh repo list`),
+     *   `self::parseCliJson()`, `$this->api->requestJson()`, `self::parseApiItems()`, `GitHubException`.
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra `$limit` hợp lệ (1..100) và đảm bảo đã có token phiên (chưa đăng nhập -> lỗi 401).
+     *   - Bước 2: Nếu phiên là `'gh-cli'`: kiểm tra `isAuthenticated()`, chạy `gh repo list --limit <limit> --json ...`, kiểm tra mã thoát và chuyển sang `parseCliJson()`.
+     *   - Bước 3: Nếu phiên là token trực tiếp: gọi `GET /user/repos` sắp xếp theo cập nhật mới nhất và chuyển sang `parseApiItems()`.
      *
      * @return list<array{
-     * nameWithOwner: string,
-     * description: string,
-     * url: string,
-     * isPrivate: bool,
-     * isFork: bool,
-     * defaultBranch: ?string,
-     * updatedAt: ?string
+     *   nameWithOwner: string,
+     *   description: string,
+     *   url: string,
+     *   isPrivate: bool,
+     *   isFork: bool,
+     *   defaultBranch: ?string,
+     *   updatedAt: ?string
      * }>
      */
     public function run(int $limit = 30): array
@@ -102,31 +120,33 @@ final class ListGitHubRepositories
         }
 
         // Nhánh 2: Phiên đăng nhập bằng OAuth token / PAT -> gọi thẳng REST API `/user/repos`.
-        $items = $this->api->getJson(
-            $token,
+        $items = $this->api->requestJson(
+            'GET',
             "/user/repos?sort=updated&per_page={$limit}&affiliation=owner,collaborator,organization_member",
+            $token,
         );
 
         return self::parseApiItems($items);
     }
 
     /**
-     * Làm gì: Đọc danh sách kho do chương trình gh đưa ra.
-     * Cách làm:
-     * 1. Đọc nội dung nhận được theo dạng dữ liệu có tên và giá trị.
-     * 2. Kiểm tra từng kho rồi lấy tên, địa chỉ, quyền xem và nhánh mặc định.
-     * 3. Gom danh sách để hiển thị giống cách đọc trực tiếp từ GitHub.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * Chức năng: Phân tích chuỗi JSON trả về từ lệnh `gh repo list --json ...` thành danh sách repo chuẩn hóa.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$json` (chuỗi JSON thô từ stdout của lệnh `gh`).
+     *   - Đầu ra: Danh sách các bản ghi repo đã chuẩn hóa trường dữ liệu.
+     * Gọi đến đâu: `json_decode()`, `GitHubException`.
+     * Cách hoạt động:
+     *   - Bước 1: Giải mã JSON; nếu không phải mảng hợp lệ thì báo lỗi 502.
+     *   - Bước 2: Duyệt từng phần tử, bỏ qua mục thiếu `nameWithOwner` hoặc `url`, trích xuất `defaultBranchRef.name` thành `defaultBranch` rồi trả về danh sách sạch.
      *
      * @return list<array{
-     * nameWithOwner: string,
-     * description: string,
-     * url: string,
-     * isPrivate: bool,
-     * isFork: bool,
-     * defaultBranch: ?string,
-     * updatedAt: ?string
+     *   nameWithOwner: string,
+     *   description: string,
+     *   url: string,
+     *   isPrivate: bool,
+     *   isFork: bool,
+     *   defaultBranch: ?string,
+     *   updatedAt: ?string
      * }>
      */
     public static function parseCliJson(string $json): array
@@ -161,21 +181,23 @@ final class ListGitHubRepositories
     }
 
     /**
-     * Làm gì: Gom các kho đọc trực tiếp từ GitHub thành danh sách để hiển thị.
-     * Cách làm:
-     * 1. Đi qua các kho trong dữ liệu nhận được.
-     * 2. Giữ các thông tin cần dùng và bỏ mục thiếu thông tin nhận diện.
-     * 3. Đưa danh sách về cùng cách ghi với kết quả của gh.
+     * Chức năng: Chuyển đổi mảng kết quả từ GitHub REST API (`/user/repos`) sang cùng cấu trúc đầu ra như `parseCliJson()`.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$items` (mảng bản ghi thô từ REST API).
+     *   - Đầu ra: Danh sách các bản ghi repo đã chuẩn hóa (ánh xạ `full_name` -> `nameWithOwner`, `html_url` -> `url`, `private` -> `isPrivate`, ...).
+     * Gọi đến đâu: Không gọi hàm ngoài.
+     * Cách hoạt động:
+     *   - Duyệt từng phần tử trong `$items`, bỏ qua mục thiếu `full_name` hoặc `html_url`, đổi tên khóa từ `snake_case` sang định dạng thống nhất rồi trả về.
      *
      * @param array<mixed> $items
      * @return list<array{
-     * nameWithOwner: string,
-     * description: string,
-     * url: string,
-     * isPrivate: bool,
-     * isFork: bool,
-     * defaultBranch: ?string,
-     * updatedAt: ?string
+     *   nameWithOwner: string,
+     *   description: string,
+     *   url: string,
+     *   isPrivate: bool,
+     *   isFork: bool,
+     *   defaultBranch: ?string,
+     *   updatedAt: ?string
      * }>
      */
     public static function parseApiItems(array $items): array

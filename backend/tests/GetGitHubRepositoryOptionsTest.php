@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use App\GitHub\Repository\GetGitHubRepositoryOptions;
-use App\GitHub\Api\GitHubApiClient;
-use App\GitHub\Auth\GitHubSessionStore;
+use App\GitHub\GetGitHubRepositoryOptions;
+use App\GitHub\GitHubApiClient;
+use App\GitHub\GitHubSessionStore;
 use App\GitHub\GitHubException;
 use PHPUnit\Framework\TestCase;
 

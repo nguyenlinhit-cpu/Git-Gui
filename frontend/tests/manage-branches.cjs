@@ -42,9 +42,9 @@ const context=vm.createContext({$,document:{createElement:()=>new Element()},URL
         throw Error('Unexpected API');
     },
 });
-const picker=fs.readFileSync('frontend/public/github/branches/branch-picker.js','utf8');
+const picker=fs.readFileSync('frontend/public/github/branch-picker.js','utf8');
 vm.runInContext(picker.slice(picker.indexOf('function branchSearchText('),picker.indexOf('function createGitHubBranchPicker(')),context);
-vm.runInContext(fs.readFileSync('frontend/public/github/branches/manage-branches.js','utf8'),context);
+vm.runInContext(fs.readFileSync('frontend/public/github/manage-branches.js','utf8'),context);
 const event={preventDefault(){}};
 const tick=()=>new Promise(setImmediate);
 const row=name=>$('gh-branches-list').children.find(item=>item.children[0]?.textContent===name);

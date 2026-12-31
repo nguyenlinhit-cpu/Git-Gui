@@ -16,7 +16,7 @@ const context=vm.createContext({$,URLSearchParams,ghDetailSeq:1,async api(url){
     if(fail) throw Error('Network failed');
     return {file:{isBinary:false,content:'MIT License\n<text stays literal>'}};
 }});
-vm.runInContext(fs.readFileSync('frontend/public/github/repository/repository-documents.js','utf8'),context);
+vm.runInContext(fs.readFileSync('frontend/public/github/repository-documents.js','utf8'),context);
 const render=data=>{context.data=data;vm.runInContext('renderGitHubDocuments(data)',context);};
 const data={repository:{owner:'owner',name:'repo'},branch:'feature/test',path:'',readme:{content:'# README'},entries:[{name:'LICENSE.md',path:'LICENSE.md',type:'file'}]};
 (async()=>{
@@ -65,7 +65,7 @@ const data={repository:{owner:'owner',name:'repo'},branch:'feature/test',path:''
     assert.equal($('gh-detail-license-body').hidden,false);
     assert.match($('gh-detail-license-body').textContent,/MIT License/);
     const legacy = vm.createContext({$:id=>id.includes('-tab') ? null : $(id), URLSearchParams, ghDetailSeq:1, data});
-    vm.runInContext(fs.readFileSync('frontend/public/github/repository/repository-documents.js','utf8'),legacy);
+    vm.runInContext(fs.readFileSync('frontend/public/github/repository-documents.js','utf8'),legacy);
     vm.runInContext('renderGitHubDocuments(data)',legacy);
     assert.equal($('gh-detail-readme-body').textContent,'# README');
     assert.equal($('gh-detail-readme-card').hidden,false);

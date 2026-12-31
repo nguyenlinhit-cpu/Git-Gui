@@ -11,7 +11,7 @@
 #   - Biên dịch phần vỏ Desktop từ thư mục `../src-tauri` (Rust + Tauri + GTK3 + WebKitGTK).
 #   - Đóng gói mã nguồn từ `../backend`, `../frontend`, `../desktop/router.php`, `../composer.json`.
 #   - Khi kiểm tra sau cài đặt (`installCheckPhase`), gọi trực tiếp các class PHP thật:
-#     `\App\GitHub\Forks\CreateFork`, `\App\Git\GitLocator`, `\App\GitHub\Api\GitHubCliClient`.
+#     `\App\GitHub\Forks\CreateFork`, `\App\Git\GitLocator`, `\App\GitHub\GitHubCliClient`.
 #
 # CÁCH HOẠT ĐỘNG TỔNG QUAN:
 #   - Bước 1 (`native`): Biên dịch mã Rust trong `src-tauri` ra file thực thi `git-gui-desktop`.
@@ -170,7 +170,7 @@ pkgs.stdenvNoCC.mkDerivation {
   # - Chức năng: Xác minh gói tạo ra không bị thiếu thành phần nào và logic chọn `git`/`gh` hoạt động đúng.
   # - Đầu vào / Đầu ra: Chạy trực tiếp các file trong `$out`; nếu bất kỳ bước nào thất bại thì hủy bản build.
   # - Gọi đến đâu: `runtime/git/git`, `runtime/bin/gh`, `runtime/php`, `\App\GitHub\Forks\CreateFork`,
-  #                `\App\Git\GitLocator`, `\App\GitHub\Api\GitHubCliClient`.
+  #                `\App\Git\GitLocator`, `\App\GitHub\GitHubCliClient`.
   # - Cách hoạt động:
   #   Bước 1: Chạy `--version` với `git` và `gh` nhúng để đảm bảo chúng chạy được.
   #   Bước 2: Chạy đoạn PHP kiểm tra autoload Composer, hàm `filter_var`, extension `curl`,
@@ -189,9 +189,6 @@ pkgs.stdenvNoCC.mkDerivation {
       -r '
         require $argv[1];
         if (!class_exists(\App\GitHub\Forks\CreateFork::class) || !function_exists("filter_var") || !extension_loaded("curl")) exit(1);
-        if (count(\App\Http\ApiController::ROUTES) !== 65
-            || !class_exists(\App\CodeAnalysis\Export\BuildWebExportService::class)
-            || !class_exists(\App\GitHub\Repository\ReadGitHubRepository::class)) exit(1);
         $bundledGit = $argv[2];
         $bundledGh = $argv[3];
         $fakeDir = sys_get_temp_dir() . "/git-gui-nix-check-" . bin2hex(random_bytes(4));
@@ -210,7 +207,7 @@ pkgs.stdenvNoCC.mkDerivation {
                 fwrite(STDERR, "Expected user git in PATH to take precedence.\n");
                 exit(1);
             }
-            $cli = new \App\GitHub\Api\GitHubCliClient();
+            $cli = new \App\GitHub\GitHubCliClient();
             if ($cli->binaryPath() !== $fakeDir . "/gh") {
                 fwrite(STDERR, "Expected user gh in PATH to take precedence, got: " . var_export($cli->binaryPath(), true) . "\n");
                 exit(1);
@@ -222,7 +219,7 @@ pkgs.stdenvNoCC.mkDerivation {
                 fwrite(STDERR, "Expected fallback to bundled git.\n");
                 exit(1);
             }
-            $cliFallback = new \App\GitHub\Api\GitHubCliClient();
+            $cliFallback = new \App\GitHub\GitHubCliClient();
             if ($cliFallback->binaryPath() !== $bundledGh) {
                 fwrite(STDERR, "Expected fallback to bundled gh, got: " . var_export($cliFallback->binaryPath(), true) . "\n");
                 exit(1);
@@ -238,11 +235,6 @@ pkgs.stdenvNoCC.mkDerivation {
       "$out/libexec/git-gui/runtime/bin/gh"
     test -f "$out/libexec/git-gui/app/frontend/public/github/forks/create-fork.js"
     test -f "$out/libexec/git-gui/app/frontend/public/github/discovery/find-github.js"
-    test -f "$out/libexec/git-gui/app/frontend/public/git/state.js"
-    test -f "$out/libexec/git-gui/app/frontend/public/github/auth/session.js"
-    test -f "$out/libexec/git-gui/app/frontend/public/code-analysis/workspace/main.js"
-    test -f "$out/libexec/git-gui/app/frontend/public/shared/icons/default_file.svg"
-    test -f "$out/libexec/git-gui/app/frontend/views/machine/directories/browser.php"
     test -f "$out/share/applications/git-gui.desktop"
     test -x "$out/bin/git-gui"
     runHook postInstallCheck

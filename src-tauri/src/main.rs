@@ -1,9 +1,32 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! Làm gì: Mở cửa sổ ứng dụng, chạy máy chủ PHP nội bộ và dọn máy chủ khi thoát.
-//! Dùng đến:
-//! - src-tauri/src/php_server.rs: quản lý máy chủ PHP.
-//! - src-tauri/src/open_github_login.rs: mở đúng trang đăng nhập GitHub.
-//! - src-tauri/src/session.js: gắn mã xác nhận phiên vào yêu cầu của giao diện.
+//! ============================================================================
+//! CHỨC NĂNG CỦA FILE:
+//!   Đây là điểm khởi đầu (entry point) của ứng dụng Git GUI Desktop xây dựng trên Tauri (Rust).
+//!   Hãy hình dung file này như "nhạc trưởng" điều phối toàn bộ cửa sổ ứng dụng:
+//!   khi người dùng nhấp đúp mở Git GUI, file này sẽ tự động bật máy chủ PHP nội bộ chạy ngầm,
+//!   mở một cửa sổ trình duyệt nhúng (WebView) trỏ vào đúng địa chỉ máy chủ đó, tiêm sẵn mã
+//!   xác thực phiên làm việc để bảo mật, khóa không cho cửa sổ đi lạc ra trang web ngoài,
+//!   chỉ cho phép mở trình duyệt hệ thống đúng lúc đăng nhập GitHub Device Login,
+//!   và tắt sạch máy chủ PHP khi người dùng đóng ứng dụng.
+//!
+//! LIÊN KẾT / GỌI ĐẾN ĐÂU:
+//!   - Được hệ điều hành chạy trực tiếp khi khởi động file thực thi `git-gui-desktop` (hoặc `.exe`).
+//!   - Gọi tới các module nội bộ:
+//!     + `php_server::PhpServer::start` (`src-tauri/src/php_server.rs`): khởi động máy chủ PHP cục bộ.
+//!     + `open_github_login::{is_device_login, open}` (`src-tauri/src/open_github_login.rs`): kiểm tra và mở trình duyệt cho GitHub Device Login.
+//!     + `include_str!("session.js")` (`src-tauri/src/session.js`): nhúng script tự động gắn header xác thực `X-Git-Gui-Desktop` vào các lệnh `fetch('/api/...')`.
+//!   - Tương tác với thư viện `tauri` (`Builder`, `WebviewWindowBuilder`, `RunEvent`).
+//!
+//! CÁCH HOẠT ĐỘNG TỔNG QUAN:
+//!   - Bước 1: Dò vị trí file chạy hiện tại để suy ra đường dẫn thư mục `app/` và tệp thực thi `php` đi kèm.
+//!   - Bước 2: Trong `.setup(...)`, khởi chạy `PhpServer`, lấy địa chỉ `http://127.0.0.1:<port>/` và token bí mật.
+//!   - Bước 3: Thay thế các chuỗi giữ chỗ trong `session.js` bằng origin và token thật để làm `initialization_script`.
+//!   - Bước 4: Tạo cửa sổ chính `"main"` (1280x820, tối thiểu 760x560), khóa điều hướng (`on_navigation`)
+//!             chỉ trong cùng origin nội bộ và chặn cửa sổ bật lên (`on_new_window`), chỉ mở trình duyệt ngoài
+//!             nếu đúng đường dẫn đăng nhập thiết bị GitHub.
+//!   - Bước 5: Lưu `PhpServer` vào trạng thái quản lý của Tauri (`app.manage`) và trong sự kiện `RunEvent::Exit`
+//!             lấy ra để kích hoạt `Drop`, đảm bảo tiến trình PHP bị tắt gọn gàng khi đóng app.
+//! ============================================================================
 
 mod php_server;
 mod open_github_login;
@@ -11,15 +34,21 @@ mod open_github_login;
 use std::{env, sync::Mutex};
 use tauri::{webview::NewWindowResponse, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
-/// Làm gì: Mở ứng dụng và giữ máy chủ PHP hoạt động cùng cửa sổ.
-/// Cách làm:
-/// 1. Tìm thư mục ứng dụng và PHP đi kèm.
-/// 2. Chạy PHP, gắn mã xác nhận phiên và mở cửa sổ giới hạn trong địa chỉ nội bộ.
-/// 3. Chỉ mở trình duyệt ngoài cho trang nhập mã GitHub; dừng PHP khi ứng dụng thoát.
-/// Dùng đến:
-/// - src-tauri/src/php_server.rs: quản lý máy chủ PHP.
-/// - src-tauri/src/open_github_login.rs: mở đúng trang đăng nhập GitHub.
-/// - src-tauri/src/session.js: gắn mã xác nhận phiên vào yêu cầu của giao diện.
+/// Hàm chính khởi chạy ứng dụng Git GUI Desktop.
+///
+/// - Chức năng: Xác định đường dẫn ứng dụng & PHP nhúng, khởi tạo vòng đời Tauri,
+///   bật máy chủ PHP cục bộ, dựng cửa sổ giao diện an toàn và dọn dẹp tài nguyên khi thoát.
+/// - Đầu vào / Đầu ra: Không nhận tham số trực tiếp (đọc đường dẫn thực thi từ hệ điều hành);
+///   trả về `Ok(())` khi ứng dụng đóng bình thường hoặc `Err(...)` nếu khởi động thất bại.
+/// - Gọi đến đâu: `env::current_exe`, `php_server::PhpServer::start`, `tauri::Builder`,
+///   `WebviewWindowBuilder`, `open_github_login::is_device_login`, `open_github_login::open`,
+///   `include_str!("session.js")`, `app.manage`, `app.run`.
+/// - Cách hoạt động:
+///   Bước 1: Lấy đường dẫn thư mục gốc chứa file chạy, suy ra đường dẫn `app` và `runtime/php` (hoặc `runtime\php\php.exe` trên Windows).
+///   Bước 2: Cấu hình Tauri Builder với callback `.setup(...)` để bật `PhpServer`, chuẩn bị `session.js`
+///           đã điền sẵn origin + token, và mở cửa sổ WebView chính có gắn hàng rào bảo mật.
+///   Bước 3: Chạy vòng lặp sự kiện `app.run(...)`; khi nhận `RunEvent::Exit`, giải phóng `PhpServer`
+///           khỏi `Mutex<Option<PhpServer>>` để hàm `Drop` tự động kết thúc tiến trình PHP nền.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Xác định thư mục chứa file thực thi hiện tại để định vị `app/` và `runtime/php` tương đối theo gói cài đặt.
     let executable = env::current_exe()?;

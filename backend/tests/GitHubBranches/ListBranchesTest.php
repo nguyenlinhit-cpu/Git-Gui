@@ -29,7 +29,7 @@ final class ListBranchesTest extends TestCase
     }
     public function testMalformedBranchListIsReported(): void
     {
-        $client = new \App\GitHub\Api\GitHubApiClient(fn ($url): array => ['status' => 200,
+        $client = new \App\GitHub\GitHubApiClient(fn ($url): array => ['status' => 200,
             'body' => json_encode(str_contains($url, '/branches') ? ['unexpected' => true] : $this->metadata)]);
         $repository = new \App\GitHub\Branches\BranchRepository($client, $this->store);
         $this->expectException(\App\GitHub\GitHubException::class);

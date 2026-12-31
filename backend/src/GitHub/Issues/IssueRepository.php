@@ -1,16 +1,33 @@
 <?php
-/**
- * Làm gì: Đọc và sắp xếp thông tin công việc GitHub, kèm quyền sửa và trao đổi.
- * Dùng đến:
- * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
- * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
- * - backend/src/GitHub/Labels/LabelInput.php: kiểm tra tên, mô tả và màu của nhãn trước khi gửi lên GitHub.
- */
-
 
 declare(strict_types=1);
 
-
+/**
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ * - File này là "trung tâm tiện ích dùng chung" cho toàn bộ các chức năng liên
+ *   quan đến Issue trên GitHub (xem danh sách, xem chi tiết, tạo mới, cập nhật,
+ *   bình luận, xem trước Markdown...).
+ * - Thay vì để mỗi hành động tự viết lại việc kiểm tra kho có bật Issues không,
+ *   tự phân biệt Issue với Pull Request, tự tính quyền sửa/bình luận hay tự kiểm
+ *   tra danh sách nhãn/người phụ trách, tất cả được gom gọn vào 5 hàm trong file này.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được gọi từ: `CreateIssue`, `UpdateIssue`, `GetIssue`, `ListIssues`,
+ *   `GetIssueOptions`, `PreviewMarkdown`, `CreateIssueComment`, `GetIssueActivity`.
+ * - Gọi tới:
+ *   + `App\GitHub\Repository\RepositoryAccess` (`open()`, `get()`, `all()`) để giao tiếp GitHub API.
+ *   + `App\GitHub\Labels\LabelInput` (`normalize()`, `text()`) để chuẩn hóa nhãn và kiểm tra văn bản.
+ *   + `App\GitHub\GitHubException` khi kho tắt Issues, sai quyền, hoặc dữ liệu không hợp lệ.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. `open()`: mở kho GitHub và đảm bảo tính năng Issues đang bật (không trả 410).
+ * 2. `read()`: tải một issue theo số thứ tự và từ chối nếu số đó thực ra là Pull Request.
+ * 3. `normalize()`: biến đổi JSON thô từ GitHub thành mảng sạch kèm cờ quyền hạn
+ *    (`isOwner`, `canEdit`, `canComment`...).
+ * 4. `content()` & `metadata()`: kiểm tra, lọc sạch dữ liệu đầu vào trước khi gửi tạo/sửa issue.
+ * ============================================================================
+ */
 namespace App\GitHub\Issues;
 use App\GitHub\Repository\RepositoryAccess;
 use App\GitHub\GitHubException;
@@ -19,19 +36,40 @@ use App\GitHub\Labels\LabelInput;
 final class IssueRepository
 {
     /**
-     * Làm gì: Chuẩn bị các phần hỗ trợ để đọc và sắp xếp thông tin công việc GitHub, kèm quyền sửa và trao đổi.
+     * Chức năng:
+     * - Khởi tạo `IssueRepository` với công cụ truy cập API kho lưu trữ `RepositoryAccess`.
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào: `$access` (tùy chọn, mặc định tạo mới `RepositoryAccess`; thuộc tính công khai
+     *   chỉ đọc để các lớp Issue khác có thể gọi trực tiếp `get`/`mutate`/`searchIssues`/`markdown`).
+     * - Đầu ra: Không trả về giá trị (hàm khởi tạo).
+     *
+     * Gọi đến đâu:
+     * - Lưu `App\GitHub\Repository\RepositoryAccess` vào `$this->access`.
+     *
+     * Cách hoạt động:
+     * - Bước 1: Gán `$access` vào thuộc tính công khai chỉ đọc để toàn bộ module Issues dùng chung.
      */
     public function __construct(public readonly RepositoryAccess $access = new RepositoryAccess()) {}
 
     /**
-     * Làm gì: Mở ngữ cảnh truy cập (scope) cho một kho GitHub và kiểm tra chắc chắn kho đó đang bật tính năng Issues.
-     * Cách làm:
-     * 1. Gọi để lấy scope.
-     * 2. Kiểm tra cờ metadata.has_issues; nếu bằng sai thì chặn ngay bằng lỗi 410 (Gone).
-     * 3. Đưa ra kết quả scope hợp lệ.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
+     * Chức năng:
+     * - Mở ngữ cảnh truy cập (`$scope`) cho một kho GitHub và kiểm tra chắc chắn kho đó
+     *   đang bật tính năng Issues.
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào: `$owner` (chủ kho), `$repo` (tên kho).
+     * - Đầu ra: Mảng `$scope` chứa thông tin kho, quyền hạn người xem (`viewer`, `canWrite`,
+     *   `canManageIssues`, `metadata`...). Ném `GitHubException` (410) nếu kho đã tắt Issues.
+     *
+     * Gọi đến đâu:
+     * - Gọi `$this->access->open($owner, $repo)` để xác thực và tải metadata của kho.
+     * - Ném `App\GitHub\GitHubException` nếu `has_issues === false`.
+     *
+     * Cách hoạt động:
+     * - Bước 1: Gọi `RepositoryAccess::open()` để lấy `$scope`.
+     * - Bước 2: Kiểm tra cờ `metadata.has_issues`; nếu bằng `false` thì chặn ngay bằng lỗi 410 (Gone).
+     * - Bước 3: Trả về `$scope` hợp lệ.
      */
     public function open(string $owner, string $repo): array
     {
@@ -42,13 +80,24 @@ final class IssueRepository
     }
 
     /**
-     * Làm gì: Đọc một công việc GitHub và tránh nhầm với đề nghị gộp mã.
-     * Cách làm:
-     * 1. Kiểm tra số công việc rồi đọc dữ liệu từ GitHub.
-     * 2. Từ chối nếu số đó thuộc về một đề nghị gộp mã thay vì công việc.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
+     * Chức năng:
+     * - Đọc dữ liệu thô của một issue theo số thứ tự và đảm bảo đối tượng đó là Issue
+     *   chứ không phải Pull Request (vì GitHub dùng chung số thứ tự cho cả Issue và PR).
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào: `$scope` (ngữ cảnh kho từ `open()`), `$number` (số thứ tự issue >= 1).
+     * - Đầu ra: Mảng dữ liệu thô của issue từ GitHub API. Ném `GitHubException` (400) nếu
+     *   `$number < 1` hoặc đó là Pull Request.
+     *
+     * Gọi đến đâu:
+     * - Gọi `$this->access->get($scope, 'issues/{number}')` để tải dữ liệu từ GitHub.
+     * - Ném `App\GitHub\GitHubException` nếu số không hợp lệ hoặc là Pull Request.
+     *
+     * Cách hoạt động:
+     * - Bước 1: Kiểm tra `$number` phải lớn hơn hoặc bằng 1.
+     * - Bước 2: Gọi API GitHub `issues/{number}`.
+     * - Bước 3: Kiểm tra khóa `pull_request` — nếu có nghĩa là số này thuộc về một PR chứ
+     *   không phải Issue thuần túy, nên chặn lại và báo lỗi 400.
      */
     public function read(array $scope, int $number): array
     {
@@ -60,14 +109,26 @@ final class IssueRepository
     }
 
     /**
-     * Làm gì: Gom thông tin công việc cùng quyền thao tác của người xem.
-     * Cách làm:
-     * 1. Lấy nội dung, tác giả, nhãn, người được giao và trạng thái đang có.
-     * 2. Nhận biết người xem được sửa, bình luận hay quản lý phần nào.
-     * 3. Gom lại theo cách mà danh sách và trang chi tiết cùng sử dụng.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Labels/LabelInput.php: kiểm tra tên, mô tả và màu của nhãn trước khi gửi lên GitHub.
+     * Chức năng:
+     * - Chuẩn hóa dữ liệu thô của một issue từ GitHub thành cấu trúc sạch, đầy đủ thông tin
+     *   hiển thị và tính sẵn các cờ quyền hạn (`isOwner`, `authorIsOwner`, `canComment`, `canEdit`).
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào: `$issue` (mảng thô từ GitHub API), `$scope` (ngữ cảnh kho chứa thông tin viewer & quyền).
+     * - Đầu ra: Mảng chuẩn hóa gồm thông tin nội dung (`number`, `title`, `body`, `state`, `stateReason`,
+     *   `planningStatus`, `labels`, `assignees`, `type`, `comments`...) và quyền (`isOwner`, `canComment`, `canEdit`).
+     *
+     * Gọi đến đâu:
+     * - Gọi `LabelInput::normalize(...)` để chuẩn hóa từng nhãn gắn trên issue.
+     * - Ném `App\GitHub\GitHubException` (502) nếu thiếu trường bắt buộc `number` hoặc `title`.
+     *
+     * Cách hoạt động:
+     * - Bước 1: Kiểm tra `number` (số nguyên) và `title` (chuỗi); nếu thiếu báo lỗi 502.
+     * - Bước 2: Xác định tác giả issue (`$author`), chủ sở hữu kho (`$owner`) và kiểm tra xem
+     *   người đang xem có phải là chủ kho (`$isOwner`) hay không (so sánh không phân biệt hoa/thường).
+     * - Bước 3: Tính cờ `canComment` (đã đăng nhập, kho chưa archived, và issue chưa khóa hoặc người xem có quyền ghi)
+     *   và `canEdit` (kho chưa archived, và người xem có quyền quản lý issue hoặc chính là tác giả).
+     * - Bước 4: Rút trích an toàn các trường còn lại (nhãn, người phụ trách, loại issue, trạng thái kế hoạch).
      */
     public function normalize(array $issue, array $scope): array
     {
@@ -91,13 +152,24 @@ final class IssueRepository
     }
 
     /**
-     * Làm gì: Kiểm tra và rút trích phần nội dung văn bản (title, nội dung gửi lên) từ dữ liệu người dùng gửi lên khi tạo hoặc cập nhật issue.
-     * Cách làm:
-     * 1. Duyệt qua hai trường title (tối đa 256 ký tự, bắt buộc không rỗng) và nội dung gửi lên (tối đa 65.536 ký tự, được phép rỗng).
-     * 2. Nếu trường có mặt trong input, kiểm tra phải là chuỗi, chạy rồi đưa vào dữ liệu gửi (riêng title được ).
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Labels/LabelInput.php: kiểm tra tên, mô tả và màu của nhãn trước khi gửi lên GitHub.
+     * Chức năng:
+     * - Kiểm tra và rút trích phần nội dung văn bản (`title`, `body`) từ dữ liệu người dùng gửi lên
+     *   khi tạo hoặc cập nhật issue.
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào: `$input` (mảng dữ liệu người dùng gửi lên, có thể chứa `title` và/hoặc `body`).
+     * - Đầu ra: Mảng `$payload` chỉ chứa các trường `title`/`body` đã qua kiểm duyệt (riêng `title`
+     *   được cắt khoảng trắng thừa ở hai đầu).
+     *
+     * Gọi đến đâu:
+     * - Gọi `LabelInput::text($input[$field], $limit, $field === 'title')` để kiểm tra độ dài và ký tự.
+     * - Ném `App\GitHub\GitHubException` (400) nếu không phải chuỗi hoặc vi phạm giới hạn.
+     *
+     * Cách hoạt động:
+     * - Bước 1: Duyệt qua hai trường `title` (tối đa 256 ký tự, bắt buộc không rỗng) và `body`
+     *   (tối đa 65.536 ký tự, được phép rỗng).
+     * - Bước 2: Nếu trường có mặt trong `$input`, kiểm tra phải là chuỗi, chạy `LabelInput::text()`
+     *   rồi đưa vào `$payload` (riêng `title` được `trim()`).
      */
     public function content(array $input): array
     {
@@ -112,14 +184,32 @@ final class IssueRepository
     }
 
     /**
-     * Làm gì: Kiểm tra các lựa chọn phân loại trước khi lưu công việc.
-     * Cách làm:
-     * 1. Đọc quyền và các lựa chọn hiện đang có trong kho.
-     * 2. Đối chiếu nhãn, người được giao và loại công việc với dữ liệu thật.
-     * 3. Chỉ giữ lựa chọn hợp lệ, báo rõ phần chưa được hỗ trợ hoặc không có quyền sửa.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
+     * Chức năng:
+     * - Kiểm tra quyền và xác thực các trường siêu dữ liệu (`labels`, `assignees`, `type`)
+     *   so với danh sách thực tế đang khả dụng trên kho GitHub trước khi lưu vào issue.
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$scope`: ngữ cảnh kho từ `open()`.
+     *   + `$input`: dữ liệu người dùng gửi lên (có thể chứa `labels`, `assignees`, `type`).
+     *   + `$existing`: dữ liệu issue hiện tại (nếu đang cập nhật), dùng để vẫn cho phép giữ lại
+     *     những nhãn đã bị lưu trữ (archived) nhưng đang gắn sẵn trên issue.
+     * - Đầu ra: Mảng các trường metadata hợp lệ (đã loại trùng lặp cho `labels`/`assignees`).
+     *
+     * Gọi đến đâu:
+     * - Gọi `$this->access->all($scope, 'labels'|'assignees')` để tải danh sách khả dụng.
+     * - Gọi `$this->access->get($scope, 'issue-types')` khi có chọn loại issue (`type`).
+     * - Ném `App\GitHub\GitHubException` (403 nếu thiếu quyền ghi, 400 nếu chọn giá trị không hợp lệ).
+     *
+     * Cách hoạt động:
+     * - Bước 1: Lọc lấy các khóa `labels`, `assignees`, `type` trong `$input`; nếu không có khóa nào
+     *   thì trả mảng rỗng ngay.
+     * - Bước 2: Kiểm tra `$scope['canWrite']`; không có quyền ghi thì báo lỗi 403.
+     * - Bước 3: Với `labels` và `assignees`, kiểm tra danh sách tối đa 100 chuỗi không rỗng, tải danh
+     *   sách khả dụng từ GitHub (riêng nhãn bỏ qua nhãn đã archived trừ nhãn đang gắn sẵn ở `$existing`),
+     *   đối chiếu bằng `array_diff` và loại bỏ phần tử trùng lặp.
+     * - Bước 4: Với `type` (nếu khác `null`), kiểm tra là chuỗi và nằm trong các loại issue đang bật
+     *   (`is_enabled !== false`) của kho.
      */
     public function metadata(array $scope, array $input, array $existing = []): array
     {

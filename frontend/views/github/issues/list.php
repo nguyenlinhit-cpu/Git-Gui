@@ -1,8 +1,23 @@
 <?php
-/**
- * Làm gì: Hiển thị danh sách công việc trên GitHub cùng bộ lọc và chuyển trang.
+/*
+ * ============================================================================
+ * FILE: frontend/views/github/issues/list.php
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Hiển thị màn hình danh sách các Issue của kho GitHub: nút "New issue", thanh
+ *   tìm kiếm và lọc theo từ khóa/nhãn/tác giả/người được giao/loại issue, 2 tab
+ *   trạng thái Open & Closed kèm bộ đếm, hộp sắp xếp, danh sách dòng issue và
+ *   thanh phân trang Trước/Sau.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được nhúng bởi `frontend/views/github/issues/index.php`.
+ *   - Được điều khiển bởi `frontend/public/github/issues/issue-view.js`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   Khi mở khu vực Issues, đây là màn hình mặc định hiện ra đầu tiên; bấm vào
+ *   bất kỳ issue nào sẽ chuyển sang màn hình chi tiết (`detail.php`).
+ * ============================================================================
  */
-
 ?>
 <?php /* Màn hình danh sách Issue: thanh tìm kiếm/lọc, hộp danh sách Open/Closed và phân trang */ ?>
 <div id="gh-issue-list-pane">

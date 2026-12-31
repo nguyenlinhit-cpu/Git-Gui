@@ -1,8 +1,26 @@
 <?php
-/**
- * Làm gì: Hiển thị chi tiết công việc trên GitHub, trao đổi và các lựa chọn cập nhật.
+/*
+ * ============================================================================
+ * FILE: frontend/views/github/issues/detail.php
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Hiển thị màn hình chi tiết của một GitHub Issue: tiêu đề, trạng thái Open/Closed,
+ *   nội dung mô tả Markdown (hiển thị an toàn trong iframe sandbox), dòng lịch sử
+ *   hoạt động và bình luận, trình soạn bình luận mới (Write/Preview + thanh định dạng),
+ *   menu đóng/mở lại issue (kể cả đóng trùng lặp duplicate), và cột bên phải quản lý
+ *   Assignees, Labels, Type và danh sách Participants.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được nhúng bởi `frontend/views/github/issues/index.php`.
+ *   - Được điều khiển bởi `frontend/public/github/issues/issue-detail.js` và
+ *     `frontend/public/github/issues/markdown.js`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   Mặc định ẩn (`hidden`); khi người dùng bấm vào một issue trong danh sách,
+ *   khung này hiện lên với bố cục 2 cột (nội dung hội thoại bên trái, thông tin
+ *   phân loại bên phải).
+ * ============================================================================
  */
-
 ?>
 <?php /* Màn hình chi tiết một Issue: tiêu đề, trạng thái và bố cục 2 cột (Hội thoại + Metadata) */ ?>
 <div id="gh-issue-detail-pane" hidden>

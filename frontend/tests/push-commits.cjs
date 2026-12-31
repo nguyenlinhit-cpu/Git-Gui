@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-assert.doesNotMatch(fs.readFileSync('frontend/views/github/push/index.php','utf8'), /<details\s+open\b/);
+assert.doesNotMatch(fs.readFileSync('frontend/views/github-push.php','utf8'), /<details\s+open\b/);
 const elements = new Map();
 const cleanupTasks = [];
 let treeBuilds = 0;
@@ -55,7 +55,7 @@ const context = vm.createContext({ $, URLSearchParams, window:{addEventListener(
         return {push:{branch:'main'}};
     },
 });
-vm.runInContext(fs.readFileSync('frontend/public/github/push/push-commits.js','utf8'),context);
+vm.runInContext(fs.readFileSync('frontend/public/github/push-commits.js','utf8'),context);
 const run = code => vm.runInContext(code,context);
 (async()=>{
     await run('refreshGitHubPushStatus()');

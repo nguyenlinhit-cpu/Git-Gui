@@ -1,26 +1,41 @@
 <?php
-/**
- * Làm gì: Đọc quyền sao chép kho, tạo bản sao và kiểm tra khi kho mới đã sẵn sàng.
- * Dùng đến:
- * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
- * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
- * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
- * - backend/src/GitHub/Forks/ForkInput.php: kiểm tra tên tài khoản, tên kho mới và phần mô tả khi tạo bản sao kho.
- */
-
 
 declare(strict_types=1);
 
-
+/**
+ * CHỨC NĂNG CỦA FILE:
+ * - File này là lớp truy cập dữ liệu và kiểm soát an toàn trung tâm cho toàn bộ quy trình FORK REPOSITORY trên GitHub.
+ * - Nó xử lý trọn gói các bước kỹ thuật khó: xác minh repo nguồn có được phép fork không (và không phải repo của chính mình), liệt kê tài khoản cá nhân cùng các tổ chức (Organization) mà người dùng có thể fork về, kiểm tra xung đột tên ở đích (đảm bảo không đụng nhầm repo khác không phải fork của repo nguồn), gửi lệnh tạo fork (HTTP 202), cập nhật mô tả, và thăm dò xem GitHub đã khởi tạo xong nhánh mặc định của fork hay chưa.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được gọi bởi `GetForkOptions`, `CreateFork`, và `GetForkStatus` trong cùng namespace `App\GitHub\Forks`.
+ * - Gọi tới `App\GitHub\Repository\RepositoryAccess::open()` để xác thực và tải metadata repo nguồn.
+ * - Gọi tới `App\GitHub\GitHubApiClient` (`getJson()` và `mutateJson()`) cho các endpoint: `GET user`, `GET user/memberships/orgs`, `GET repos/{owner}/{name}`, `POST repos/{owner}/{repo}/forks`, `PATCH repos/{owner}/{name}`, `GET repos/{owner}/{name}/git/ref/heads/{branch}`.
+ * - Sử dụng `ForkInput::login()` để xác thực tên tổ chức và `GitHubException` cho mọi lỗi nghiệp vụ/mạng.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. `open()` mở repo nguồn, xác minh danh tính tài khoản đang đăng nhập (`GET user`), chặn tự fork repo của chính mình và chặn repo bị khóa/tắt fork.
+ * 2. `destinations()` gom tài khoản cá nhân và tất cả tổ chức đang hoạt động (trừ tổ chức chính là chủ repo nguồn); nếu thiếu quyền đọc org (403/404) thì vẫn trả về tài khoản cá nhân kèm cảnh báo.
+ * 3. `find()` và `target()` kiểm tra repo ở đích có tồn tại chưa và xác minh nó thực sự là fork thuộc cùng mạng lưới repo nguồn.
+ * 4. `create()` gửi lệnh tạo fork bất đồng bộ (chấp nhận HTTP 202), `describe()` cập nhật mô tả, và `ready()` kiểm tra nhánh mặc định của fork đã sẵn sàng để mở hay chưa.
+ */
 namespace App\GitHub\Forks;
-use App\GitHub\Api\GitHubApiClient;
+use App\GitHub\GitHubApiClient;
 use App\GitHub\GitHubException;
 use App\GitHub\Repository\RepositoryAccess;
 
 final class ForkRepository
 {
     /**
-     * Làm gì: Chuẩn bị các phần hỗ trợ để đọc quyền sao chép kho, tạo bản sao và kiểm tra khi kho mới đã sẵn sàng.
+     * Chức năng: Khởi tạo lớp kho truy cập dữ liệu cho tính năng fork repository trên GitHub.
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$access`: Đối tượng `RepositoryAccess` dùng để mở kết nối và xác thực repo nguồn (mặc định tạo mới).
+     *   + `$client`: Đối tượng `GitHubApiClient` dùng để gọi các endpoint GitHub cấp tài khoản/tổ chức/fork (mặc định tạo mới).
+     * - Đầu ra: Không trả về giá trị; lưu hai công cụ vào thuộc tính chỉ đọc.
+     * Gọi đến đâu: Sử dụng `RepositoryAccess` và `GitHubApiClient`.
+     * Cách hoạt động:
+     * - Bước 1: Nhận và gắn `$access` và `$client` vào thuộc tính chỉ đọc của lớp.
      */
     public function __construct(
         private readonly RepositoryAccess $access = new RepositoryAccess(),
@@ -28,14 +43,23 @@ final class ForkRepository
     ) {}
 
     /**
-     * Làm gì: Đọc kho nguồn và xác nhận tài khoản đang tạo bản sao.
-     * Cách làm:
-     * 1. Mở kho, kiểm tra mã nhận diện và mô tả nhận từ GitHub.
-     * 2. Đọc tài khoản đang đăng nhập rồi bổ sung thông tin chủ kho nguồn và người thao tác.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
-     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * Chức năng: Mở repository nguồn, xác minh chính xác tài khoản đang đăng nhập trực tiếp với GitHub, và kiểm tra mọi điều kiện cho phép fork.
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$owner`: Chủ sở hữu repository nguồn.
+     *   + `$repo`: Tên repository nguồn.
+     * - Đầu ra: Mảng `$scope` mở rộng gồm toàn bộ thông tin từ `RepositoryAccess::open()` cộng thêm `forkViewer` (username đang đăng nhập đã xác minh từ API) và `sourceOwner` (chủ sở hữu thực tế của repo nguồn).
+     * Gọi đến đâu:
+     * - `RepositoryAccess::open()` để lấy token và metadata repo nguồn.
+     * - `GitHubApiClient::getJson($token, 'user')` để xác minh danh tính người đăng nhập hiện tại.
+     * - Ném `GitHubException` (502 nếu dữ liệu GitHub thiếu/hỏng, 403 nếu là repo của chính mình hoặc repo không cho phép fork).
+     * Cách hoạt động:
+     * - Bước 1: Gọi `$this->access->open($owner, $repo)` để lấy token và metadata repo nguồn.
+     * - Bước 2: Kiểm tra `id` repo nguồn phải là số nguyên dương và `description` (nếu có) phải là chuỗi.
+     * - Bước 3: Gọi `GET user` để lấy `login` thực tế đang gắn với token (không chỉ dựa vào cache cục bộ) và kiểm tra định dạng hợp lệ.
+     * - Bước 4: Lấy chủ sở hữu repo nguồn (`$sourceOwner`); nếu trùng với người đang đăng nhập (`strcasecmp === 0`), chặn với lỗi 403 vì GitHub không cho fork về cùng một tài khoản.
+     * - Bước 5: Chặn với lỗi 403 nếu repo bị vô hiệu hóa (`disabled`) hoặc là repo riêng tư nhưng tắt quyền fork (`allow_forking === false`).
+     * - Bước 6: Trả về mảng `$scope` đã bổ sung `forkViewer` và `sourceOwner`.
      */
     public function open(string $owner, string $repo): array
     {
@@ -57,15 +81,21 @@ final class ForkRepository
     }
 
     /**
-     * Làm gì: Liệt kê tài khoản và tổ chức có thể nhận bản sao kho.
-     * Cách làm:
-     * 1. Thêm tài khoản cá nhân vào danh sách lựa chọn.
-     * 2. Đọc từng trang tổ chức mà tài khoản đang là thành viên hoạt động, bỏ chủ kho nguồn.
-     * 3. Gom danh sách; giữ cảnh báo nếu không đọc được các tổ chức.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Forks/ForkInput.php: kiểm tra tên tài khoản, tên kho mới và phần mô tả khi tạo bản sao kho.
-     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * Chức năng: Lấy danh sách các nơi nhận fork hợp lệ gồm tài khoản cá nhân và tất cả tổ chức (Organization) mà người dùng đang là thành viên hoạt động (`active`).
+     * Đầu vào / Đầu ra:
+     * - Đầu vào: `$scope` - ngữ cảnh mở rộng trả về từ `open()`.
+     * - Đầu ra: Mảng `['owners' => list<array{login: string, type: 'User'|'Organization'}>, 'warning' => ?string]`, trong đó `warning` xuất hiện nếu token không có quyền đọc danh sách tổ chức (HTTP 403/404) nhưng người dùng vẫn có thể fork về tài khoản cá nhân.
+     * Gọi đến đâu:
+     * - `GitHubApiClient::getJson()` gọi lặp phân trang `GET user/memberships/orgs?state=active&per_page=100&page={page}`.
+     * - `ForkInput::login()` để xác thực username tổ chức.
+     * - `error_log()` ghi log máy chủ khi không tải được danh sách tổ chức.
+     * - Ném `GitHubException` (502 nếu cấu trúc trả về hỏng, hoặc ném lại các lỗi mạng/server khác ngoài 403/404).
+     * Cách hoạt động:
+     * - Bước 1: Khởi tạo danh sách `$owners` luôn có sẵn lựa chọn đầu tiên là tài khoản cá nhân (`forkViewer`, loại `User`).
+     * - Bước 2: Lặp phân trang (100 mục/trang) gọi `user/memberships/orgs?state=active` để lấy tất cả tổ chức mà người dùng đang hoạt động.
+     * - Bước 3: Kiểm tra từng tổ chức có `organization.login` hợp lệ; chỉ thêm vào danh sách nếu `state === 'active'` và tổ chức đó không phải chính chủ sở hữu repo nguồn (`$scope['sourceOwner']`).
+     * - Bước 4: Nếu gặp lỗi 403 hoặc 404 (ví dụ token thiếu quyền `read:org`), không làm hỏng toàn bộ tính năng mà chỉ tạo thông báo `$warning` mềm và ghi log; các lỗi nghiêm trọng khác (như 401, 500) vẫn ném ra ngoài.
+     * - Bước 5: Trả về danh sách `owners` cùng `warning`.
      */
     public function destinations(array $scope): array
     {
@@ -94,7 +124,18 @@ final class ForkRepository
     }
 
     /**
-     * Làm gì: Kiểm tra xem kho chủ kho/tên đã tồn tại ở tài khoản/tổ chức đích hay chưa.
+     * Chức năng: Kiểm tra xem repository `$owner/$name` đã tồn tại ở tài khoản/tổ chức đích hay chưa.
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$scope`: Ngữ cảnh từ `open()` (dùng `token`).
+     *   + `$owner`: Tài khoản/tổ chức đích.
+     *   + `$name`: Tên repository đích cần kiểm tra.
+     * - Đầu ra: Mảng metadata repository nếu đã tồn tại, hoặc `null` nếu chưa tồn tại (GitHub trả HTTP 404).
+     * Gọi đến đâu: Gọi `GitHubApiClient::getJson()` tới `GET repos/{owner}/{name}`.
+     * Cách hoạt động:
+     * - Bước 1: Gửi yêu cầu `GET repos/{owner}/{name}`.
+     * - Bước 2: Nếu tồn tại -> trả về dữ liệu JSON của repo đó.
+     * - Bước 3: Nếu gặp `GitHubException` với mã 404 -> coi là chưa tồn tại và trả về `null`; các lỗi khác ném tiếp ra ngoài.
      */
     public function find(array $scope, string $owner, string $name): ?array
     {
@@ -103,13 +144,21 @@ final class ForkRepository
     }
 
     /**
-     * Làm gì: Xác nhận kho đích đúng là bản sao mong đợi trước khi dùng tiếp.
-     * Cách làm:
-     * 1. Kiểm tra mã nhận diện, chủ kho, tên và dấu xác nhận đây là bản sao.
-     * 2. Khi cần, kiểm tra kho đích cùng gốc hoặc có quan hệ cha con với kho nguồn.
-     * 3. Gom các thông tin đích đã kiểm tra; báo lỗi nếu có điểm không khớp.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * Chức năng: Xác minh dữ liệu một repository ở nơi đích thực sự là bản fork khớp đúng chủ sở hữu, đúng tên và (khi bật `$checkNetwork`) thuộc cùng mạng lưới fork của repo nguồn.
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$raw`: Dữ liệu thô của repository đích trả về từ GitHub (`find()` hoặc `create()`).
+     *   + `$scope`: Ngữ cảnh của repo nguồn từ `open()`.
+     *   + `$owner`: Tài khoản/tổ chức đích mong đợi.
+     *   + `$name`: Tên repository đích mong đợi.
+     *   + `$checkNetwork`: Đặt `true` để bắt buộc kiểm tra quan hệ `parent`/`source` khớp với repo nguồn; đặt `false` ngay sau khi nhận phản hồi HTTP 202 bất đồng bộ.
+     * - Đầu ra: Mảng chuẩn hóa `['id' => int, 'owner' => string, 'name' => string, 'defaultBranch' => string]`; ném `GitHubException` (409) nếu có bất kỳ sai lệch nào.
+     * Gọi đến đâu: Ném `App\GitHub\GitHubException` (409) khi phát hiện xung đột hoặc repo không khớp.
+     * Cách hoạt động:
+     * - Bước 1: Kiểm tra `$raw` phải có `id >= 1`, cờ `fork === true`, có đủ `owner.login` và `name` khớp đúng với `$owner` và `$name` mong đợi (không phân biệt hoa/thường); nếu lệch thì báo lỗi 409 để bảo vệ repo hiện có.
+     * - Bước 2: Tìm ID gốc của cây fork (`$rootId = $source['source']['id'] ?? $source['id']`, vì repo nguồn bản thân nó cũng có thể là một fork).
+     * - Bước 3: Nếu `$checkNetwork = true`, xác minh repo đích có `source.id === $rootId` hoặc `parent.id === $source['id']`; nếu không liên quan -> báo lỗi 409.
+     * - Bước 4: Trả về thông tin rút gọn sạch sẽ của fork đích (`id`, `owner`, `name`, `defaultBranch`).
      */
     public function target(array $raw, array $scope, string $owner, string $name, bool $checkNetwork = true): array
     {
@@ -125,13 +174,17 @@ final class ForkRepository
     }
 
     /**
-     * Làm gì: Gửi yêu cầu chuẩn bị fork mới lên GitHub API (quá trình tạo fork trên GitHub diễn ra bất đồng bộ nên mã thành công chuẩn là HTTP 202 Accepted).
-     * Cách làm:
-     * 1. Gửi yêu cầu POST tới {đường dẫn}/forks kèm dữ liệu gửi, chỉ chấp nhận HTTP 202 là thành công.
-     * 2. Ghi log xác nhận yêu cầu fork đã được GitHub tiếp nhận.
-     * 3. Đưa ra kết quả phần dữ liệu trong kết quả phản hồi.
-     * Dùng đến:
-     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * Chức năng: Gửi yêu cầu khởi tạo fork mới lên GitHub API (quá trình tạo fork trên GitHub diễn ra bất đồng bộ nên mã thành công chuẩn là HTTP 202 Accepted).
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$scope`: Ngữ cảnh repo nguồn (dùng `token` và `path`).
+     *   + `$payload`: Mảng tùy chọn gửi lên GitHub (`name`, `default_branch_only`, và tùy chọn `organization`).
+     * - Đầu ra: Mảng dữ liệu JSON thô của repository fork vừa được GitHub khởi tạo.
+     * Gọi đến đâu: Gọi `GitHubApiClient::mutateJson()` tới `POST repos/{owner}/{repo}/forks` với `successStatuses: [202]`, và ghi log bằng `error_log()`.
+     * Cách hoạt động:
+     * - Bước 1: Gửi yêu cầu `POST` tới `{path}/forks` kèm `$payload`, chỉ chấp nhận HTTP 202 là thành công.
+     * - Bước 2: Ghi log xác nhận yêu cầu fork đã được GitHub tiếp nhận.
+     * - Bước 3: Trả về phần `data` trong kết quả phản hồi.
      */
     public function create(array $scope, array $payload): array
     {
@@ -142,7 +195,17 @@ final class ForkRepository
     }
 
     /**
-     * Làm gì: Cập nhật lại trường mô tả (description) cho kho fork vừa tạo.
+     * Chức năng: Cập nhật lại trường mô tả (`description`) cho repository fork vừa tạo.
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$scope`: Ngữ cảnh chứa `token`.
+     *   + `$target`: Mảng thông tin fork đích (gồm `owner`, `name`).
+     *   + `$description`: Nội dung mô tả mới đã được kiểm tra bởi `ForkInput::description()`.
+     * - Đầu ra: Không trả về giá trị (`void`); ném `GitHubException` nếu gọi API thất bại.
+     * Gọi đến đâu: Gọi `GitHubApiClient::mutateJson()` tới `PATCH repos/{owner}/{name}` và ghi log bằng `error_log()`.
+     * Cách hoạt động:
+     * - Bước 1: Gửi yêu cầu `PATCH` cập nhật `['description' => $description]` lên repo fork đích.
+     * - Bước 2: Ghi log xác nhận đã cập nhật mô tả thành công.
      */
     public function describe(array $scope, array $target, string $description): void
     {
@@ -151,14 +214,18 @@ final class ForkRepository
     }
 
     /**
-     * Làm gì: Kiểm tra nhánh mặc định của bản sao đã dùng được hay chưa.
-     * Cách làm:
-     * 1. Nếu chưa có tên nhánh mặc định thì báo chưa sẵn sàng.
-     * 2. Đọc nhánh từ GitHub và kiểm tra đã có mã bản lưu.
-     * 3. Coi lỗi chưa tìm thấy hoặc kho còn trống là đang chờ; báo các lỗi khác.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * Chức năng: Kiểm tra xem bản fork trên GitHub đã hoàn tất quá trình sao chép nền (background job) và sẵn sàng có commit trên nhánh mặc định hay chưa.
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$scope`: Ngữ cảnh chứa `token`.
+     *   + `$target`: Mảng thông tin fork đích (gồm `owner`, `name`, `defaultBranch`).
+     * - Đầu ra: `true` nếu nhánh mặc định của fork đã tồn tại và có commit SHA hợp lệ; `false` nếu GitHub vẫn đang sao chép (chưa có `defaultBranch` hoặc API trả 404/409).
+     * Gọi đến đâu: Gọi `GitHubApiClient::getJson()` tới `GET repos/{owner}/{name}/git/ref/heads/{defaultBranch}` và ném `GitHubException` nếu phản hồi bất thường (502) hoặc lỗi mạng/quyền khác.
+     * Cách hoạt động:
+     * - Bước 1: Nếu `$target['defaultBranch']` còn rỗng -> chắc chắn chưa sẵn sàng, trả về `false`.
+     * - Bước 2: Hỏi GitHub tham chiếu nhánh mặc định (`git/ref/heads/{defaultBranch}`).
+     * - Bước 3: Nếu trả về thành công, kiểm tra bắt buộc có `object.sha` không rỗng rồi trả về `true` (nếu thiếu `sha` -> báo lỗi 502).
+     * - Bước 4: Nếu GitHub trả HTTP 404 (nhánh chưa tạo xong) hoặc 409 (repo Git đang trống trong lúc sao chép) -> trả về `false` để giao diện tiếp tục chờ và hỏi lại; các lỗi khác ném ra ngoài.
      */
     public function ready(array $scope, array $target): bool
     {

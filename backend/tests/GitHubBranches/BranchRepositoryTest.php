@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Tests\GitHubBranches;
 require_once __DIR__ . '/BranchFixture.php';
 use App\GitHub\Branches\BranchRepository;
-use App\GitHub\Api\GitHubCliClient;
+use App\GitHub\GitHubCliClient;
 use App\GitHub\GitHubException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

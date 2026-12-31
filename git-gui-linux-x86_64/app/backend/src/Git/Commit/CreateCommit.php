@@ -9,82 +9,27 @@ use App\Git\GitRepository;
 use App\Git\Identity\ConfigureGitIdentity;
 
 /*
- * =============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Thực hiện chức năng "Commit" (`git commit`) — lưu các thay đổi đã được chọn
- *   (stage/add) thành một mốc chính thức trong lịch sử Git. Giống như nhấn nút
- *   "Lưu phiên bản" kèm lời ghi chú giải thích bạn vừa làm gì, giúp sau này có
- *   thể tra cứu, so sánh hoặc khôi phục lại bất kỳ lúc nào.
- *   Hỗ trợ cả tạo commit mới, sửa lại commit gần nhất (`--amend`), chỉ đổi lời
- *   nhắn commit (`--amend --only`), commit rỗng (`--allow-empty`) và tự động stage (`-a`).
+ * CHỨC NĂNG "COMMIT" (`git commit`): lưu các thay đổi đã add thành một mốc trong lịch sử.
  *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được gọi từ tầng Router/API (endpoint `/api/commit`) khi người dùng bấm nút Commit.
- *   - Gọi tới:
- *       + `GitRepository::assertPath()` để kiểm tra an toàn lời nhắn commit.
- *       + `ConfigureGitIdentity::assertConfigured()` để đảm bảo đã khai báo tên và email Git.
- *       + `GitRepository::run()` (chạy `git commit ...`) và `GitRepository::runOrFail()`
- *         (chạy `git rev-parse HEAD` và `git rev-parse --short HEAD` để lấy mã commit mới).
- *   - Khởi tạo và trả về `CommitResult`; ném `GitException` khi có lỗi.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   1. Kiểm tra lời ghi chú commit không rỗng và không chứa ký tự lạ NUL.
- *   2. Xác minh người dùng đã cấu hình `user.name` và `user.email` trong Git.
- *   3. Lắp ráp lệnh `git commit -m <message>` cùng các cờ tùy chọn (`--only`, `--amend`,
- *      `--allow-empty`, `-a`).
- *   4. Chạy lệnh: nếu lỗi thì phân tích thông báo (ví dụ "nothing to commit") để trả câu lỗi
- *      tiếng Việt dễ hiểu; nếu thành công thì đọc mã hash đầy đủ + rút gọn của HEAD và trả về `CommitResult`.
- * =============================================================================
+ * Mỗi commit giống một lần "chụp ảnh" dự án kèm lời ghi chú (message), có tên và email người tạo.
+ * Sau này có thể xem lại, so sánh, hoặc quay về bất kỳ mốc nào.
  */
 final class CreateCommit
 {
-    /**
-     * Chức năng:
-     *   Khởi tạo dịch vụ tạo commit gắn với một repo Git cụ thể.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: $repository (GitRepository) - Đối tượng đại diện cho repo đang thao tác.
-     *   - Đầu ra: Đối tượng `CreateCommit` sẵn sàng chạy `run()`.
-     *
-     * Gọi đến đâu:
-     *   - Không gọi hàm ngoài nào; chỉ lưu `$repository` vào thuộc tính chỉ đọc.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Ghi nhớ `$repository` để dùng khi thực thi `git commit`.
-     */
+    // Nhận repo cần làm việc.
     public function __construct(private readonly GitRepository $repository)
     {
     }
 
     /**
-     * Chức năng:
-     *   Tạo một commit mới (hoặc sửa lại commit gần nhất theo các tùy chọn bật kèm)
-     *   và trả về mã hash cùng thông báo kết quả của commit đó.
+     * Tạo commit.
      *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào:
-     *       + $message     (string): Lời ghi chú mô tả thay đổi của commit (bắt buộc không rỗng).
-     *       + $amend       (bool): `true` = ghi đè/chỉnh sửa commit gần nhất thay vì tạo commit mới.
-     *       + $allowEmpty  (bool): `true` = cho phép tạo commit dù không có file nào thay đổi.
-     *       + $all         (bool): `true` = tự động stage mọi file đã theo dõi bị sửa/xóa (`-a`) trước khi commit.
-     *       + $messageOnly (bool): `true` = chỉ sửa lời ghi chú của commit gần nhất (`--only`), giữ nguyên các file đang stage.
-     *   - Đầu ra: (CommitResult) Chứa mã hash đầy đủ, mã rút gọn và stdout từ Git.
-     *   - Ngoại lệ: Ném `GitException` nếu message trống, chưa khai báo danh tính Git, dùng sai cờ, hoặc không có gì để commit.
-     *
-     * Gọi đến đâu:
-     *   - Gọi `GitRepository::assertPath()`.
-     *   - Tạo `new ConfigureGitIdentity($this->repository->runner)` và gọi `assertConfigured($this->repository->path)`.
-     *   - Gọi `$this->repository->run($args)` để chạy `git commit ...`.
-     *   - Gọi `$this->repository->runOrFail(['rev-parse', 'HEAD'])` và `['rev-parse', '--short', 'HEAD']`.
-     *   - Tạo và trả về `new CommitResult(...)`.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Kiểm tra `$message` hợp lệ (không NUL, không chỉ toàn khoảng trắng).
-     *   - Bước 2: Gọi `ConfigureGitIdentity::assertConfigured()` đảm bảo Git đã biết tên & email tác giả.
-     *   - Bước 3: Ghép các cờ lệnh; nếu bật `$messageOnly` mà không bật `$amend` thì báo lỗi ngay.
-     *   - Bước 4: Chạy `git commit`. Nếu thất bại, kiểm tra stdout bằng regex để nhận diện trường hợp
-     *     "không có thay đổi nào được stage" và ném `GitException` tiếng Việt thân thiện.
-     *   - Bước 5: Khi thành công, dùng `git rev-parse` đọc mã hash đầy đủ và rút gọn của `HEAD` (commit vừa tạo) rồi trả về `CommitResult`.
+     * Các bước:
+     *   1. Kiểm tra lời ghi chú không được để trống.
+     *   2. Kiểm tra đã khai báo tên + email chưa (git bắt buộc, để biết ai tạo commit).
+     *   3. Chạy `git commit -m "lời ghi chú"` kèm các tùy chọn được bật.
+     *   4. Thất bại: đổi lỗi của git thành câu dễ hiểu (vd. "Không có gì để commit").
+     *   5. Thành công: hỏi git mã của commit vừa tạo (đầy đủ và rút gọn) rồi trả về.
      *
      * @param string $message    Lời ghi chú cho commit.
      * @param bool   $amend      true = sửa lại commit gần nhất thay vì tạo commit mới.
@@ -111,7 +56,6 @@ final class CreateCommit
 
         $args = ['commit', '-m', $message];
         if ($messageOnly) {
-            // Cờ --only chỉ có ý nghĩa khi đi kèm --amend để chỉ sửa lời nhắn mà không động tới file đang stage.
             if (!$amend) throw new GitException('Chỉ sửa nội dung cần dùng với amend.');
             $args[] = '--only';
         }

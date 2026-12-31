@@ -1,34 +1,78 @@
 <?php
-/**
- * Làm gì: Tìm chương trình Git chạy được và ưu tiên bản đã có trên máy.
- * Dùng đến:
- * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
- * - backend/src/Git/GitRunner.php: chạy Git, thu kết quả và dừng tác vụ nếu chờ quá lâu.
- */
-
 
 declare(strict_types=1);
 
 namespace App\Git;
 
-
+/*
+ * =============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Đóng vai trò "người đi tìm chương trình Git" trên máy tính của người dùng.
+ *   Vì ứng dụng Git GUI không tự xử lý file .git từ đầu mà điều khiển phần mềm
+ *   Git thật đã cài trên máy, nên trước tiên phải biết file chạy `git` (hoặc `git.exe`)
+ *   nằm ở đâu và kiểm tra xem nó có hoạt động bình thường không.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Thường được gọi khi khởi động backend hoặc khi kiểm tra môi trường/trạng thái
+ *     hệ thống (từ Router, bootstrap ứng dụng hoặc endpoint kiểm tra sức khỏe /api/health).
+ *   - Đọc cấu hình từ mảng $config (thường nạp từ file `config/app.php`).
+ *   - Gọi tới: `GitRunner` (để chạy thử `git --version`), `GitException` (để báo lỗi
+ *     khi không tìm thấy Git), và các hàm hệ thống PHP (`putenv`, `is_dir`, `is_file`).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   1. Kiểm tra nếu file cấu hình `config/app.php` có ghi sẵn đường dẫn `'git_path'`
+ *      thì kiểm tra đúng đường dẫn đó (nếu sai thì báo lỗi ngay, không tự ý đổi).
+ *   2. Nếu không cấu hình riêng, thử gọi thẳng lệnh `git` để hệ điều hành tự tìm trong PATH.
+ *   3. Nếu trong PATH cũng không có, kiểm tra tiếp bản Git đóng gói sẵn (`bundled_git_path`,
+ *      thường đi kèm bản cài đặt desktop Windows) và tự động thiết lập các biến môi trường
+ *      phụ trợ (GIT_EXEC_PATH, GIT_TEMPLATE_DIR, GIT_SSL_CAINFO).
+ *   4. Nếu cả 3 cách đều thất bại, ném GitException kèm hướng dẫn cài Git cho từng hệ điều hành.
+ * =============================================================================
+ */
 final class GitLocator
 {
     /**
-     * Làm gì: Chuẩn bị các phần hỗ trợ để tìm chương trình Git chạy được và ưu tiên bản đã có trên máy.
+     * Chức năng:
+     *   Khởi tạo "người tìm Git" và ghi nhớ bộ cấu hình ứng dụng để dùng cho các hàm tìm kiếm.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: $config (array) - Mảng cấu hình ứng dụng (chứa các khóa như 'git_path',
+     *     'bundled_git_path', 'git_timeout').
+     *   - Đầu ra: Đối tượng GitLocator đã sẵn sàng sử dụng.
+     *
+     * Gọi đến đâu:
+     *   - Không gọi hàm ngoài nào; chỉ lưu trực tiếp $config vào thuộc tính private.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Nhận mảng cấu hình và lưu vào thuộc tính `$this->config`.
      */
     public function __construct(private array $config)
     {
     }
 
     /**
-     * Làm gì: Tìm bản Git phù hợp để ứng dụng sử dụng.
-     * Cách làm:
-     * 1. Nếu người dùng chỉ định Git thì kiểm tra đúng bản đó, không tự đổi sang bản khác khi lỗi.
-     * 2. Nếu chưa chỉ định thì thử Git của máy, rồi đến Git đi kèm bộ cài.
-     * 3. Với Git đi kèm, chuẩn bị đường dẫn công cụ phụ và chứng chỉ cần thiết.
-     * Dùng đến:
-     * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
+     * Chức năng:
+     *   Tìm ra đường dẫn (hoặc tên lệnh) của chương trình Git đang hoạt động được trên máy.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: Không có tham số (sử dụng `$this->config` đã lưu).
+     *   - Đầu ra: (string) Đường dẫn đầy đủ tới file thực thi Git hoặc chuỗi `'git'` dùng được.
+     *   - Ngoại lệ: Ném `GitException` nếu không tìm thấy bản Git nào hoạt động.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `$this->resolvePath()`, `$this->works()` (bên trong gọi `GitRunner::run(['--version'])`).
+     *   - Gọi `putenv()` của PHP để thiết lập biến môi trường cho Git đóng gói sẵn (portable).
+     *   - Ném `GitException` khi cấu hình sai hoặc máy chưa cài Git.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra `'git_path'` trong cấu hình. Nếu có, chuẩn hóa đường dẫn qua `resolvePath()`
+     *     và chạy thử qua `works()`. Chạy được thì trả về ngay; thất bại thì báo lỗi luôn
+     *     (không âm thầm chuyển sang chỗ khác vì người dùng đã chỉ định rõ).
+     *   - Bước 2: Thử chạy trực tiếp lệnh `'git'` để hệ điều hành tự tìm trong biến môi trường PATH.
+     *   - Bước 3: Nếu vẫn chưa có, kiểm tra `'bundled_git_path'` (Git đi kèm bộ cài ứng dụng).
+     *     Nếu chạy được, dò tìm các thư mục phụ trợ (`git-core`, `templates`, chứng chỉ SSL `ca-bundle.crt`)
+     *     cạnh file Git đó rồi gán vào biến môi trường tương ứng để Git chạy không bị lỗi thiếu file.
+     *   - Bước 4: Nếu tất cả đều không tìm thấy, ném `GitException` kèm hướng dẫn cài đặt chi tiết.
      *
      * @return string Đường dẫn (hoặc tên lệnh) git dùng được
      * @throws GitException nếu không tìm thấy git
@@ -104,13 +148,25 @@ final class GitLocator
     }
 
     /**
-     * Làm gì: Đọc số phiên bản của bản Git đang.
-     * Cách làm:
-     * 1. Chạy Git để hỏi phiên bản.
-     * 2. Lấy phần số phiên bản từ kết quả để hiển thị.
-     * Dùng đến:
-     * - backend/src/Git/GitRunner.php: chạy Git, thu kết quả và dừng tác vụ nếu chờ quá lâu.
-     * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
+     * Chức năng:
+     *   Hỏi và trích xuất số phiên bản của chương trình Git trên máy (ví dụ: "2.43.0")
+     *   để hiển thị thông tin môi trường cho người dùng.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: Không có tham số.
+     *   - Đầu ra: (string) Chuỗi số phiên bản Git, ví dụ `"2.43.0"`.
+     *   - Ngoại lệ: Ném `GitException` nếu không tìm thấy Git hoặc lệnh lấy phiên bản bị lỗi.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `$this->locate()` để tìm đường dẫn Git.
+     *   - Tạo `new GitRunner(...)` và gọi `GitRunner::run(['--version'])` (chạy `git --version`).
+     *   - Ném `GitException` nếu lệnh không thành công.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Tìm đường dẫn Git hợp lệ và khởi tạo `GitRunner` với thời gian chờ từ cấu hình (mặc định 30 giây).
+     *   - Bước 2: Chạy lệnh `git --version`. Nếu lệnh thất bại, ném `GitException` kèm mã lỗi và stderr.
+     *   - Bước 3: Dùng biểu thức chính quy (regex) bắt chuỗi 3 cụm số dạng `X.Y.Z` (ví dụ `2.43.0`).
+     *   - Bước 4: Nếu không khớp mẫu `X.Y.Z`, loại bỏ chữ `"git version"` rồi cắt khoảng trắng thừa để trả về.
      *
      * @return string Phiên bản, ví dụ "2.43.0"
      * @throws GitException
@@ -137,10 +193,21 @@ final class GitLocator
     }
 
     /**
-     * Làm gì: Chuyển đổi một đường dẫn từ tệp cấu hình thành đường dẫn tuyệt đối (đầy đủ từ gốc ổ đĩa).
-     * Cách làm:
-     * 1. Nếu đường dẫn đã là đường dẫn đầy đủ (tuyệt đối) thì đưa ra kết quả nguyên vẹn.
-     * 2. Nếu là đường dẫn ngắn (tương đối), đi ngược lên 3 cấp từ backend/src/Git về thư mục gốc dự án rồi ghép thêm đường dẫn vào phía sau.
+     * Chức năng:
+     *   Chuyển đổi một đường dẫn từ file cấu hình thành đường dẫn tuyệt đối (đầy đủ từ gốc ổ đĩa).
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: $path (string) - Đường dẫn cấu hình (có thể đã đầy đủ hoặc tương đối như "tools/git").
+     *   - Đầu ra: (string) Đường dẫn đầy đủ có thể dùng trực tiếp để khởi chạy.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `$this->isAbsolute($path)` để kiểm tra dạng đường dẫn.
+     *   - Gọi `dirname(__DIR__, 3)` của PHP để lấy thư mục gốc của toàn dự án.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Nếu `$path` đã là đường dẫn đầy đủ (tuyệt đối) thì trả về nguyên vẹn.
+     *   - Bước 2: Nếu là đường dẫn ngắn (tương đối), đi ngược lên 3 cấp từ `backend/src/Git`
+     *     về thư mục gốc dự án rồi ghép thêm `$path` vào phía sau.
      */
     private function resolvePath(string $path): string
     {
@@ -152,10 +219,21 @@ final class GitLocator
     }
 
     /**
-     * Làm gì: Nhận biết đường dẫn đã ghi đầy đủ vị trí trên máy chưa.
-     * Cách làm:
-     * 1. Kiểm tra dấu bắt đầu đường dẫn trên Linux hoặc macOS.
-     * 2. Kiểm tra cả ổ đĩa và đường dẫn thư mục mạng của Windows.
+     * Chức năng:
+     *   Kiểm tra xem một chuỗi đường dẫn có phải là đường dẫn tuyệt đối (đầy đủ) hay không,
+     *   hỗ trợ cả hệ điều hành Linux/macOS lẫn Windows.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: $path (string) - Đường dẫn cần kiểm tra.
+     *   - Đầu ra: (bool) `true` nếu là đường dẫn đầy đủ, `false` nếu là đường dẫn tương đối.
+     *
+     * Gọi đến đâu:
+     *   - Dùng các hàm chuỗi chuẩn của PHP: `str_starts_with()`, `preg_match()`.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra xem đường dẫn có bắt đầu bằng dấu phân cách thư mục hệ thống hoặc `'/'` (Linux/macOS).
+     *   - Bước 2: Kiểm tra mẫu ổ đĩa Windows dạng `C:\` hoặc `C:/` bằng regex `/^[A-Za-z]:[\\\\\/]/`.
+     *   - Bước 3: Kiểm tra đường dẫn thư mục mạng Windows dạng `\\server\share`. Đúng một trong các điều kiện thì trả `true`.
      */
     private function isAbsolute(string $path): bool
     {
@@ -166,12 +244,21 @@ final class GitLocator
     }
 
     /**
-     * Làm gì: Kiểm tra một chương trình Git có chạy được không.
-     * Cách làm:
-     * 1. Hỏi phiên bản với thời gian chờ giới hạn.
-     * 2. Chỉ chấp nhận khi chạy thành công; lỗi khởi động hoặc chờ quá lâu được xem là không dùng được.
-     * Dùng đến:
-     * - backend/src/Git/GitRunner.php: chạy Git, thu kết quả và dừng tác vụ nếu chờ quá lâu.
+     * Chức năng:
+     *   Kiểm tra thử xem chương trình Git tại một đường dẫn cụ thể có thực sự chạy được hay không.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: $gitPath (string) - Đường dẫn hoặc tên lệnh cần thử nghiệm (ví dụ `'git'` hoặc `'C:\Git\git.exe'`).
+     *   - Đầu ra: (bool) `true` nếu chạy thành công và đúng là Git thật; `false` trong mọi trường hợp lỗi.
+     *
+     * Gọi đến đâu:
+     *   - Tạo `new GitRunner($gitPath, 10)` và gọi `GitRunner::run(['--version'])` (chạy `git --version`).
+     *   - Gọi `GitResult::isSuccess()` và bắt ngoại lệ `GitException`.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Tạo `GitRunner` tạm với giới hạn thời gian 10 giây để chạy thử `git --version`.
+     *   - Bước 2: Nếu gặp `GitException` (không khởi chạy được hoặc bị treo quá 10 giây) thì bắt lại và trả về `false`.
+     *   - Bước 3: Xác nhận lệnh trả về mã thành công (0) VÀ đầu ra có chứa cụm chữ `'git version'`.
      */
     private function works(string $gitPath): bool
     {

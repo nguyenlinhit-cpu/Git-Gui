@@ -5,35 +5,17 @@ declare(strict_types=1);
 namespace App\Git;
 
 /*
- * =============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Đóng vai trò "người trực tiếp chạy lệnh Git" — đây là nơi DUY NHẤT trong toàn
- *   bộ ứng dụng thực sự khởi động tiến trình chương trình `git` của hệ điều hành.
- *   Hãy tưởng tượng thay vì bạn mở cửa sổ dòng lệnh và gõ `git status`, class này
- *   làm thay việc đó một cách an toàn: truyền danh sách tham số trực tiếp (không đi
- *   qua shell nên chống được lỗi chèn lệnh độc hại như `;`, `|`, `&`), hứng trọn vẹn
- *   kết quả đầu ra, canh thời gian để tự ngắt nếu lệnh bị treo, và xử lý tương thích
- *   cho cả Windows lẫn Linux/macOS.
+ * "NGƯỜI CHẠY LỆNH GIT" — nơi DUY NHẤT trong ứng dụng thực sự khởi động chương trình git.
  *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được gọi từ `GitLocator` (chạy thử `git --version`), `GitRepository` (chạy
- *     mọi lệnh trong repo), `InitializeRepository` (`git init`), `PushCommits` /
- *     `SyncRemoteRepository` (truyền `$extraEnv` chứa token xác thực tạm thời).
- *   - Gọi tới các hàm quản lý tiến trình của PHP: `proc_open()`, `proc_get_status()`,
- *     `proc_terminate()`, `proc_close()`, `fread()`, `stream_get_contents()`.
- *   - Tạo và trả về `GitResult`; ném `GitException` khi có lỗi hệ thống hoặc quá giờ.
+ * Giống như bạn gõ `git status` vào terminal rồi đọc chữ hiện ra, class này làm việc đó tự động:
+ *   1. Khởi động git với các tham số cần thiết.
+ *   2. Hứng toàn bộ chữ git in ra (kết quả + thông báo lỗi).
+ *   3. Canh giờ: git chạy quá lâu thì "tắt nóng" để ứng dụng không bị treo.
+ *   4. Trả về một GitResult (biên bản: kết quả, lỗi, mã kết thúc).
  *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   1. Kiểm tra thư mục làm việc (`$cwd`) hợp lệ.
- *   2. Thiết lập kênh hứng dữ liệu: trên Linux/macOS dùng đường ống (pipe) không chặn;
- *      trên Windows ghi ra file tạm để tránh lỗi đứng hình khi đọc ống.
- *   3. Thiết lập biến môi trường chuẩn (`LC_ALL=C` để Git luôn nói tiếng Anh dễ phân tích,
- *      `GIT_TERMINAL_PROMPT=0` để Git không bao giờ dừng lại chờ gõ mật khẩu).
- *   4. Chạy vòng lặp theo dõi tiến trình mỗi 0,01 giây: vừa hút dữ liệu tránh đầy ống,
- *      vừa canh quá hạn (`$deadline`) để dừng cứng tiến trình nếu bị treo.
- *   5. Đọc nốt phần dữ liệu còn lại, dọn sạch pipe/file tạm, chuẩn hóa ký tự xuống dòng
- *      và trả về đối tượng `GitResult`.
- * =============================================================================
+ * An toàn: các tham số được đưa thẳng cho git dưới dạng danh sách, KHÔNG đi qua "shell"
+ * (trình thông dịch lệnh). Nhờ vậy dù người dùng nhập ký tự lạ như ; | & thì cũng không
+ * thể chèn thêm lệnh nguy hiểm.
  */
 final class GitRunner
 {
@@ -41,20 +23,8 @@ final class GitRunner
     private const POLL_INTERVAL_US = 10_000;
 
     /**
-     * Chức năng:
-     *   Khởi tạo bộ chạy lệnh Git với đường dẫn tới file thực thi Git và thời gian chờ mặc định.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào:
-     *       + $gitPath        (string): Đường dẫn tới chương trình Git (do `GitLocator::locate()` tìm ra).
-     *       + $defaultTimeout (int): Số giây tối đa cho phép một lệnh chạy (mặc định 30 giây).
-     *   - Đầu ra: Đối tượng `GitRunner` sẵn sàng thực thi các lệnh Git.
-     *
-     * Gọi đến đâu:
-     *   - Không gọi hàm ngoài nào; chỉ lưu thông tin cấu hình vào thuộc tính private.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Ghi nhớ `$gitPath` và `$defaultTimeout` để dùng trong mọi lần gọi `run()`.
+     * @param string $gitPath        Đường dẫn tới chương trình git (do GitLocator tìm ra).
+     * @param int    $defaultTimeout Số giây tối đa mỗi lệnh được chạy, nếu không chỉ định riêng.
      */
     public function __construct(
         private string $gitPath,
@@ -63,35 +33,14 @@ final class GitRunner
     }
 
     /**
-     * Chức năng:
-     *   Khởi chạy một lệnh Git với danh sách tham số cho trước, theo dõi tiến trình cho đến khi
-     *   hoàn tất (hoặc ngắt nếu quá thời gian chờ) và gom toàn bộ kết quả vào một `GitResult`.
+     * Chạy một lệnh git và chờ nó chạy xong.
      *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào:
-     *       + $args     (list<string>): Các phần của lệnh, ví dụ `['status', '--porcelain']` = `git status --porcelain`.
-     *       + $cwd      (string|null): Thư mục chạy lệnh (null = thư mục hiện tại của tiến trình PHP).
-     *       + $timeout  (int|null): Giới hạn giây chạy riêng cho lệnh này (null = lấy `$defaultTimeout`).
-     *       + $extraEnv (array<string, string>|null): Biến môi trường bổ sung chỉ áp dụng cho duy nhất lần chạy này (vd. header xác thực GitHub).
-     *   - Đầu ra: (GitResult) Chứa `stdout`, `stderr`, và `exitCode`.
-     *   - Ngoại lệ: Ném `GitException` nếu thư mục không tồn tại, không mở được Git hoặc chạy quá thời gian chờ.
-     *
-     * Gọi đến đâu:
-     *   - Gọi `$this->makeTempFile()` và `$this->cleanup()` khi chạy trên Windows.
-     *   - Gọi hàm hệ thống PHP `proc_open()`, `proc_get_status()`, `proc_terminate()`, `proc_close()`,
-     *     `stream_set_blocking()`, `fread()`, `stream_get_contents()`, `usleep()`.
-     *   - Khởi tạo `new GitResult(...)` hoặc ném `new GitException(...)`.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Lấy thời gian chờ và xác nhận thư mục `$cwd` tồn tại (nếu có truyền).
-     *   - Bước 2: Chuẩn bị kênh nhận đầu ra: trên Windows tạo 2 file tạm cho stdout/stderr;
-     *     trên Linux/macOS dùng 2 đường ống (pipe).
-     *   - Bước 3: Trộn biến môi trường hiện tại với `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0` và `$extraEnv`.
-     *   - Bước 4: Gọi `proc_open` với `bypass_shell => true` để chạy thẳng `git` an toàn, rồi đóng ngay stdin (`$pipes[0]`).
-     *   - Bước 5: Chạy vòng lặp mỗi 0,01 giây: đọc dần pipe (nếu không phải Windows), kiểm tra
-     *     xem Git đã dừng chưa; nếu quá `$deadline` thì buộc dừng (SIGKILL), dọn dẹp và ném `GitException`.
-     *   - Bước 6: Khi Git đã kết thúc, đọc hết dữ liệu còn sót, đóng tiến trình/xóa file tạm.
-     *   - Bước 7: Chuẩn hóa `\r\n` thành `\n` (trừ khi có cờ `-z` dùng định dạng nhị phân NUL) và trả về `GitResult`.
+     * Các bước:
+     *   1. Kiểm tra thư mục làm việc có tồn tại.
+     *   2. Chuẩn bị "đường ống" để hứng chữ git in ra (trên Windows thì ghi ra file tạm).
+     *   3. Đặt ngôn ngữ của git là tiếng Anh chuẩn (để đọc kết quả ổn định), và cấm git hỏi mật khẩu.
+     *   4. Khởi động git, rồi lặp: đọc bớt chữ git in ra -> xem git xong chưa -> xem đã hết giờ chưa.
+     *   5. Xong thì đọc nốt phần còn lại, dọn dẹp, trả về biên bản kết quả.
      *
      * @param list<string>               $args     Các phần của lệnh, ví dụ ['status', '--porcelain'] = `git status --porcelain`
      * @param string|null                $cwd      Thư mục chạy lệnh (null = thư mục hiện tại của máy chủ)
@@ -210,7 +159,6 @@ final class GitRunner
         }
 
         // Windows xuống dòng bằng "\r\n", Linux bằng "\n" -> đổi hết về "\n" cho thống nhất.
-        // Riêng khi lệnh có cờ '-z' (tách bản ghi bằng ký tự NUL), giữ nguyên byte gốc để tránh làm hỏng tên file.
         return new GitResult(
             in_array('-z', $args, true) ? $stdout : str_replace("\r\n", "\n", $stdout),
             $stderr,
@@ -218,24 +166,8 @@ final class GitRunner
         );
     }
 
-    /**
-     * Chức năng:
-     *   Kiểm tra xem một thư mục trên máy có phải là (hoặc nằm bên trong) một repo Git hợp lệ hay không.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: $path (string) - Đường dẫn thư mục cần kiểm tra.
-     *   - Đầu ra: (bool) `true` nếu nằm trong vùng làm việc của một repo Git, `false` nếu không.
-     *
-     * Gọi đến đâu:
-     *   - Gọi `is_dir($path)` của PHP.
-     *   - Gọi `$this->run(['rev-parse', '--is-inside-work-tree'], $path)` (chạy `git rev-parse --is-inside-work-tree`).
-     *   - Gọi `GitResult::isSuccess()`.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Nếu `$path` không phải thư mục tồn tại thì trả `false` ngay.
-     *   - Bước 2: Hỏi Git xem thư mục đó có nằm trong vùng làm việc (work-tree) của kho Git không.
-     *   - Bước 3: Chỉ trả `true` khi lệnh thành công và Git trả lời đúng chữ `"true"`.
-     */
+    // Thư mục này có nằm trong một repo git không?
+    // Cách làm: hỏi git "đây có phải bên trong vùng làm việc của repo không?" và chờ câu trả lời "true".
     public function isRepository(string $path): bool
     {
         if (!is_dir($path)) {
@@ -247,25 +179,7 @@ final class GitRunner
         return $result->isSuccess() && trim($result->stdout) === 'true';
     }
 
-    /**
-     * Chức năng:
-     *   Tạo một file tạm rỗng trong thư mục tạm của hệ điều hành để làm nơi chứa đầu ra
-     *   của tiến trình Git (chỉ sử dụng khi ứng dụng chạy trên Windows).
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có tham số.
-     *   - Đầu ra: (string) Đường dẫn đầy đủ tới file tạm vừa tạo.
-     *   - Ngoại lệ: Ném `GitException` nếu hệ điều hành không cho tạo file tạm.
-     *
-     * Gọi đến đâu:
-     *   - Gọi `sys_get_temp_dir()` và `tempnam()` của PHP.
-     *   - Ném `GitException` khi thất bại.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Tạo file tạm với tiền tố `'gitgui'` trong thư mục temp của hệ thống.
-     *   - Bước 2: Nếu kết quả là `false` (hết ổ đĩa hoặc thiếu quyền ghi) thì ném `GitException`.
-     *   - Bước 3: Trả về đường dẫn file tạm.
-     */
+    // Tạo một file tạm rỗng (trong thư mục tạm của hệ điều hành) để git ghi kết quả vào. Dùng trên Windows.
     private function makeTempFile(): string
     {
         $file = tempnam(sys_get_temp_dir(), 'gitgui');
@@ -276,21 +190,7 @@ final class GitRunner
         return $file;
     }
 
-    /**
-     * Chức năng:
-     *   Xóa sạch một hoặc nhiều file tạm sau khi đã đọc xong đầu ra của Git để không để lại rác trên ổ đĩa.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `...$files` (?string) - Danh sách đường dẫn các file tạm cần xóa (có thể có phần tử null).
-     *   - Đầu ra: Không trả về giá trị (void).
-     *
-     * Gọi đến đâu:
-     *   - Gọi `is_file()` và `@unlink()` của PHP.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Duyệt qua từng đường dẫn file trong danh sách.
-     *   - Bước 2: Nếu đường dẫn khác null và file thực sự còn tồn tại trên ổ đĩa thì xóa bỏ (dùng `@` để tránh cảnh báo nếu file đã bị xóa trước đó).
-     */
+    // Xoá các file tạm đã dùng xong (bỏ qua nếu không có hoặc đã bị xoá).
     private function cleanup(?string ...$files): void
     {
         foreach ($files as $file) {

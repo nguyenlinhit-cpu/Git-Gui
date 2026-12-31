@@ -1,6 +1,0 @@
-/**
- * Làm gì: Định dạng khung nhúng sơ đồ phân tích trong màn hình chính.
- */
-/* --- 10. Khung nhúng sơ đồ phân tích dự án (Analysis Iframe) --- */
-    .view-pane-analysis { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
-    .analysis-frame { flex: 1; min-height: 0; width: 100%; height: 100%; border: 0; display: block; background: #050914; }

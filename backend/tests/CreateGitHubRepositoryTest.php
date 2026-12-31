@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use App\GitHub\Repository\CreateGitHubRepository;
-use App\GitHub\Api\GitHubApiClient;
-use App\GitHub\Api\GitHubCliClient;
+use App\GitHub\CreateGitHubRepository;
+use App\GitHub\GitHubApiClient;
+use App\GitHub\GitHubCliClient;
 use App\GitHub\GitHubException;
-use App\GitHub\Auth\GitHubSessionStore;
+use App\GitHub\GitHubSessionStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

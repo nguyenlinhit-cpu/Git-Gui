@@ -1,14 +1,4 @@
 <?php
-/**
- * Làm gì: Tạo kho Git tại thư mục người dùng chọn và có thể chọn sẵn toàn bộ tệp.
- * Dùng đến:
- * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
- * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
- * - backend/src/Git/WorkingTree/StageChanges.php: đưa những thay đổi được chọn vào danh sách chuẩn bị tạo bản lưu Git.
- * - backend/src/Git/WorkingTree/ReadWorkingTreeStatus.php: đọc các tệp mới, tệp thay đổi và tệp đang có xung đột trong kho Git.
- * - backend/src/Git/GitRunner.php: chạy Git, thu kết quả và dừng tác vụ nếu chờ quá lâu.
- */
-
 
 declare(strict_types=1);
 
@@ -20,26 +10,76 @@ use App\Git\GitRunner;
 use App\Git\WorkingTree\ReadWorkingTreeStatus;
 use App\Git\WorkingTree\StageChanges;
 
-
+/*
+ * =============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Thực hiện chức năng "Init" (`git init`) — biến một thư mục bình thường trên máy
+ *   thành một kho chứa (repository) Git mới tinh (tạo thư mục ẩn `.git` bên trong)
+ *   để bắt đầu theo dõi lịch sử thay đổi.
+ *   Ngoài ra còn hỗ trợ tùy chọn khởi tạo kèm tự động stage toàn bộ file hiện có
+ *   (`runWithAddAll`), giúp người dùng có thể commit ngay lần đầu một cách thuận tiện.
+ *   Class nhận `GitRunner` (không nhận `GitRepository`) vì tại thời điểm khởi tạo,
+ *   thư mục vẫn CHƯA phải là một repo Git.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được gọi từ tầng Router/API (endpoint `/api/init`) khi người dùng tạo repo mới.
+ *   - Gọi tới:
+ *       + `GitRunner::isRepository()` và `GitRunner::run()` (chạy `git check-ref-format`,
+ *         `git init -q`, `git symbolic-ref HEAD refs/heads/<branch>`).
+ *       + `GitRepository::assertRevision()` và tạo đối tượng `new GitRepository(...)`.
+ *       + `StageChanges::run()` và `ReadWorkingTreeStatus::run()` (trong `runWithAddAll()`).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   1. Kiểm tra thư mục đích tồn tại và KHÔNG nằm lồng bên trong một repo Git khác.
+ *   2. Kiểm tra tên nhánh đầu tiên (mặc định `'main'`) có hợp lệ theo quy tắc Git không.
+ *   3. Chạy `git init -q` rồi trỏ `HEAD` sang `refs/heads/<initialBranch>` (tương thích cả Git cũ < 2.28).
+ *   4. Nếu dùng `runWithAddAll()`, chạy thêm `StageChanges` (`git add -A`) và trả về danh sách
+ *      file đã stage (nếu bước add lỗi vẫn giữ repo đã tạo và trả lỗi trong `addError`).
+ * =============================================================================
+ */
 final class InitializeRepository
 {
     /**
-     * Làm gì: Chuẩn bị các phần hỗ trợ để tạo kho Git tại thư mục người dùng chọn và có thể chọn sẵn toàn bộ tệp.
+     * Chức năng:
+     *   Khởi tạo dịch vụ tạo mới repo Git với bộ chạy lệnh `GitRunner`.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: $runner (GitRunner) - Công cụ thực thi lệnh Git.
+     *   - Đầu ra: Đối tượng `InitializeRepository` sẵn sàng gọi `run()` hoặc `runWithAddAll()`.
+     *
+     * Gọi đến đâu:
+     *   - Không gọi hàm ngoài nào; chỉ lưu `$runner` vào thuộc tính chỉ đọc.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Ghi nhớ `$runner` để dùng cho mọi lệnh khởi tạo repo.
      */
     public function __construct(private readonly GitRunner $runner)
     {
     }
 
     /**
-     * Làm gì: Tạo kho Git mới trong thư mục đã chọn.
-     * Cách làm:
-     * 1. Kiểm tra thư mục tồn tại, chưa nằm trong kho Git và tên nhánh hợp lệ.
-     * 2. Tạo kho rồi đặt nhánh khởi đầu bằng cách tương thích với các bản Git cũ.
-     * 3. Mở đối tượng làm việc với kho vừa tạo.
-     * Dùng đến:
-     * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
-     * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
-     * - backend/src/Git/GitRunner.php: chạy Git, thu kết quả và dừng tác vụ nếu chờ quá lâu.
+     * Chức năng:
+     *   Khởi tạo một repo Git mới trong thư mục `$path` với nhánh đầu tiên mang tên `$initialBranch`.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào:
+     *       + $path          (string): Đường dẫn thư mục đã tồn tại trên ổ đĩa.
+     *       + $initialBranch (string): Tên nhánh mặc định ban đầu (mặc định `'main'`).
+     *   - Đầu ra: (GitRepository) Đối tượng đại diện cho repo vừa được khởi tạo.
+     *   - Ngoại lệ: Ném `GitException` nếu thư mục không tồn tại, đã nằm trong repo khác,
+     *     tên nhánh sai quy chuẩn hoặc lệnh Git thất bại.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `is_dir()`, `$this->runner->isRepository($path)`, `GitRepository::assertRevision()`.
+     *   - Gọi `$this->runner->run(['check-ref-format', '--branch', $initialBranch], $path)`.
+     *   - Gọi `$this->runOrFail(['init', '-q'], $path)` và `$this->runOrFail(['symbolic-ref', 'HEAD', ...], $path)`.
+     *   - Khởi tạo và trả về `new GitRepository($this->runner, $path)`.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra thư mục `$path` có tồn tại không và chặn trường hợp tạo repo lồng bên trong một repo cha đã có.
+     *   - Bước 2: Kiểm tra `$initialBranch` an toàn (không bắt đầu bằng `-`) và đúng chuẩn đặt tên nhánh của Git qua `git check-ref-format --branch`.
+     *   - Bước 3: Chạy `git init -q` để tạo `.git`, rồi dùng `git symbolic-ref HEAD refs/heads/$initialBranch` để đặt nhánh khởi đầu (hoạt động trên cả các bản Git cũ hơn 2.28 không có `init -b`).
+     *   - Bước 4: Đóng gói và trả về `new GitRepository($this->runner, $path)`.
      *
      * @throws GitException khi thư mục không tồn tại, đã nằm trong repo, hoặc tên nhánh không hợp lệ
      */
@@ -68,14 +108,28 @@ final class InitializeRepository
     }
 
     /**
-     * Làm gì: Chuẩn bị kho mới rồi tự động stage toàn bộ tệp hiện có trong thư mục (git add -A, vẫn tôn trọng.gitignore).
-     * Cách làm:
-     * 1. Tạo kho mới bằng phần hỗ trợ đang.
-     * 2. Trong khối try, gọi phần hỗ trợ tương ứng với cờ all = đúng rồi đọc lại danh sách staged từ phần hỗ trợ tương ứng.
-     * 3. Nếu gặp phần hỗ trợ tương ứng ở bước add, bắt lại và đưa ra kết quả kèm kho đã tạo cùng thông tin cần.
-     * Dùng đến:
-     * - backend/src/Git/WorkingTree/StageChanges.php: đưa những thay đổi được chọn vào danh sách chuẩn bị tạo bản lưu Git.
-     * - backend/src/Git/WorkingTree/ReadWorkingTreeStatus.php: đọc các tệp mới, tệp thay đổi và tệp đang có xung đột trong kho Git.
+     * Chức năng:
+     *   Khởi tạo repo mới rồi tự động stage toàn bộ file hiện có trong thư mục (`git add -A`,
+     *   vẫn tôn trọng `.gitignore`). Nếu bước init thành công mà bước add gặp lỗi thì repo vẫn được
+     *   giữ nguyên và lỗi được trả riêng qua `'addError'` để người dùng xử lý tiếp.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào:
+     *       + $path          (string): Đường dẫn thư mục muốn tạo repo.
+     *       + $initialBranch (string): Tên nhánh đầu tiên (mặc định `'main'`).
+     *   - Đầu ra: (array) Gồm `'repository'` (`GitRepository`), `'staged'` (`list<string>|null`),
+     *     và `'addError'` (`GitException|null`).
+     *   - Ngoại lệ: Ném `GitException` nếu bước `init` ban đầu thất bại.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `$this->run($path, $initialBranch)`.
+     *   - Gọi `(new StageChanges($repository))->run([], true)` để chạy `git add -A`.
+     *   - Gọi `(new ReadWorkingTreeStatus($repository))->run()->toArray()['staged']` để lấy danh sách file đã stage.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Tạo repo mới bằng `$this->run()`.
+     *   - Bước 2: Trong khối `try`, gọi `StageChanges` với cờ `all = true` rồi đọc lại danh sách `staged` từ `ReadWorkingTreeStatus`.
+     *   - Bước 3: Nếu gặp `GitException` ở bước add, bắt lại và trả về kèm `repository` đã tạo cùng `addError`.
      *
      * @return array{repository: GitRepository, staged: ?list<string>, addError: ?GitException}
      * @throws GitException khi bước init thất bại
@@ -95,13 +149,23 @@ final class InitializeRepository
     }
 
     /**
-     * Làm gì: Chạy lệnh Git lúc thư mục chưa có kho và báo lỗi nếu lệnh thất bại.
-     * Cách làm:
-     * 1. Chạy lệnh trong thư mục được chỉ định.
-     * 2. Kiểm tra kết quả và đính kèm nội dung lỗi khi lệnh không thành công.
-     * Dùng đến:
-     * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
-     * - backend/src/Git/GitRunner.php: chạy Git, thu kết quả và dừng tác vụ nếu chờ quá lâu.
+     * Chức năng:
+     *   Hàm trợ giúp chạy một lệnh Git trong thư mục `$cwd` và ném `GitException` ngay nếu lệnh thất bại
+     *   (tương tự `GitRepository::runOrFail`, dùng khi thư mục chưa trở thành `GitRepository`).
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào:
+     *       + $args (list<string>): Danh sách đối số lệnh Git.
+     *       + $cwd  (string): Đường dẫn thư mục chạy lệnh.
+     *   - Đầu ra: Không trả về giá trị (void); ném `GitException` nếu lệnh có mã thoát khác 0.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `$this->runner->run($args, $cwd)` và `GitResult::isSuccess()`.
+     *   - Ném `GitException` khi thất bại.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Chạy lệnh qua `$this->runner->run()`.
+     *   - Bước 2: Kiểm tra `$result->isSuccess()`; nếu sai thì ghép lệnh vào thông báo và ném `GitException`.
      *
      * @param list<string> $args
      */

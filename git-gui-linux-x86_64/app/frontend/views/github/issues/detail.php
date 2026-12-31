@@ -1,28 +1,3 @@
-<?php
-/*
- * ============================================================================
- * FILE: frontend/views/github/issues/detail.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Hiển thị màn hình chi tiết của một GitHub Issue: tiêu đề, trạng thái Open/Closed,
- *   nội dung mô tả Markdown (hiển thị an toàn trong iframe sandbox), dòng lịch sử
- *   hoạt động và bình luận, trình soạn bình luận mới (Write/Preview + thanh định dạng),
- *   menu đóng/mở lại issue (kể cả đóng trùng lặp duplicate), và cột bên phải quản lý
- *   Assignees, Labels, Type và danh sách Participants.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng bởi `frontend/views/github/issues/index.php`.
- *   - Được điều khiển bởi `frontend/public/github/issues/issue-detail.js` và
- *     `frontend/public/github/issues/markdown.js`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Mặc định ẩn (`hidden`); khi người dùng bấm vào một issue trong danh sách,
- *   khung này hiện lên với bố cục 2 cột (nội dung hội thoại bên trái, thông tin
- *   phân loại bên phải).
- * ============================================================================
- */
-?>
-<?php /* Màn hình chi tiết một Issue: tiêu đề, trạng thái và bố cục 2 cột (Hội thoại + Metadata) */ ?>
 <div id="gh-issue-detail-pane" hidden>
   <div class="gh-issue-detail-heading">
     <h3 id="gh-issue-detail-title"></h3>
@@ -33,7 +8,6 @@
   <p id="gh-issue-detail-loading" class="muted" role="status" hidden></p>
   <button id="gh-issue-detail-retry" class="btn" type="button" hidden>↻ Thử lại</button>
   <div id="gh-issue-detail-columns" class="gh-issue-columns" hidden>
-<?php /* Cột trái: Nội dung mô tả issue, dòng lịch sử hoạt động/bình luận và khung viết bình luận Markdown */ ?>
     <div class="gh-issue-content">
       <article class="gh-issue-box gh-issue-conversation">
         <header class="gh-issue-conversation-header"><span id="gh-issue-author-avatar"></span><strong id="gh-issue-detail-author"></strong><span id="gh-issue-detail-created" class="muted"></span><span id="gh-issue-author-badge" class="gh-issue-owner-badge" hidden>Owner</span></header>
@@ -42,7 +16,6 @@
       </article>
       <ol id="gh-issue-activity" class="gh-issue-activity" aria-label="Lịch sử hoạt động và bình luận"></ol>
       <div class="gh-issue-activity-footer"><span id="gh-issue-activity-status" class="muted" role="status"></span><button id="gh-issue-activity-more" class="btn" type="button" hidden>Load more</button><button id="gh-issue-activity-retry" class="btn" type="button" hidden>↻ Thử lại</button></div>
-<?php /* Form viết bình luận mới (có tab Write/Preview, nút định dạng nhanh và nút đóng/mở lại issue) */ ?>
       <form id="gh-issue-comment-form">
         <label for="gh-issue-comment-input" class="gh-issue-comment-label">Add a comment</label>
         <div class="gh-issue-box gh-markdown-editor">
@@ -72,7 +45,6 @@
         <div class="gh-issue-editor-actions"><div class="gh-issue-close-control"><button id="gh-issue-state-toggle" class="btn" type="button" disabled>Close issue</button><details id="gh-issue-close-menu" hidden><summary id="gh-issue-close-trigger" class="btn" aria-label="Chọn trạng thái issue" title="Chọn trạng thái issue">▾</summary><div class="gh-issue-close-popup"><div id="gh-issue-close-open-choices"></div><h4>Close issue as</h4><div id="gh-issue-close-closed-choices"></div><div id="gh-issue-duplicate-wrap" hidden><label for="gh-issue-duplicate-number">Issue gốc #</label><input id="gh-issue-duplicate-number" type="number" min="1" step="1" placeholder="Số issue gốc"><button id="gh-issue-duplicate-confirm" class="btn" type="button">Close as duplicate</button><p id="gh-issue-duplicate-error" role="alert" class="msg-error" hidden></p></div><p id="gh-issue-close-help" class="muted" role="status"></p></div></details></div><button id="gh-issue-comment-submit" class="btn btn-commit" type="submit" disabled>Comment</button></div>
       </form>
     </div>
-<?php /* Cột phải: Thông tin phân công (Assignees), nhãn (Labels), phân loại (Type) và người tham gia (Participants) */ ?>
     <aside id="gh-issue-detail-sidebar" class="gh-issue-sidebar" aria-label="Quản lý issue của chủ repo" hidden>
       <section class="gh-issue-detail-metadata"><h4><button id="gh-issue-detail-assignees-edit" class="gh-issue-text-button" type="button" aria-label="Edit assignees">Assignees <span aria-hidden="true">⚙</span></button></h4><div id="gh-issue-detail-assignees" class="muted"></div></section>
       <section class="gh-issue-detail-metadata"><h4><button id="gh-issue-detail-labels-edit" class="gh-issue-text-button" type="button" aria-label="Edit labels">Labels <span aria-hidden="true">⚙</span></button></h4><div id="gh-issue-detail-labels" class="gh-issue-labels"></div></section>

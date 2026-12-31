@@ -16,6 +16,4 @@ Thumbs.db
 # Desktop build outputs
 /src-tauri/target/
 /src-tauri/gen/
-/desktop-electron/node_modules/
-/desktop-electron/stage/
 /dist/

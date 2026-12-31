@@ -4,8 +4,8 @@ declare(strict_types=1);
 namespace Tests;
 require_once __DIR__ . '/ReadPushPreviewTest.php';
 
-use App\GitHub\Auth\GitHubSessionStore;
-use App\GitHub\Push\ResolveGitHubPushTarget;
+use App\GitHub\GitHubSessionStore;
+use App\GitHub\ResolveGitHubPushTarget;
 use App\GitHub\GitHubException;
 use PHPUnit\Framework\TestCase;
 

@@ -29,7 +29,7 @@ const context=vm.createContext({$,URLSearchParams,console,
     }
 });
 const run=code=>vm.runInContext(code,context);const ev={preventDefault(){}};
-run(require('./helpers/read-github-workspace.cjs')());
+run(fs.readFileSync('frontend/public/github/manage-github.js','utf8'));
 run(fs.readFileSync('frontend/public/github/forks/create-fork.js','utf8'));
 const foreign=()=>run("ghAuthenticated=true;ghActiveRepo={owner:'source',repo:'project',branch:'main',isOwner:false,canFork:true};syncGitHubRepoActions(ghActiveRepo)");
 (async()=>{

@@ -1,16 +1,37 @@
 <?php
-/**
- * Làm gì: Lọc và liệt kê các việc cần giải quyết trong kho GitHub.
- * Dùng đến:
- * - backend/src/GitHub/Issues/IssueRepository.php: đọc và sắp xếp thông tin công việc GitHub, kèm quyền sửa và trao đổi.
- * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
- * - backend/src/GitHub/Labels/LabelInput.php: kiểm tra tên, mô tả và màu của nhãn trước khi gửi lên GitHub.
- */
-
 
 declare(strict_types=1);
 
-
+/**
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ * - File này tìm kiếm và liệt kê danh sách Issue của một kho GitHub theo trang
+ *   (30 issue/trang), hỗ trợ lọc theo trạng thái (`open`/`closed`), từ khóa tìm
+ *   kiếm trong tiêu đề/nội dung, nhãn (`label`), tác giả (`author`), người phụ
+ *   trách (`assignee`), loại issue (`type`) và thứ tự sắp xếp.
+ * - Đồng thời file còn đếm song song tổng số issue của trạng thái còn lại (ví dụ
+ *   đang xem tab "Đang mở" thì cũng lấy luôn số lượng tab "Đã đóng") để hiển thị
+ *   con số trên 2 tab bộ lọc.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được gọi từ: controller / endpoint API danh sách issue khi mở tab Issues hoặc
+ *   khi người dùng tìm kiếm/lọc/chuyển trang.
+ * - Gọi tới:
+ *   + `IssueRepository` (`open()`, `normalize()`) và `$this->repository->access->searchIssues()`.
+ *   + `App\GitHub\Labels\LabelInput` (`text()`, `name()`) để kiểm tra từ khóa và nhãn.
+ *   + `App\GitHub\GitHubException` khi tham số lọc sai hoặc phản hồi tìm kiếm lỗi.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. Kiểm tra tính hợp lệ của trạng thái, số trang (tối đa 34 vì GitHub Search
+ *    chỉ trả tối đa 1.000 kết quả), từ khóa, nhãn, các bộ lọc và kiểu sắp xếp.
+ * 2. Dựng câu truy vấn tìm kiếm an toàn kiểu GitHub Search (bọc dấu ngoặc kép
+ *    và khử ký tự gây phá vỡ cú pháp tìm kiếm).
+ * 3. Gọi `searchIssues()` 2 lần: 1 lần lấy danh sách của trạng thái đang xem,
+ *    1 lần lấy `total_count` của trạng thái đối diện.
+ * 4. Lọc kỹ lại kết quả (loại bỏ Pull Request và đảm bảo đúng kho hiện tại),
+ *    chuẩn hóa từng issue rồi trả về kèm thông tin phân trang và đếm số lượng.
+ * ============================================================================
+ */
 namespace App\GitHub\Issues;
 use App\GitHub\GitHubException;
 use App\GitHub\Labels\LabelInput;
@@ -18,20 +39,53 @@ use App\GitHub\Labels\LabelInput;
 final class ListIssues
 {
     /**
-     * Làm gì: Chuẩn bị các phần hỗ trợ để lọc và liệt kê các việc cần giải quyết trong kho GitHub.
+     * Chức năng:
+     * - Khởi tạo đối tượng `ListIssues` với kho tiện ích `IssueRepository`.
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào: `$repository` (tùy chọn, mặc định tạo mới `IssueRepository`).
+     * - Đầu ra: Không trả về giá trị (hàm khởi tạo).
+     *
+     * Gọi đến đâu:
+     * - Lưu `App\GitHub\Issues\IssueRepository` vào thuộc tính `$this->repository`.
+     *
+     * Cách hoạt động:
+     * - Bước 1: Gán `$repository` vào thuộc tính chỉ đọc để hàm `run()` sử dụng.
      */
     public function __construct(private readonly IssueRepository $repository = new IssueRepository()) {}
 
     /**
-     * Làm gì: Lọc và liệt kê các việc cần giải quyết trong kho GitHub.
-     * Cách làm:
-     * 1. Xác định kho và những thông tin cần xử lý.
-     * 2. Lọc và liệt kê các việc cần giải quyết trong kho GitHub.
-     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Labels/LabelInput.php: kiểm tra tên, mô tả và màu của nhãn trước khi gửi lên GitHub.
-     * - backend/src/GitHub/Issues/IssueRepository.php: đọc và sắp xếp thông tin công việc GitHub, kèm quyền sửa và trao đổi.
+     * Chức năng:
+     * - Tìm kiếm, lọc, sắp xếp và phân trang danh sách issue của kho `$owner/$repo`,
+     *   đồng thời trả về số lượng issue của cả hai trạng thái mở/đóng.
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$owner`, `$repo`: tên chủ kho và tên kho lưu trữ.
+     *   + `$state`: trạng thái cần xem (`'open'` hoặc `'closed'`, mặc định `'open'`).
+     *   + `$query`: từ khóa tìm trong tiêu đề và nội dung (tối đa 256 ký tự).
+     *   + `$label`: tên nhãn cần lọc (tùy chọn).
+     *   + `$page`: số trang cần tải (`1..34`, vì 34 x 30 ~ trần 1.000 kết quả của GitHub Search).
+     *   + `$filters`: mảng bộ lọc tùy chọn gồm `author`, `assignee`, `type`, `sort`.
+     * - Đầu ra: Mảng gồm `items` (issue đã chuẩn hóa), `total`, `counts` (`open` & `closed`),
+     *   `page`, `hasNext`, `limited` (vượt trần 1.000), `incomplete`, `canCreate`.
+     *
+     * Gọi đến đâu:
+     * - Gọi `LabelInput::text()` và `LabelInput::name()` để kiểm tra đầu vào.
+     * - Gọi `$this->repository->open($owner, $repo)` để xác thực kho.
+     * - Gọi `$this->repository->access->searchIssues(...)` hai lần (cho `$state` và `$otherState`).
+     * - Gọi `$this->repository->normalize($issue, $scope)` cho từng issue hợp lệ.
+     *
+     * Cách hoạt động:
+     * - Bước 1: Kiểm tra `$state`, `$page` (1..34), `$query`, `$label` và mở `$scope`.
+     * - Bước 2: Dùng hàm ẩn danh `$quote` làm sạch dấu ngoặc kép/gạch ngược/xuống dòng, rồi ghép
+     *   chuỗi truy vấn GitHub Search (`repo:owner/repo is:issue ...`) theo các bộ lọc đã nhập.
+     * - Bước 3: Kiểm tra kiểu sắp xếp (`created-desc`, `created-asc`, `updated-desc`, `comments-desc`)
+     *   và tách thành tên trường + chiều sắp xếp (`asc`/`desc`).
+     * - Bước 4: Gọi `searchIssues` cho trạng thái chính (30 mục/trang) và cho trạng thái ngược lại
+     *   (chỉ lấy 1 mục để đọc `total_count`).
+     * - Bước 5: Lọc bảo vệ: bỏ qua mọi bản ghi là Pull Request hoặc không thuộc đúng đường dẫn kho
+     *   `$scope['path']`, chuẩn hóa phần còn lại rồi trả kèm cờ phân trang (`hasNext`, `limited`, `incomplete`).
      */
     public function run(string $owner, string $repo, string $state = 'open', string $query = '', string $label = '', int $page = 1, array $filters = []): array
     {

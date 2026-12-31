@@ -12,7 +12,7 @@
 #     `bash desktop/package-linux.sh` (bản chính thức) hoặc `bash desktop/package-linux.sh --debug`.
 #   - Gọi tới:
 #     + `cargo build` để biên dịch dự án Rust/Tauri trong `src-tauri/Cargo.toml`.
-#     + `php` (hoặc biến môi trường `PHP_EXECUTABLE`) để kiểm tra phiên bản >= 8.2 và lấy các extension validation/HTTPS.
+#     + `php` (hoặc biến môi trường `PHP_EXECUTABLE`) để kiểm tra phiên bản >= 8.2 và lấy `filter.so`.
 #     + `zenity` và `git` cài sẵn trên máy build để nhúng vào gói.
 #     + `composer install` để cài thư viện PHP ở chế độ sản phẩm (`--no-dev`).
 #     + `tar` để nén toàn bộ thành `dist/git-gui-linux-x86_64.tar.gz`.
@@ -83,7 +83,9 @@ cargo build --locked --profile "$build_profile" \
 #   Bước 1: Tạo thư mục tạm `dist/.desktop.XXXXXXXX` và đăng ký `trap` xóa sạch khi script kết thúc (kể cả khi lỗi).
 #   Bước 2: Chép `zenity` (dùng để mở hộp thoại chọn thư mục trên Linux), `git-gui-desktop` và `php`.
 #   Bước 3: Kiểm tra lại `runtime/php` đủ phiên bản 8.2+, tạo tệp `runtime/php.ini` mặc định.
-#   Bước 4: Đóng gói các extension filter/ctype/curl/openssl còn thiếu và kiểm tra runtime với ini riêng.
+#   Bước 4: Nếu PHP chưa tích hợp sẵn hàm `filter_var` (extension `filter` tách rời dạng `.so`),
+#           tự động quét các file `.ini` của hệ thống để tìm `filter.so`, chép vào `runtime/filter.so`,
+#           kiểm thử nạp thành công rồi ghi cấu hình tương đối `extension=filter.so` vào `php.ini`.
 # ----------------------------------------------------------------------------
 output="$project/dist"
 mkdir -p "$output"
@@ -101,41 +103,25 @@ install -m 755 "$project/src-tauri/target/$target_profile/git-gui-desktop" "$roo
 install -m 755 "$php_binary" "$root/runtime/php"
 "$root/runtime/php" -n -r 'exit(PHP_VERSION_ID >= 80200 ? 0 : 1);'
 printf '%s\n' '; Runtime PHP của Git GUI' > "$root/runtime/php.ini"
-# PHP chạy với ini riêng nên phải mang theo các extension cho validation và HTTPS.
-for extension in filter ctype curl openssl; do
-    if "$root/runtime/php" -n -r 'exit(extension_loaded($argv[1]) ? 0 : 1);' "$extension"; then
-        continue
-    fi
-    extension_source=$(php -r '
-        $name = $argv[1] . ".so";
-        $candidate = rtrim(ini_get("extension_dir"), "/") . "/" . $name;
-        if (is_file($candidate)) {
-            echo $candidate;
-            exit;
-        }
+# Một số bản phân phối Linux tách extension `filter` thành file `.so` rời; kiểm tra và đóng gói kèm nếu cần.
+if ! "$root/runtime/php" -n -r 'exit(function_exists("filter_var") ? 0 : 1);'; then
+    filter_extension=$(php -r '
         $files = array_filter(array_merge([php_ini_loaded_file()], explode(",", php_ini_scanned_files() ?: "")));
         foreach ($files as $file) {
             $contents = file_get_contents(trim($file));
-            preg_match_all("~^extension\\s*=\\s*\"?(/[^\"\\r\\n]+)\"?\\s*$~m", $contents, $matches);
-            foreach ($matches[1] as $path) {
-                $path = trim($path);
-                if (basename($path) === $name && is_file($path)) {
-                    echo $path;
-                    exit;
-                }
+            if (preg_match("~^extension\\s*=\\s*(/[^\\r\\n]*filter\\.so)\\s*$~m", $contents, $match)) {
+                echo trim($match[1]);
+                exit;
             }
         }
-    ' "$extension")
-    if [[ ! -f "$extension_source" ]]; then
-        printf 'Không tìm thấy PHP extension cần đóng gói: %s\n' "$extension" >&2
-        exit 1
-    fi
-    cp "$extension_source" "$root/runtime/$extension.so"
-    printf 'extension=%s.so\n' "$extension" >> "$root/runtime/php.ini"
-done
-printf '%s\n' 'post_max_size = 40M' 'upload_max_filesize = 40M' 'memory_limit = 256M' >> "$root/runtime/php.ini"
-PHP_INI_SCAN_DIR= "$root/runtime/php" -d "extension_dir=$root/runtime" -c "$root/runtime/php.ini" \
-    -r 'exit(function_exists("filter_var") && function_exists("ctype_digit") && extension_loaded("curl") && extension_loaded("openssl") ? 0 : 1);'
+    ')
+    test -f "$filter_extension"
+    cp "$filter_extension" "$root/runtime/filter.so"
+    # Dùng đường dẫn tuyệt đối để kiểm thử trước, sau đó đổi lại thành tên tương đối để gói chạy được ở mọi nơi.
+    printf 'extension="%s/runtime/filter.so"\n' "$root" > "$root/runtime/php.ini"
+    PHP_INI_SCAN_DIR= "$root/runtime/php" -c "$root/runtime/php.ini" -r 'exit(function_exists("filter_var") ? 0 : 1);'
+    printf '%s\n' 'extension=filter.so' > "$root/runtime/php.ini"
+fi
 
 # ----------------------------------------------------------------------------
 # PHẦN 4: NHÚNG PORTABLE GIT VÀO THƯ MỤC `runtime/git`

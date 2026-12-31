@@ -21,7 +21,7 @@ const highlighted = [];
 const context = vm.createContext({document: {createElement: tag => new Element(tag)}, $: id => elements.get(id),
     clearDiffView() { elements.get('diff-output').replaceChildren(); },
     openCodeView() {}, highlightDiffCells(table, path) { highlighted.push(path); }});
-vm.runInContext(fs.readFileSync('frontend/public/git/history/render-diff.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('frontend/public/history/render-diff.js', 'utf8'), context);
 const file = {path: 'long.md', newPath: 'long.md', additions: 1000, deletions: 0, hunks: [{oldStart: 0, newStart: 1}]};
 const patch = '@@ -0,0 +1,1000 @@\n' + Array.from({length: 1000}, (_, i) => '+line ' + (i + 1)).join('\n') + '\n\\ No newline at end of file\n';
 context.diff = {files: Array.from({length: 93}, (_, i) => ({...file, path: i + '.md', newPath: i + '.md'})),
@@ -54,7 +54,7 @@ vm.runInContext('renderDiff(small)', context);
 assert.ok(rowCount - rendered <= 450, 'initial expanded files share a bounded rendering budget');
 assert.equal(elements.get('diff-output').children.at(-1).open, false);
 const syntax = vm.createContext({hljs: {highlight() { throw new Error('expensive highlighter called'); }}});
-vm.runInContext(fs.readFileSync('frontend/public/shared/syntax/highlight-code.js', 'utf8'), syntax);
+vm.runInContext(fs.readFileSync('frontend/public/files/syntax/highlight-code.js', 'utf8'), syntax);
 syntax.source = '<script>&'.repeat(10000);
 const escaped = vm.runInContext("highlightCodeLines(source, 'long.md')", syntax);
 assert.equal(escaped.join('\n'), syntax.source.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'));

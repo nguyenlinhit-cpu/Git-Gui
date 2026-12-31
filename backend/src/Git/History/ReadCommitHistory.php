@@ -1,11 +1,4 @@
 <?php
-/**
- * Làm gì: Đọc lịch sử bản lưu Git theo từng trang để giao diện tải thêm dần.
- * Dùng đến:
- * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
- * - backend/src/Git/History/LogEntry.php: giữ thông tin của một bản lưu trong lịch sử Git.
- */
-
 
 declare(strict_types=1);
 
@@ -14,7 +7,32 @@ namespace App\Git\History;
 use App\Git\GitException;
 use App\Git\GitRepository;
 
-
+/*
+ * =============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Thực hiện chức năng "Log" (`git log`) — đọc cuốn sổ nhật ký lịch sử các commit
+ *   trong repo theo thứ tự mới nhất lên trước. Hỗ trợ phân trang (`limit`, `skip`),
+ *   lọc theo một nhánh/commit cụ thể (`revision`) và lọc chỉ các commit có chạm tới
+ *   một file hoặc thư mục nhất định (`path`).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được gọi từ tầng Router/API (endpoint `/api/log`) khi người dùng mở tab Lịch sử
+ *     hoặc nhấn "Tải thêm" commit cũ hơn.
+ *   - Gọi tới: `GitRepository::assertRevision()`, `GitRepository::assertPath()`,
+ *     `GitRepository::run()` (kiểm tra `git rev-parse --verify -q HEAD` cho repo rỗng)
+ *     và `GitRepository::runOrFail()` (chạy `git log --pretty=format:...`).
+ *   - Tạo và trả về danh sách các đối tượng `LogEntry`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   1. Chuẩn hóa giới hạn phân trang (`limit` trong 1..1000, `skip >= 0`).
+ *   2. Lắp ráp lệnh `git log` dùng mẫu định dạng đặc biệt chứa ký tự điều khiển vô hình
+ *      `%x1F` (ngăn cách từng trường) và `%x1E` (ngăn cách từng commit) để không bao giờ
+ *      bị vỡ bố cục dù lời nhắn commit có chứa dấu phẩy hay xuống dòng.
+ *   3. Nếu repo mới khởi tạo chưa có commit nào (HEAD chưa tồn tại), trả về mảng rỗng `[]`
+ *      thay vì báo lỗi.
+ *   4. Chạy lệnh, tách chuỗi theo `\x1E` rồi `\x1F` và dựng thành mảng `LogEntry`.
+ * =============================================================================
+ */
 final class ReadCommitHistory
 {
     // "Mẫu" yêu cầu git in mỗi commit theo thứ tự: mã đầy đủ, mã rút gọn, tên, email, ngày, tiêu đề, nội dung.
@@ -25,21 +43,47 @@ final class ReadCommitHistory
     private const FORMAT = '%H%x1F%h%x1F%an%x1F%ae%x1F%aI%x1F%s%x1F%b%x1E';
 
     /**
-     * Làm gì: Chuẩn bị các phần hỗ trợ để đọc lịch sử bản lưu Git theo từng trang để giao diện tải thêm dần.
+     * Chức năng:
+     *   Khởi tạo dịch vụ đọc lịch sử commit gắn với một repo Git cụ thể.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: $repository (GitRepository) - Repo Git đang mở.
+     *   - Đầu ra: Đối tượng `ReadCommitHistory` sẵn sàng gọi `run()`.
+     *
+     * Gọi đến đâu:
+     *   - Không gọi hàm ngoài nào; chỉ lưu `$repository` vào thuộc tính chỉ đọc.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Ghi nhớ `$repository` để dùng cho mọi lệnh `git log`.
      */
     public function __construct(private readonly GitRepository $repository)
     {
     }
 
     /**
-     * Làm gì: Đọc thêm một trang lịch sử bản lưu Git.
-     * Cách làm:
-     * 1. Kiểm tra số lượng cần đọc và số mục đã bỏ.
-     * 2. Nhờ Git đọc các thông tin bản lưu, người tạo, ngày và nội dung.
-     * 3. Tách kết quả thành từng bản lưu để giao diện dùng tiếp.
-     * Dùng đến:
-     * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
-     * - backend/src/Git/History/LogEntry.php: giữ thông tin của một bản lưu trong lịch sử Git.
+     * Chức năng:
+     *   Đọc một trang danh sách lịch sử commit của repo, hỗ trợ phân trang và bộ lọc nhánh/file.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào:
+     *       + $limit    (int): Số commit tối đa muốn lấy (tự động kẹp trong khoảng `1..1000`, mặc định `20`).
+     *       + $skip     (int): Số commit đầu tiên cần bỏ qua để phân trang (tự động kẹp `>= 0`, mặc định `0`).
+     *       + $revision (string|null): Nhánh hoặc commit làm điểm xuất phát (null = nhánh hiện tại `HEAD`).
+     *       + $path     (string|null): Đường dẫn file/thư mục để lọc lịch sử riêng cho đối tượng đó (null = toàn repo).
+     *   - Đầu ra: (list<LogEntry>) Mảng các đối tượng `LogEntry` từ mới nhất tới cũ hơn (rỗng nếu repo chưa có commit).
+     *   - Ngoại lệ: Ném `GitException` nếu revision/path không hợp lệ hoặc lệnh `git log` gặp lỗi.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `GitRepository::assertRevision()` và `GitRepository::assertPath()`.
+     *   - Gọi `$this->repository->run(['rev-parse', '--verify', '-q', 'HEAD'])` để kiểm tra repo chưa có commit.
+     *   - Gọi `$this->repository->runOrFail($args)` (chạy `git log --no-color --pretty=format:...`).
+     *   - Khởi tạo `new LogEntry(...)` cho từng bản ghi đọc được.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Giới hạn `$limit` trong [1, 1000] và `$skip >= 0` để tránh yêu cầu quá tải.
+     *   - Bước 2: Xây dựng mảng tham số cho `git log` với định dạng phân cách `self::FORMAT`, thêm `$revision` và `$path` (sau dấu `--`) nếu có.
+     *   - Bước 3: Nếu không truyền `$revision` và kiểm tra `HEAD` chưa tồn tại (repo mới tạo tinh), trả ngay `[]`.
+     *   - Bước 4: Chạy `git log`, tách từng bản ghi theo ký tự `\x1E`, cắt từng bản ghi thành 7 phần theo `\x1F` và tạo danh sách `LogEntry`.
      *
      * @param int         $limit    Lấy tối đa bao nhiêu commit (tự giới hạn trong khoảng 1..1000).
      * @param int         $skip     Bỏ qua bao nhiêu commit đầu (để lấy trang tiếp theo).

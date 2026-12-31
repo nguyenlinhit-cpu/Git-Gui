@@ -1,31 +1,3 @@
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (history/history.css)
- * ============================================================================
- * - Quy định toàn bộ giao diện trực quan cho khu vực Lịch sử Commit GitHub:
- *   + Màn hình danh sách commit theo dòng thời gian từng ngày (kèm đường nối
- *     dọc timeline, thanh lọc nhánh/tác giả/thời gian, nhãn Verified, màu
- *     trạng thái CI checks và hộp thoại Checks).
- *   + Màn hình chi tiết một commit (bố cục 2 cột gồm cây thư mục tệp cố định
- *     bên trái và vùng diff bên phải, thanh tìm kiếm code, tô sáng kết quả
- *     khớp, chế độ diff unified và thanh tỷ lệ thêm/xóa 8 ô).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được nạp bởi giao diện chính và áp dụng cho các phần tử do
- *   `history/read-history.js`, `history/commit-detail.js`,
- *   `history/commit-files.js` và `history/commit-checks.js` điều khiển.
- * - Dùng biến màu chủ đề chung (`--text`, `--muted`, `--bg`, `--panel`,
- *   `--panel-2`, `--border`, `--hover`, `--accent`, `--sans`, `--mono`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * - Phần 1: Ẩn nội dung repo detail khi bật lịch sử + thanh công cụ lọc.
- * - Phần 2: Trục thời gian commit theo ngày, dòng commit, trạng thái checks và modal.
- * - Phần 3: Màn hình chi tiết commit, bảng thống kê và bố cục 2 cột cây tệp + diff.
- * - Phần 4: Vùng diff unified, tô sáng kết quả tìm kiếm và responsive dưới 1000px/800px.
- * ============================================================================
- */
-
-/* --- 1. Bao ngoài trang lịch sử, tiêu đề và thanh công cụ lọc --- */
 #gh-repo-detail.gh-history-active > :not(#gh-history-page):not(dialog) { display: none !important; }
 .gh-history-page { padding: 18px 16px 40px; color: var(--text); min-width: 0; }
 .gh-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
@@ -37,8 +9,6 @@
 .gh-history-dates { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 16px; }.gh-history-dates label { display: grid; gap: 5px; }.gh-history-dates input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 6px; }
 #gh-history-context, #gh-history-copy-status, .gh-history-options-status { font-size: 12px; overflow-wrap: anywhere; }.gh-history-options-status { display: flex; gap: 8px; align-items: center; white-space: pre-wrap; }
 #gh-history-copy-status:empty, #gh-history-context:empty, .gh-history-options-status:has(#gh-history-options-warning:empty) { display: none; }
-
-/* --- 2. Trục thời gian theo ngày, từng dòng commit, huy hiệu Verified/Checks và modal --- */
 .gh-history-day { position: relative; padding: 0 0 20px 40px; }
 .gh-history-day::before { content: ''; position: absolute; left: 16px; top: 29px; bottom: 0; border-left: 2px solid var(--border); }
 .gh-history-day h3 { position: relative; margin: 0 0 12px; font-size: 14px; font-weight: 400; color: var(--muted); }
@@ -59,7 +29,6 @@
 #gh-history-page :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (max-width: 800px) { .gh-history-row-content { flex-basis: 100%; } .gh-history-row { align-items: flex-start; flex-wrap: wrap; gap: 8px; padding: 12px; }.gh-history-row-actions { margin-left: auto; }.gh-history-toolbar { flex-wrap: wrap; }.gh-history-filters { margin-left: auto; }.gh-history-page { padding: 14px 10px 30px; }.gh-history-day { padding-left: 30px; }.gh-history-day::before { left: 10px; }.gh-history-day h3::before { left: -26px; } }
 
-/* --- 3. Màn hình chi tiết một commit: tiêu đề, tóm tắt, thống kê và bố cục 2 cột --- */
 .gh-history-page.gh-commit-active { padding: 18px 0 30px; }.gh-history-page.gh-commit-active > .gh-history-heading { display: none; }
 html:not([data-theme="light"]) #gh-history-detail-pane { --border: #30363d; --panel-2: #151b23; }
 .gh-commit-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 0 16px; }.gh-commit-heading-actions { display: flex; gap: 8px; }
@@ -76,8 +45,6 @@ html:not([data-theme="light"]) #gh-history-detail-pane { --border: #30363d; --pa
 .gh-commit-file-filters { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }.gh-commit-file-filters > input { width: 100%; min-width: 0; }.gh-commit-file-filters details { position: relative; }.gh-commit-file-filters summary { cursor: pointer; list-style: none; }.gh-commit-file-filters summary::-webkit-details-marker { display: none; }
 .gh-commit-file-filter-popup { position: absolute; right: 0; top: calc(100% + 5px); width: 200px; z-index: 4; border: 1px solid var(--border); border-radius: 6px; padding: 12px; background: var(--panel); }.gh-commit-file-filter-popup label { display: block; margin-bottom: 8px; }.gh-commit-file-filter-popup select { width: 100%; }
 .gh-commit-file-tree, .gh-commit-file-tree ul { list-style: none; padding: 0; margin: 0; }.gh-commit-file-tree .tree-btn { width: 100%; min-height: 30px; }.gh-commit-file-tree .tree-ico { flex-shrink: 0; }
-
-/* --- 4. Vùng diff chi tiết, thanh tìm kiếm mã, diff unified và responsive --- */
 .gh-commit-diffs { min-width: 0; padding: 24px; }.gh-commit-notice { display: flex; justify-content: space-between; gap: 16px; padding: 16px; margin-bottom: 24px; border: 1px solid #9e6a0366; border-radius: 6px; background: #9e6a031f; font-size: 12px; line-height: 1.6; }.gh-commit-notice p { margin: 4px 0 0; }.gh-commit-notice > button { color: #d29922; align-self: start; }
 .gh-commit-code-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }.gh-commit-code-search { display: flex; gap: 6px; flex: 0 1 350px; min-width: 0; }.gh-commit-code-search input { min-width: 0; width: 100%; }.gh-commit-code-toolbar .btn { padding: 5px 8px; }
 .gh-commit-settings { position: relative; }.gh-commit-settings summary { cursor: pointer; list-style: none; }.gh-commit-settings summary::-webkit-details-marker { display: none; }.gh-commit-settings > div { position: absolute; top: calc(100% + 6px); right: 0; z-index: 4; width: 170px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px; }.gh-commit-settings label { display: block; padding: 5px 0; }

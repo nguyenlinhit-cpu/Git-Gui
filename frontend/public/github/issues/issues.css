@@ -1,7 +1,31 @@
-/**
- * Làm gì: Định dạng danh sách công việc, trình soạn thảo, trao đổi và nhãn trên GitHub.
+/*
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE (issues/issues.css)
+ * ============================================================================
+ * - Định kiểu giao diện trọn gói cho khu vực GitHub Issues và Labels:
+ *   + Màn hình danh sách Issue (thanh điều hướng Issues/Labels, thanh lọc tìm
+ *     kiếm, danh sách dòng issue, nhãn màu dạng viên thuốc, phân trang).
+ *   + Màn hình tạo / chỉnh sửa Issue (bố cục 2 cột, trình soạn thảo Markdown
+ *     kèm tab Write/Preview, menu chọn trạng thái/người phụ trách/nhãn/loại).
+ *   + Màn hình quản lý Labels (danh sách nhãn, menu thao tác 3 chấm, hộp thoại
+ *     tạo/sửa màu và hộp thoại xác nhận xóa).
+ *   + Màn hình chi tiết Issue (dòng thời gian bình luận + sự kiện, khung viết
+ *     bình luận, cột thông tin bên phải và nút tách đóng/mở kèm lý do đóng).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được nạp bởi giao diện chính và áp dụng cho các phần tử do
+ *   `issues/issue-view.js`, `issues/issue-editor.js`, `issues/issue-detail.js`,
+ *   `issues/markdown.js` và `labels/manage-labels.js` điều khiển.
+ * - Dùng biến màu chủ đề chung (`--bg`, `--panel`, `--panel-2`, `--border`,
+ *   `--text`, `--muted`, `--accent`, `--ok`, `--sans`).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * - Gồm 6 nhóm kiểu dáng chính: (1) Danh sách Issue & thanh lọc, (2) Trình soạn
+ *   thảo Issue & popup chọn metadata, (3) Bảng quản lý Labels, (4) Bộ chọn
+ *   trạng thái gắn đầu ô tiêu đề, (5) Trang chi tiết Issue & dòng hoạt động,
+ *   và (6) Nút tách đóng/mở Issue kèm menu trạng thái.
+ * ============================================================================
  */
-
 
 /* --- 1. Bao ngoài khu vực Issues, thanh lọc và danh sách Issue --- */
 .gh-issues { max-width: 1220px; margin: 0 auto; padding: 22px 24px 40px; }

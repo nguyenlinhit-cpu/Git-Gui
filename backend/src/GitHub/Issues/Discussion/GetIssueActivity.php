@@ -1,15 +1,35 @@
 <?php
-/**
- * Làm gì: Đọc các bình luận và sự kiện của một việc cần giải quyết theo từng trang.
- * Dùng đến:
- * - backend/src/GitHub/Issues/IssueRepository.php: đọc và sắp xếp thông tin công việc GitHub, kèm quyền sửa và trao đổi.
- * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
- */
-
 
 declare(strict_types=1);
 
-
+/**
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ * - File này tải DÒNG THỜI GIAN HOẠT ĐỘNG (timeline / activity) của một Issue
+ *   trên GitHub, bao gồm cả bình luận (`commented`) lẫn các sự kiện lịch sử
+ *   như gắn/gỡ nhãn, gán người phụ trách, đổi tiêu đề, đóng/mở lại hay được
+ *   nhắc đến từ issue/PR khác.
+ * - Hiểu đơn giản: đây là phần "nhật ký thảo luận và lịch sử thay đổi" hiển thị
+ *   bên dưới nội dung chính của một issue.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được gọi từ: controller / endpoint API lấy hoạt động/bình luận của issue.
+ * - Gọi tới:
+ *   + `App\GitHub\Issues\IssueRepository` (`open()`, `read()`) để kiểm tra kho
+ *     và đảm bảo số issue tồn tại (và đúng là issue, không phải Pull Request).
+ *   + `$this->repository->access->get($scope, 'issues/{number}/timeline?...')`
+ *     để tải từng trang 50 sự kiện từ GitHub Timeline API.
+ *   + `App\GitHub\GitHubException` khi số trang hoặc dữ liệu GitHub sai chuẩn.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. Kiểm tra số trang `$page` hợp lệ (từ 1 đến 10.000).
+ * 2. Mở `$scope` của kho và gọi `read()` xác nhận issue số `$number` tồn tại.
+ * 3. Gọi API `issues/{number}/timeline` lấy tối đa 50 sự kiện của trang `$page`.
+ * 4. Chuẩn hóa từng sự kiện về một cấu trúc thống nhất (loại sự kiện, tác giả,
+ *    thời gian, nội dung bình luận, nhãn, người được gán, tiêu đề mới, nguồn liên kết).
+ * 5. Trả về danh sách sự kiện kèm số trang hiện tại và cờ `hasNext`.
+ * ============================================================================
+ */
 namespace App\GitHub\Issues\Discussion;
 
 use App\GitHub\GitHubException;
@@ -18,19 +38,47 @@ use App\GitHub\Issues\IssueRepository;
 final class GetIssueActivity
 {
     /**
-     * Làm gì: Chuẩn bị các phần hỗ trợ để đọc các bình luận và sự kiện của một việc cần giải quyết theo từng trang.
+     * Chức năng:
+     * - Khởi tạo đối tượng `GetIssueActivity` với dịch vụ quản lý issue `IssueRepository`.
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào: `$repository` (tùy chọn, mặc định tạo mới `IssueRepository`).
+     * - Đầu ra: Không trả về giá trị (hàm khởi tạo).
+     *
+     * Gọi đến đâu:
+     * - Lưu `App\GitHub\Issues\IssueRepository` vào thuộc tính chỉ đọc `$this->repository`.
+     *
+     * Cách hoạt động:
+     * - Bước 1: Gán `$repository` vào thuộc tính để hàm `run()` dùng khi truy vấn timeline.
      */
     public function __construct(private readonly IssueRepository $repository = new IssueRepository()) {}
 
     /**
-     * Làm gì: Đọc các bình luận và sự kiện của một việc cần giải quyết theo từng trang.
-     * Cách làm:
-     * 1. Xác định kho và những thông tin cần xử lý.
-     * 2. Đọc các bình luận và sự kiện của một việc cần giải quyết theo từng trang.
-     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
-     * Dùng đến:
-     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
-     * - backend/src/GitHub/Issues/IssueRepository.php: đọc và sắp xếp thông tin công việc GitHub, kèm quyền sửa và trao đổi.
+     * Chức năng:
+     * - Tải một trang (50 mục) dòng thời gian bình luận và sự kiện của một issue cụ thể.
+     *
+     * Đầu vào / Đầu ra:
+     * - Đầu vào:
+     *   + `$owner`: tên chủ sở hữu kho GitHub.
+     *   + `$repo`: tên kho lưu trữ.
+     *   + `$number`: số thứ tự của issue.
+     *   + `$page`: số trang cần tải (mặc định `1`, tối đa `10000`).
+     * - Đầu ra: Mảng gồm `items` (danh sách sự kiện đã chuẩn hóa), `page` (trang hiện tại),
+     *   và `hasNext` (`true` nếu trang hiện tại đủ 50 mục và có thể còn trang sau).
+     *
+     * Gọi đến đâu:
+     * - Gọi `$this->repository->open($owner, $repo)` để xác thực kho.
+     * - Gọi `$this->repository->read($scope, $number)` để đảm bảo issue hợp lệ.
+     * - Gọi `$this->repository->access->get($scope, 'issues/{number}/timeline?per_page=50&page=...')`.
+     * - Ném `App\GitHub\GitHubException` khi trang không hợp lệ (400) hoặc dữ liệu sai (502).
+     *
+     * Cách hoạt động:
+     * - Bước 1: Kiểm tra `$page` nằm trong khoảng 1..10000.
+     * - Bước 2: Mở `$scope` và đọc issue để đảm bảo đó là một issue thực thụ.
+     * - Bước 3: Gọi Timeline API lấy 50 mục của trang `$page` và kiểm tra kết quả là danh sách.
+     * - Bước 4: Duyệt từng sự kiện, phân biệt cách lấy tác giả (bình luận `commented` dùng trường
+     *   `user`, còn các sự kiện khác dùng `actor`), rồi gom tất cả các trường hiển thị vào mảng sạch.
+     * - Bước 5: Trả về `items`, `page`, và `hasNext` (dựa trên việc trang này có đủ 50 mục hay không).
      */
     public function run(string $owner, string $repo, int $number, int $page = 1): array
     {

@@ -1,25 +1,56 @@
 <?php
-/**
- * Làm gì: Mở hộp chọn thư mục phù hợp với Windows, macOS hoặc Linux.
- */
-
 
 declare(strict_types=1);
 
 namespace App\Machine\FolderPicker;
 
-
+/*
+ * ============================================================================
+ * TỔNG QUAN FILE: backend/src/Machine/FolderPicker/NativeFolderPicker.php
+ * ============================================================================
+ *
+ * CHỨC NĂNG CỦA FILE:
+ *   Mở cửa sổ "Chọn thư mục" thật của chính hệ điều hành (native OS dialog), giống hệt
+ *   cửa sổ bật lên khi bạn nhấn "Open Folder" trong VS Code hay các phần mềm cài trên máy:
+ *     - Trên Windows: gọi giao diện Explorer hiện đại (`IFileDialog` / COM) thông qua Windows PowerShell `-STA`.
+ *     - Trên macOS: gọi AppleScript (`osascript choose folder`).
+ *     - Trên Linux: gọi `zenity` (GTK) hoặc `kdialog` (KDE) khi máy đang chạy giao diện đồ họa (X11/Wayland).
+ *   Nếu môi trường không hỗ trợ (ví dụ máy chủ Linux không có màn hình), file sẽ ném ngoại lệ
+ *   mang mã `UNSUPPORTED_CODE` (501) để giao diện web tự động chuyển sang hộp thoại duyệt thư mục nội bộ (`/api/browse`).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được gọi bởi: `ApiController::pickFolder()` (khi giao diện gọi `POST /api/pick-folder`).
+ *   - Gọi tới: Các công cụ hệ điều hành bên ngoài qua `proc_open()` (`powershell.exe`, `osascript`,
+ *     `zenity`, `kdialog`) và đọc biến môi trường (`PATH`, `HOME`, `USERPROFILE`, `DISPLAY`, `WAYLAND_DISPLAY`, `SystemRoot`).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   1. Chuẩn hóa thư mục mở sẵn ban đầu (`normalizeStart`: dùng thư mục yêu cầu nếu hợp lệ, không thì dùng thư mục Home).
+ *   2. Nhận diện hệ điều hành qua hằng số `PHP_OS_FAMILY` và điều phối sang hàm tương ứng:
+ *      `pickOnWindows()`, `pickOnMac()`, hoặc `pickOnLinux()`.
+ *   3. Khởi chạy tiến trình hộp thoại bằng `runCommand()` (không đi qua shell trung gian để an toàn),
+ *      chờ người dùng chọn thư mục hoặc bấm Hủy, rồi trả về đường dẫn thật (hoặc `null` nếu bấm Hủy).
+ * ============================================================================
+ */
 final class NativeFolderPicker
 {
     // Mã lỗi quy ước (tương ứng HTTP 501 Not Implemented) khi hệ điều hành/môi trường không mở được hộp thoại gốc.
     public const UNSUPPORTED_CODE = 501;
 
     /**
-     * Làm gì: Mở hộp chọn thư mục phù hợp với hệ điều hành.
-     * Cách làm:
-     * 1. Chọn thư mục khởi đầu hợp lệ hoặc thư mục cá nhân.
-     * 2. Gọi bộ chọn thư mục của Windows, macOS hoặc Linux.
-     * 3. Đưa ra đường dẫn đã chọn, thông tin hủy hoặc lỗi không hỗ trợ.
+     * Chức năng: Mở hộp thoại chọn thư mục gốc của hệ điều hành và trả về đường dẫn người dùng đã chọn.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$start` (?string): Đường dẫn thư mục muốn hộp thoại mở sẵn khi bật lên (tùy chọn).
+     *   - Đầu ra: `?string` — đường dẫn thư mục người dùng đã chọn, hoặc `null` nếu người dùng bấm Hủy (Cancel).
+     *
+     * Gọi đến đâu:
+     *   - Gọi `$this->normalizeStart($start)`.
+     *   - Tùy `PHP_OS_FAMILY`, gọi `$this->pickOnWindows()`, `$this->pickOnMac()`, hoặc `$this->pickOnLinux()`.
+     *   - Ném `\RuntimeException` với mã `UNSUPPORTED_CODE` (501) nếu hệ điều hành chưa được hỗ trợ.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Chuẩn hóa thư mục khởi đầu `$startDir` (kiểm tra có tồn tại không, nếu không lấy thư mục cá nhân).
+     *   - Bước 2: Dùng biểu thức `match (PHP_OS_FAMILY)` để rẽ nhánh sang đúng cách mở hộp thoại của Windows, macOS, hoặc Linux.
      *
      * @throws \RuntimeException code = UNSUPPORTED_CODE khi môi trường không có hộp thoại.
      */
@@ -39,11 +70,28 @@ final class NativeFolderPicker
     }
 
     /**
-     * Làm gì: Mở hộp chọn thư mục quen thuộc của Windows.
-     * Cách làm:
-     * 1. Tìm PowerShell phù hợp trên máy.
-     * 2. Nhờ Windows mở hộp chọn với thư mục ban đầu nếu có.
-     * 3. Phân biệt người dùng hủy chọn với lỗi không mở được hộp thoại.
+     * Chức năng: Mở hộp thoại chọn thư mục hiện đại trên Windows (dạng Explorer mới thay vì cây thư mục cũ)
+     *   bằng cách chạy một đoạn script PowerShell nhúng mã C# gọi trực tiếp Windows COM `IFileDialog`.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$startDir` (?string): Thư mục mở sẵn ban đầu.
+     *   - Đầu ra: `?string` — đường dẫn UTF-8 người dùng chọn, hoặc `null` nếu bấm Hủy.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `$this->findWindowsPowerShell()` để tìm `powershell.exe`.
+     *   - Gọi `tempnam()`, `rename()`, `file_put_contents()`, `unlink()` để tạo/dọn tệp `.ps1` tạm.
+     *   - Gọi `$this->runCommand()` để thực thi `powershell.exe -STA -File <script.ps1>`.
+     *   - Gọi `base64_encode()` / `base64_decode()` để truyền đường dẫn có dấu tiếng Việt không bị lỗi bảng mã Windows.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Tìm tệp thực thi PowerShell; không thấy -> ném lỗi `UNSUPPORTED_CODE`.
+     *   - Bước 2: Ghi đoạn script PowerShell + C# (định nghĩa COM interface `IFileDialog`/`IShellItem` và tạo form ẩn
+     *     `TopMost` làm cửa sổ chủ để hộp thoại hiện nổi lên trên trình duyệt) vào tệp tạm `.ps1`.
+     *   - Bước 3: Chạy PowerShell ở chế độ `-STA` (bắt buộc cho hộp thoại COM), ẩn cửa sổ console, truyền `$startDir`
+     *     dưới dạng Base64 để bảo toàn ký tự Unicode; luôn xóa tệp `.ps1` tạm trong khối `finally`.
+     *   - Bước 4: Nếu exitCode khác 0 -> ném lỗi kèm chi tiết stderr/stdout.
+     *   - Bước 5: Phân tích kết quả stdout: khớp mẫu `PICKED:<base64>` thì giải mã trả về đường dẫn;
+     *     rỗng hoặc chứa `CANCELLED` thì trả về `null`; ngược lại ném lỗi phản hồi không hợp lệ.
      */
     private function pickOnWindows(?string $startDir): ?string
     {
@@ -263,10 +311,21 @@ POWERSHELL;
     }
 
     /**
-     * Làm gì: Mở hộp chọn thư mục của macOS.
-     * Cách làm:
-     * 1. Chuẩn bị thư mục ban đầu và lời nhờ hệ thống chọn thư mục.
-     * 2. Chạy hộp thoại, đọc thư mục được chọn hoặc nhận biết người dùng đã hủy.
+     * Chức năng: Mở hộp thoại chọn thư mục gốc trên macOS bằng AppleScript (`osascript choose folder`).
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$startDir` (?string): Thư mục mở sẵn ban đầu (nếu có).
+     *   - Đầu ra: `?string` — đường dẫn POSIX người dùng chọn, hoặc `null` nếu bấm Hủy.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `$this->findExecutable('osascript')` và `$this->runCommand()`.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Tìm `osascript` trong `PATH`; không thấy -> ném lỗi `UNSUPPORTED_CODE`.
+     *   - Bước 2: Chạy đoạn AppleScript mở `choose folder` (có `default location` nếu truyền `$startDir`).
+     *   - Bước 3: Nếu `exitCode !== 0`: kiểm tra xem có phải mã `-128` / `User canceled` (người dùng bấm Hủy) không ->
+     *     nếu đúng trả `null`, ngược lại ném lỗi chi tiết.
+     *   - Bước 4: Cắt ký tự xuống dòng cuối chuỗi `stdout` và trả về đường dẫn (hoặc `null` nếu rỗng).
      */
     private function pickOnMac(?string $startDir): ?string
     {
@@ -306,11 +365,25 @@ APPLESCRIPT;
     }
 
     /**
-     * Làm gì: Mở hộp chọn thư mục bằng công cụ có trên máy Linux.
-     * Cách làm:
-     * 1. Ưu tiên Zenity, sau đó thử KDialog nếu cần.
-     * 2. Mở hộp thoại với thư mục ban đầu và chờ người dùng chọn.
-     * 3. Đọc kết quả, phân biệt hủy chọn với không mở được phiên đồ họa.
+     * Chức năng: Mở hộp thoại chọn thư mục gốc trên Linux desktop thông qua `zenity` (ưu tiên) hoặc `kdialog`.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$startDir` (?string): Thư mục mở sẵn ban đầu.
+     *   - Đầu ra: `?string` — đường dẫn thư mục người dùng chọn, hoặc `null` nếu bấm Hủy.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `getenv('DISPLAY')`, `getenv('WAYLAND_DISPLAY')`, `getenv('HOME')`.
+     *   - Gọi `$this->findExecutable('zenity')`, `$this->findExecutable('kdialog')`, và `$this->runCommand()`.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra biến môi trường `DISPLAY` hoặc `WAYLAND_DISPLAY`. Nếu cả hai đều trống (môi trường SSH/headless
+     *     không có màn hình đồ họa) -> ném lỗi `UNSUPPORTED_CODE` để frontend chuyển sang duyệt thư mục web.
+     *   - Bước 2: Thử tìm `zenity`. Nếu có -> chạy `zenity --file-selection --directory`.
+     *     + Nếu exitCode là 1 (không kèm stderr) hoặc 5 (timeout/đóng) -> coi là người dùng bấm Hủy (`null`).
+     *     + Nếu exitCode khác 0 kèm lỗi -> ném `UNSUPPORTED_CODE` (vd. GTK không kết nối được màn hình).
+     *     + Thành công -> trả về đường dẫn đã cắt ký tự xuống dòng.
+     *   - Bước 3: Nếu không có `zenity`, thử tìm `kdialog` và chạy `--getexistingdirectory` (exitCode 1 = Hủy).
+     *   - Bước 4: Nếu cả hai công cụ đều không được cài đặt -> ném lỗi `UNSUPPORTED_CODE`.
      */
     private function pickOnLinux(?string $startDir): ?string
     {
@@ -371,10 +444,18 @@ APPLESCRIPT;
     }
 
     /**
-     * Làm gì: Chọn thư mục ban đầu hợp lệ cho hộp chọn.
-     * Cách làm:
-     * 1. Bỏ khoảng trắng và tìm vị trí thực tế nếu có đường dẫn.
-     * 2. Chỉ dùng vị trí đang là thư mục; nếu không thì bỏ lựa chọn ban đầu.
+     * Chức năng: Chuẩn hóa thư mục mở sẵn ban đầu khi bật hộp thoại chọn thư mục.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$start` (?string): Đường dẫn gợi ý từ giao diện (có thể rỗng hoặc không tồn tại).
+     *   - Đầu ra: `?string` — đường dẫn thư mục hợp lệ để mở sẵn, hoặc `null` nếu không tìm được thư mục nào.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `trim()`, `is_dir()`, `getenv()` (`USERPROFILE` trên Windows hoặc `HOME` trên Unix).
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Nếu `$start` khác rỗng và thực sự là một thư mục đang tồn tại -> dùng luôn `$start`.
+     *   - Bước 2: Ngược lại, lấy thư mục cá nhân của người dùng (`USERPROFILE`/`HOME`); nếu tồn tại thì trả về, không thì `null`.
      */
     private function normalizeStart(?string $start): ?string
     {
@@ -388,10 +469,18 @@ APPLESCRIPT;
     }
 
     /**
-     * Làm gì: Tìm đường dẫn tuyệt đối tới tệp thực thi Windows PowerShell (powershell.exe).
-     * Cách làm:
-     * 1. Kiểm tra vị trí chuẩn mặc định của Windows (%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe).
-     * 2. Nếu không thấy ở vị trí chuẩn, tìm dự phòng trong biến môi trường PATH với tên powershell.exe hoặc powershell.
+     * Chức năng: Tìm đường dẫn tuyệt đối tới tệp thực thi Windows PowerShell (`powershell.exe`).
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: Không có.
+     *   - Đầu ra: `?string` — đường dẫn đầy đủ tới `powershell.exe`, hoặc `null` nếu không tìm thấy.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `getenv('SystemRoot')`, `getenv('WINDIR')`, `is_file()`, và `$this->findExecutable()`.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Kiểm tra vị trí chuẩn mặc định của Windows (`%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`).
+     *   - Bước 2: Nếu không thấy ở vị trí chuẩn, tìm dự phòng trong biến môi trường `PATH` với tên `powershell.exe` hoặc `powershell`.
      */
     private function findWindowsPowerShell(): ?string
     {
@@ -407,10 +496,21 @@ APPLESCRIPT;
     }
 
     /**
-     * Làm gì: Tìm chương trình chạy được theo tên trong cài đặt của máy.
-     * Cách làm:
-     * 1. Đi qua các thư mục chứa chương trình mà hệ thống đã khai báo.
-     * 2. Chọn tệp có đúng tên và có quyền chạy.
+     * Chức năng: Tìm một chương trình thực thi theo tên trong danh sách thư mục của biến môi trường `PATH`
+     *   (tương tự lệnh `which` trên Linux/macOS hoặc `where` trên Windows).
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$name` (string): Tên tệp thực thi cần tìm (ví dụ `'osascript'`, `'zenity'`, `'kdialog'`).
+     *   - Đầu ra: `?string` — đường dẫn đầy đủ tới chương trình nếu tìm thấy, hoặc `null` nếu không có.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `getenv('PATH')`, `explode()`, `is_file()`, `is_executable()`.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Đọc biến `PATH`; nếu trống -> trả về `null`.
+     *   - Bước 2: Tách `PATH` theo `PATH_SEPARATOR` (`:` hoặc `;`), lần lượt ghép `$dir . DIRECTORY_SEPARATOR . $name`.
+     *   - Bước 3: Kiểm tra đó là tệp tồn tại (`is_file`) và có quyền thực thi (trên Unix kiểm tra `is_executable`).
+     *     Tìm thấy ở thư mục nào trước thì trả về ngay đường dẫn đó.
      */
     private function findExecutable(string $name): ?string
     {
@@ -432,12 +532,22 @@ APPLESCRIPT;
     }
 
     /**
-     * Làm gì: Chạy một tiến trình hệ điều hành bên ngoài một cách an toàn (không gọi qua shell trung gian) và thu về mã thoát cùng toàn bộ dữ liệu đầu ra (nội dung kết quả) và báo lỗi (chi tiết lỗi).
-     * Cách làm:
-     * 1. Chuẩn bị 3 đường ống (pipe) cho stdin (0), nội dung kết quả (1), chi tiết lỗi (2).
-     * 2. Gọi với tùy chọn bypass_shell => đúng (tránh lỗi thoát ký tự và lỗ hổng shell injection).
-     * 3. Đóng ngay stdin (vì hộp thoại không đọc từ bàn phím console), đọc hết nội dung kết quả và chi tiết lỗi.
-     * 4. Đóng các pipe còn lại, chờ tiến trình kết thúc bằng để lấy mã kết thúc và trả kết quả.
+     * Chức năng: Chạy một tiến trình hệ điều hành bên ngoài một cách an toàn (không gọi qua shell trung gian)
+     *   và thu về mã thoát cùng toàn bộ dữ liệu đầu ra (`stdout`) và báo lỗi (`stderr`).
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: `$cmd` (list<string>): Mảng lệnh và các đối số (phần tử 0 là đường dẫn chương trình).
+     *   - Đầu ra: `array{exitCode: int, stdout: string, stderr: string}` — kết quả chạy tiến trình.
+     *
+     * Gọi đến đâu:
+     *   - Gọi hàm quản lý tiến trình của PHP: `proc_open()`, `fclose()`, `stream_get_contents()`, `proc_close()`.
+     *   - Ném `\RuntimeException` nếu không thể khởi chạy tiến trình.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Chuẩn bị 3 đường ống (pipe) cho `stdin` (0), `stdout` (1), `stderr` (2).
+     *   - Bước 2: Gọi `proc_open()` với tùy chọn `bypass_shell => true` (tránh lỗi thoát ký tự và lỗ hổng shell injection).
+     *   - Bước 3: Đóng ngay `stdin` (vì hộp thoại không đọc từ bàn phím console), đọc hết `stdout` và `stderr`.
+     *   - Bước 4: Đóng các pipe còn lại, chờ tiến trình kết thúc bằng `proc_close()` để lấy `exitCode` và trả kết quả.
      *
      * @param list<string> $cmd
      * @return array{exitCode: int, stdout: string, stderr: string}

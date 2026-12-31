@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use App\CodeAnalysis\AnalyzeCodebaseService;
-use App\CodeAnalysis\Export\BuildWebExportService;
-use App\CodeAnalysis\Demo\GetDemoCodebaseService;
-use App\CodeAnalysis\Scan\ScanDirectoryService;
+use App\CodebaseAnalysis\AnalyzeCodebaseService;
+use App\CodebaseAnalysis\BuildWebExportService;
+use App\CodebaseAnalysis\GetDemoCodebaseService;
+use App\CodebaseAnalysis\ScanDirectoryService;
 use App\Git\GitLocator;
 use App\Git\GitRunner;
 use App\Http\ApiController;
@@ -31,7 +31,7 @@ final class CodebaseAnalysisTest extends TestCase
         self::assertGreaterThan(0, $graph['stats']['totalDependencies']);
     }
 
-    public function testWebExportBundlesDomainAssetsAndRejectsMissingAssets(): void
+    public function testWebExportBundlesFlatAssetsAndRejectsMissingAssets(): void
     {
         $graph = (new AnalyzeCodebaseService())->analyze([
             ['path' => 'index.php', 'content' => "<?php\nrequire 'app.php';\n", 'size' => 26, 'isBinary' => false],
@@ -41,26 +41,22 @@ final class CodebaseAnalysisTest extends TestCase
         $assetsDir = sys_get_temp_dir() . '/git-gui-export-assets-' . bin2hex(random_bytes(4));
         mkdir($assetsDir, 0777, true);
         $assetFiles = [
-            'ui/base.css' => 'body { margin: 0; }',
-            'explorer/explorer.css' => '.tree { display: block; }',
-            'inspector/inspector.css' => '.inspector { display: none; }',
-            'ui/overlays.css' => '.toast { opacity: 0; }',
-            'graph/node_styles.js' => 'export const LANG_STYLE = { php: { label: "PHP" } };',
-            'graph/compute_layout_service.js' => 'export function initializeHierarchicalLayout() {}',
-            'graph/step_physics_service.js' => 'export function stepClusterPhysics() {}',
-            'graph/draw_nodes_service.js' => 'export function drawLeafNode() {}',
-            'graph/render_canvas_service.js' => 'export function renderConstellationCanvas() {}',
-            'graph/render_minimap_service.js' => 'export function renderMinimap() {}',
-            'graph/constellation_graph.js' => "import { LANG_STYLE } from './node_styles.js';\nexport class ConstellationGraph {}",
-            'explorer/render_explorer_ui.js' => 'export function renderExplorerTree() {}',
-            'inspector/render_code_viewer_ui.js' => 'export function renderCodeViewer() {}',
-            'inspector/render_inspector_ui.js' => 'export function renderNodeInspector() {}',
+            'base.css' => 'body { margin: 0; }',
+            'explorer.css' => '.tree { display: block; }',
+            'inspector.css' => '.inspector { display: none; }',
+            'overlays.css' => '.toast { opacity: 0; }',
+            'node_styles.js' => 'export const LANG_STYLE = { php: { label: "PHP" } };',
+            'compute_layout_service.js' => 'export function initializeHierarchicalLayout() {}',
+            'step_physics_service.js' => 'export function stepClusterPhysics() {}',
+            'draw_nodes_service.js' => 'export function drawLeafNode() {}',
+            'render_canvas_service.js' => 'export function renderConstellationCanvas() {}',
+            'render_minimap_service.js' => 'export function renderMinimap() {}',
+            'constellation_graph.js' => "import { LANG_STYLE } from './node_styles.js';\nexport class ConstellationGraph {}",
+            'render_explorer_ui.js' => 'export function renderExplorerTree() {}',
+            'render_code_viewer_ui.js' => 'export function renderCodeViewer() {}',
+            'render_inspector_ui.js' => 'export function renderNodeInspector() {}',
         ];
         foreach ($assetFiles as $name => $content) {
-            $parent = dirname($assetsDir . '/' . $name);
-            if (!is_dir($parent)) {
-                mkdir($parent, 0777, true);
-            }
             file_put_contents($assetsDir . '/' . $name, $content);
         }
 
@@ -79,9 +75,6 @@ final class CodebaseAnalysisTest extends TestCase
         } finally {
             foreach (array_keys($assetFiles) as $name) {
                 @unlink($assetsDir . '/' . $name);
-            }
-            foreach (['ui', 'explorer', 'inspector', 'graph'] as $folder) {
-                @rmdir($assetsDir . '/' . $folder);
             }
             @rmdir($assetsDir);
         }
