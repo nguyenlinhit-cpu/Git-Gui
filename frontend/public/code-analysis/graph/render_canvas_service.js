@@ -1,27 +1,10 @@
 /**
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - "Họa sĩ chính" vẽ toàn bộ bức tranh Chòm sao Mã nguồn lên Canvas chính theo
- *   từng lớp từ xa đến gần:
- *   1. Nền vũ trụ tối kèm 2 quầng tinh vân xanh-tím.
- *   2. Đường viền bo cong nét đứt bao bọc từng cụm thư mục (lồng nhau) + tên cụm.
- *   3. Đường nối cấu trúc thư mục và đường cong có mũi tên biểu diễn liên kết code
- *      (import/use/API/SQL...) kèm thẻ nhãn nhỏ trên cạnh đang nổi bật.
- *   4. Các nút thư mục (hình thoi) và nút file/API/DB.
- *   5. Thẻ tên file/thư mục có thuật toán tránh đè chữ lên nhau.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `./constellation_graph.js` trong phương thức `_paintNow()`.
- * - Nhập màu/quy ước từ `./node_styles.js` (`LANG_STYLE`, `DIR_OUT_COLOR`, `DIR_IN_COLOR`).
- * - Nhập hàm vẽ biểu tượng nút từ `./draw_nodes_service.js` (`drawFolderDiamond`, `drawLeafNode`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * - Để vẽ mượt 60 FPS kể cả dự án lớn, file dùng 3 kỹ thuật tối ưu:
- *   1. Bộ nhớ đệm `WeakMap` (`hullPaths`) lưu sẵn đường cong `Path2D` của từng viền cụm.
- *   2. Cắt tỉa ngoài khung nhìn (`view`): bỏ qua cạnh và nút nằm ngoài màn hình.
- *   3. Lưới không gian `createLabelGrid` để kiểm tra chồng lấn nhãn tên file siêu nhanh.
- * ==============================================================================
+ * Làm gì: Vẽ nền, vùng thư mục, đường nối và nhãn của sơ đồ lên màn hình.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
+ * - frontend/public/code-analysis/graph/draw_nodes_service.js: vẽ hình đại diện của thư mục, tệp và các phần dữ liệu trên sơ đồ.
  */
+
 // Renders the cosmic constellation canvas: nested hulls, directional edges, nodes, and labels.
 
 import { LANG_STYLE, DIR_OUT_COLOR, DIR_IN_COLOR } from './node_styles.js';
@@ -31,13 +14,10 @@ import { drawFolderDiamond, drawLeafNode } from './draw_nodes_service.js';
 const hullPaths = new WeakMap();
 
 /**
- * Chức năng: Biến mảng đỉnh đa giác viền thư mục thành đường cong bo tròn mượt (`Path2D`) và lưu vào cache.
- * Đầu vào / Đầu ra: nhận `points` (mảng `{ x, y }` của đa giác bao lồi) -> trả về đối tượng `Path2D` khép kín.
- * Gọi đến đâu: tra cứu/lưu vào `hullPaths` (`WeakMap`) và dùng `Path2D.quadraticCurveTo`.
- * Cách hoạt động:
- * - Bước 1: Nếu mảng `points` này đã từng tạo `Path2D`, trả về ngay từ bộ đệm.
- * - Bước 2: Bắt đầu tại trung điểm cạnh cuối-đầu, sau đó dùng từng đỉnh làm điểm điều khiển đường cong Bezier bậc 2
- *   đi qua trung điểm các cạnh liên tiếp để góc nhọn biến thành góc bo mềm mại.
+ * Làm gì: Biến mảng đỉnh đa giác viền thư mục thành đường cong bo tròn mượt (Path2D) và lưu vào kết quả đã ghi nhớ.
+ * Cách làm:
+ * 1. Nếu mảng points này đã từng tạo Path2D, đưa ra kết quả ngay từ bộ đệm.
+ * 2. Bắt đầu tại trung điểm cạnh cuối-đầu, sau đó dùng từng đỉnh làm điểm điều khiển đường cong Bezier bậc 2 đi qua trung điểm các cạnh liên tiếp để góc nhọn biến thành góc bo mềm mại.
  */
 function hullPath(points) {
   let path = hullPaths.get(points);
@@ -56,10 +36,11 @@ function hullPath(points) {
 }
 
 /**
- * Chức năng: Vẽ phông nền vũ trụ xanh đen sâu cùng 2 vầng sáng tinh vân nhẹ ở góc trên-trái và dưới-phải.
- * Đầu vào / Đầu ra: nhận `ctx` (Canvas 2D), `w` (chiều rộng), `h` (chiều cao) -> vẽ trực tiếp lên nền Canvas.
- * Gọi đến đâu: dùng `ctx.fillRect` và `ctx.createRadialGradient`.
- * Cách hoạt động: phủ màu nền tối `#050914`, sau đó đè 2 lớp chuyển sắc tròn mờ xanh lam và tím thẫm.
+ * Làm gì: Vẽ phông nền vũ trụ xanh đen sâu cùng 2 vầng sáng tinh vân nhẹ ở góc trên-trái và dưới-phải.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Vẽ phông nền vũ trụ xanh đen sâu cùng 2 vầng sáng tinh vân nhẹ ở góc trên-trái và dưới-phải.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
  */
 function drawCosmicBackdrop(ctx, w, h) {
   ctx.fillStyle = '#050914';
@@ -83,19 +64,20 @@ function drawCosmicBackdrop(ctx, w, h) {
 }
 
 /**
- * Chức năng: Tạo lưới ô vuông không gian (Spatial Hash Grid) để kiểm tra nhanh xem một khung nhãn chữ
- *   mới có bị đè lên nhãn chữ đã vẽ trước đó hay không.
- * Đầu vào / Đầu ra:
- * - Nhận: `cellSize` (kích thước mỗi ô lưới, mặc định 64).
- * - Trả về: đối tượng có 2 phương thức `overlaps(box)` (kiểm tra trùng) và `add(box)` (ghi nhận khung đã vẽ).
- * Gọi đến đâu: dùng `Map` và `Set` chuẩn của JavaScript.
- * Cách hoạt động:
- * - Chia mặt phẳng thành các ô vuông `cellSize x cellSize`; mỗi khung chữ nhật `{x1, y1, x2, y2}`
- *   chỉ cần đối chiếu với những khung nằm chung ô thay vì so sánh với toàn bộ hàng trăm nhãn khác.
+ * Làm gì: Tạo lưới ô vuông không gian (Spatial Mã nhận diện Grid) để kiểm tra nhanh xem một khung nhãn chữ mới có bị đè lên nhãn chữ đã vẽ trước đó hay không.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Tạo lưới ô vuông không gian (Spatial Mã nhận diện Grid) để kiểm tra nhanh xem một khung nhãn chữ mới có bị đè lên nhãn chữ đã vẽ trước đó hay không.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
  */
 function createLabelGrid(cellSize = 64) {
   const cells = new Map();
-  // Tính danh sách tọa độ ô lưới mà hình chữ nhật `box` đi qua
+  /**
+   * Làm gì: Tìm những ô của lưới kiểm tra chồng nhãn mà một vùng chữ chiếm chỗ.
+   * Cách làm:
+   * 1. Tính các hàng và cột chạm vào vùng chữ.
+   * 2. Gom tên các ô đó để kiểm tra hoặc ghi nhận phần đã có nhãn.
+   */
   const keysFor = (box) => {
     const keys = [];
     for (let x = Math.floor(box.x1 / cellSize); x <= Math.floor(box.x2 / cellSize); x++) {
@@ -122,14 +104,10 @@ function createLabelGrid(cellSize = 64) {
 }
 
 /**
- * Chức năng: Vẽ các đường viền bao bọc thư mục lồng nhau (từ thư mục ngoài vào trong) cùng tên thư mục & số file phía trên đỉnh viền.
- * Đầu vào / Đầu ra: nhận `ctx`, `graph`, `hulls`, `camera`, `options`, `hl` (trạng thái nổi bật) -> vẽ trực tiếp lên `ctx`.
- * Gọi đến đâu: gọi `hullPath`.
- * Cách hoạt động:
- * - Bước 1: Sắp xếp thư mục theo độ sâu tăng dần để thư mục cha vẽ trước, thư mục con chồng lên sau.
- * - Bước 2: Bỏ qua thư mục gốc nếu tắt `showRootHull`; tô nền trong suốt và kẻ viền nét đứt.
- * - Bước 3: Khi đủ phóng to (`zoom > 0.25`), đặt nhãn `<tên thư mục> · <số file>` trên đỉnh cao nhất của viền,
- *   tự động đẩy lên trên tối đa 4 nấc nếu bị trùng vị trí với nhãn cụm khác.
+ * Làm gì: Vẽ các vùng bao thư mục lồng nhau.
+ * Cách làm:
+ * 1. Duyệt các thư mục có đường bao và đang được phép hiện.
+ * 2. Vẽ nền, đường viền và tên với màu, độ nổi bật tương ứng.
  */
 function drawNestedHulls(ctx, graph, hulls, camera, options, hl) {
   const invZ = 1 / Math.sqrt(camera.zoom);
@@ -189,16 +167,13 @@ function drawNestedHulls(ctx, graph, hulls, camera, options, hl) {
 }
 
 /**
- * Chức năng: Vẽ cả 2 loại đường nối trên sơ đồ:
- *   1. Đường cấu trúc thư mục (thẳng, mờ, gộp lô theo màu/trạng thái để vẽ cực nhanh).
- *   2. Đường liên kết phụ thuộc mã nguồn (cong mềm có đầu mũi tên chỉ chiều gọi + nhãn ngắn như `import`, `GET`, `include`...).
- * Đầu vào / Đầu ra: nhận `ctx`, `graph`, `camera`, `options`, `hl`, `focusedEdge`, `view` (khung nhìn hiện tại).
- * Gọi đến đâu: dùng `LANG_STYLE`, `DIR_OUT_COLOR`, `DIR_IN_COLOR` (`node_styles.js`) và API vẽ Canvas 2D.
- * Cách hoạt động:
- * - Bước 1 (Cấu trúc): Gom các đoạn thẳng nằm trong `view` thành tối đa 4 nhóm (`hierarchy`/`lit`) rồi vẽ 1 lệnh `stroke()` mỗi nhóm.
- * - Bước 2 (Phụ thuộc): Tính điểm uốn cong `(cx, cy)`, tô màu theo chiều Gọi đi (xanh) / Được gọi (vàng) khi có nút được chọn,
- *   vẽ nét đứt cho cạnh API, tô đậm cho cạnh `focusedEdge`, và vẽ mũi tên ở đầu đích.
- * - Bước 3 (Nhãn cạnh): Đặt thẻ bo góc chứa kiểu gọi (`import`, `use`, `POST · /api/...`) tại điểm giữa đường cong Bezier.
+ * Làm gì: Vẽ cả 2 loại đường nối trên sơ đồ: 1.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Vẽ cả 2 loại đường nối trên sơ đồ: 1.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
  */
 function drawEdges(ctx, graph, camera, options, hl, focusedEdge, view) {
   const { edges, nodeMap } = graph;
@@ -347,19 +322,13 @@ function drawEdges(ctx, graph, camera, options, hl, focusedEdge, view) {
 }
 
 /**
- * Chức năng: Hàm chính vẽ trọn vẹn một khung hình của sơ đồ Chòm sao lên Canvas chính.
- * Đầu vào / Đầu ra:
- * - Nhận đối tượng tham số `{ ctx, width, height, dpr, graph, hulls, camera, options, hl, focusedEdge }`.
- * - Trả về: không trả về giá trị; vẽ toàn bộ khung hình lên `ctx`.
- * Gọi đến đâu: gọi `drawCosmicBackdrop`, `drawNestedHulls`, `drawEdges`, `drawFolderDiamond`,
- *   `drawLeafNode`, `createLabelGrid`.
- * Cách hoạt động:
- * - Bước 1: Nhân tỉ lệ `dpr` cho nét sắc rồi vẽ nền vũ trụ; nếu chưa có `graph` thì dừng sớm.
- * - Bước 2: Áp dụng phép biến đổi ống kính (`translate` + `scale`) theo `camera`.
- * - Bước 3: Vẽ lần lượt viền thư mục -> đường nối -> các nút trong vùng nhìn `view`, đồng thời
- *   gom danh sách ứng viên nhãn tên kèm điểm ưu tiên (`priority`).
- * - Bước 4: Sắp ứng viên nhãn từ quan trọng nhất xuống thấp nhất và dùng `createLabelGrid` để
- *   chỉ vẽ nhãn không bị chồng đè lên nhau (trừ các nút bắt buộc phải hiện như nút đang chọn/tìm kiếm).
+ * Làm gì: Vẽ toàn bộ sơ đồ trong vùng nhìn hiện tại.
+ * Cách làm:
+ * 1. Xóa hình cũ, đặt tỷ lệ màn hình rồi áp dụng vị trí và mức phóng.
+ * 2. Vẽ vùng thư mục, các liên kết và các nút theo bộ lọc, lựa chọn hiện tại.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
+ * - frontend/public/code-analysis/graph/draw_nodes_service.js: vẽ hình đại diện của thư mục, tệp và các phần dữ liệu trên sơ đồ.
  */
 export function renderConstellationCanvas({ ctx, width, height, dpr, graph, hulls, camera, options, hl, focusedEdge }) {
   ctx.save();

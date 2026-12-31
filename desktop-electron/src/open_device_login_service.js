@@ -1,9 +1,15 @@
+/**
+ * Làm gì: Chỉ mở đúng trang GitHub dùng để người dùng xác nhận đăng nhập.
+ */
 'use strict';
 
 const DEVICE_LOGIN_URL = 'https://github.com/login/device';
 
 /**
- * Chỉ chấp nhận đúng trang xác nhận GitHub Device Flow (không query, hash, port hay userinfo lạ).
+ * Làm gì: Kiểm tra địa chỉ có đúng trang xác nhận đăng nhập GitHub được cho phép không.
+ * Cách làm:
+ * 1. Thử đọc địa chỉ được cung cấp.
+ * 2. Chỉ chấp nhận đúng địa chỉ cố định, từ chối cả địa chỉ lỗi hoặc gần giống.
  */
 function isDeviceLoginUrl(rawUrl) {
   if (typeof rawUrl !== 'string' || rawUrl.trim() === '') {
@@ -27,7 +33,11 @@ function isDeviceLoginUrl(rawUrl) {
 }
 
 /**
- * Luôn mở hằng số DEVICE_LOGIN_URL cố định thay vì truyền URL tùy ý từ renderer.
+ * Làm gì: Nhờ trình duyệt của máy mở đúng trang xác nhận đăng nhập GitHub.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Nhờ trình duyệt của máy mở đúng trang xác nhận đăng nhập GitHub.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
  */
 async function openDeviceLogin(openExternal) {
   if (typeof openExternal !== 'function') {

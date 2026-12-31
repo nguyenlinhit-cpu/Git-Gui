@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Chạy PHP trên một cổng riêng của máy và dừng cả nhóm tiến trình khi ứng dụng thoát.
+ */
 'use strict';
 
 const crypto = require('node:crypto');
@@ -9,7 +12,10 @@ const READY_TIMEOUT_MS = 5000;
 const READY_POLL_MS = 40;
 
 /**
- * Xin hệ điều hành cấp một cổng TCP rảnh trên 127.0.0.1 rồi đóng listener tạm.
+ * Làm gì: Xin một cổng còn trống chỉ dùng trong máy.
+ * Cách làm:
+ * 1. Nhờ hệ điều hành cấp cổng trống tại địa chỉ nội bộ.
+ * 2. Đọc số cổng rồi đóng nơi giữ cổng tạm để PHP dùng sau đó.
  */
 function reserveLoopbackPort() {
   return new Promise((resolve, reject) => {
@@ -31,7 +37,10 @@ function reserveLoopbackPort() {
 }
 
 /**
- * Gọi GET /desktop-ready kèm header phiên để kiểm tra PHP đã sẵn sàng chưa.
+ * Làm gì: Hỏi PHP đã sẵn sàng nhận việc cho phiên ứng dụng này chưa.
+ * Cách làm:
+ * 1. Gửi yêu cầu kiểm tra đến cổng nội bộ cùng mã phiên.
+ * 2. Nhận biết phản hồi sẵn sàng, lỗi kết nối hoặc chờ quá lâu.
  */
 function checkReady(port, token) {
   return new Promise((resolve) => {
@@ -58,6 +67,13 @@ function checkReady(port, token) {
   });
 }
 
+/**
+ * Làm gì: Chuẩn bị cách chạy PHP cùng giới hạn và mã phiên cần thiết.
+ * Cách làm:
+ * 1. Chọn công cụ, thư mục mã nguồn và cài đặt PHP riêng của gói.
+ * 2. Gắn mã phiên và đường dẫn Git, gh đi kèm.
+ * 3. Trên hệ hỗ trợ thì cho phép xử lý song song; Windows bỏ lựa chọn không được hỗ trợ.
+ */
 function buildPhpSpawnConfig(runtime, port, token, platform = process.platform, baseEnv = process.env) {
   const args = [];
   if (runtime.extensionDir && runtime.phpIni) {
@@ -91,6 +107,12 @@ function buildPhpSpawnConfig(runtime, port, token, platform = process.platform, 
   return { args, env };
 }
 
+/**
+ * Làm gì: Dừng PHP cùng các tiến trình con của nó.
+ * Cách làm:
+ * 1. Chọn cách dừng phù hợp với hệ điều hành.
+ * 2. Dừng cả nhóm để không để lại phần xử lý chạy ngầm sau khi ứng dụng thoát.
+ */
 function terminateChildTree(child, platform = process.platform) {
   if (!child || !child.pid || child.exitCode !== null || child.killed) {
     return;
@@ -124,7 +146,11 @@ function terminateChildTree(child, platform = process.platform) {
 }
 
 /**
- * Khởi động máy chủ PHP cục bộ gắn với desktop/router.php và chờ /desktop-ready trả 204.
+ * Làm gì: Chạy PHP riêng cho cửa sổ Electron và chờ đến khi sẵn sàng.
+ * Cách làm:
+ * 1. Xin cổng trống, tạo mã phiên và chuẩn bị cách khởi chạy.
+ * 2. Chạy PHP rồi kiểm tra kết nối trong thời gian cho phép.
+ * 3. Khi sẵn sàng thì cung cấp địa chỉ cùng cách dừng; nếu lỗi thì dọn tiến trình và báo lại.
  */
 async function startPhpServer(runtime, options = {}) {
   const platform = options.platform || process.platform;
@@ -153,6 +179,9 @@ async function startPhpServer(runtime, options = {}) {
     spawnError = err;
   });
 
+  /**
+   * Làm gì: Dừng nhóm tiến trình PHP của phiên Electron hiện tại.
+   */
   const stop = () => terminateChildTree(child, platform);
 
   const deadline = Date.now() + timeoutMs;

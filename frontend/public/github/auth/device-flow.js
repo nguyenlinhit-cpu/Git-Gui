@@ -1,5 +1,18 @@
+/**
+ * Làm gì: Hiển thị mã đăng nhập GitHub và kiểm tra đến khi người dùng xác nhận hoặc mã hết hạn.
+ * Dùng đến:
+ * - frontend/public/github/auth/session.js: đồng bộ tài khoản GitHub đang dùng với giao diện và danh sách kho.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/AuthController.php: nhận yêu cầu đăng nhập, đăng xuất và kiểm tra tài khoản GitHub.
+ */
 'use strict';
 
+/**
+ * Làm gì: Dừng các lần hỏi trạng thái và đếm ngược đăng nhập GitHub.
+ * Cách làm:
+ * 1. Hủy lượt kiểm tra đã hẹn nếu còn.
+ * 2. Hủy đồng hồ đếm ngược và xóa dấu ghi nhớ để không chạy tiếp.
+ */
 function stopGitHubPolling() {
     if (ghPollTimer !== null) {
         clearTimeout(ghPollTimer);
@@ -12,6 +25,14 @@ function stopGitHubPolling() {
 }
 
 
+/**
+ * Làm gì: Hiển thị thời gian còn lại để xác nhận đăng nhập.
+ * Cách làm:
+ * 1. Tính thời gian còn lại từ thời điểm hết hạn đã ghi nhận.
+ * 2. Hiện số phút, giây hoặc thông báo mã xác nhận đã hết hạn.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function updateDeviceCountdown() {
     const statusEl = $('github-device-status');
     if (!statusEl || !ghPendingExpiresAt) return;
@@ -24,6 +45,15 @@ function updateDeviceCountdown() {
 }
 
 
+/**
+ * Làm gì: Hiện mã đăng nhập và bắt đầu chờ người dùng xác nhận.
+ * Cách làm:
+ * 1. Ẩn biểu mẫu cũ, hiện mã và chỉ cho mở địa chỉ được mã hóa an toàn.
+ * 2. Ghi thời hạn, nhịp kiểm tra và cập nhật đồng hồ.
+ * 3. Hẹn lần kiểm tra tiếp theo để biết khi nào đăng nhập xong.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function showPendingDevice(device) {
     $('github-device-form').hidden = true;
     $('github-device-box').hidden = false;
@@ -44,6 +74,14 @@ function showPendingDevice(device) {
 }
 
 
+/**
+ * Làm gì: Ẩn lần đăng nhập đang chờ để quay lại biểu mẫu.
+ * Cách làm:
+ * 1. Dừng việc hỏi trạng thái và đếm ngược.
+ * 2. Xóa thời hạn đã giữ rồi đổi lại vùng đăng nhập.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function hidePendingDevice() {
     stopGitHubPolling();
     ghPendingExpiresAt = 0;
@@ -52,12 +90,26 @@ function hidePendingDevice() {
 }
 
 
+/**
+ * Làm gì: Hẹn lần kiểm tra đăng nhập tiếp theo, cách nhau ít nhất năm giây.
+ */
 function scheduleDevicePoll(delaySec) {
     if (ghPollTimer !== null) clearTimeout(ghPollTimer);
     ghPollTimer = setTimeout(runDevicePoll, Math.max(5, delaySec) * 1000);
 }
 
 
+/**
+ * Làm gì: Kiểm tra lần đăng nhập GitHub đang chờ.
+ * Cách làm:
+ * 1. Bỏ qua nếu người dùng đã đóng vùng xác nhận.
+ * 2. Hỏi phần xử lý xem việc đăng nhập đã được chấp nhận chưa.
+ * 3. Nếu xong thì cập nhật tài khoản; nếu chưa thì hẹn lại, còn lỗi thì dừng và báo người.
+ * Dùng đến:
+ * - frontend/public/github/auth/session.js: đồng bộ tài khoản GitHub đang dùng với giao diện và danh sách kho.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/AuthController.php: nhận yêu cầu đăng nhập, đăng xuất và kiểm tra tài khoản GitHub.
+ */
 async function runDevicePoll() {
     ghPollTimer = null;
     if ($('github-device-box').hidden) return;

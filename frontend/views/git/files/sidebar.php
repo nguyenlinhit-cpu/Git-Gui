@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị cây thư mục và tệp của kho Git đang mở.
+ */
+?>
       <section id="side-explorer" class="side-section">
         <div class="side-head">
           <span class="side-title">EXPLORER</span>

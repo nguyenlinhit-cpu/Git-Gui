@@ -1,4 +1,11 @@
 <?php
+/**
+ * Làm gì: Tính tỷ lệ ngôn ngữ của kho GitHub, theo đúng nhánh người dùng đang xem.
+ * Dùng đến:
+ * - backend/src/GitHub/Repository/RepositoryInput.php: kiểm tra tên kho, nhánh, đường dẫn và tạo tên thư mục phù hợp trên máy.
+ * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+ */
+
 
 declare(strict_types=1);
 
@@ -11,10 +18,22 @@ final class ReadLanguageStatistics
 {
     private static ?array $languageCatalogCache = null;
 
+    /**
+     * Làm gì: Chuẩn bị nơi đọc GitHub và giữ thông tin đăng nhập cần.
+     */
     public function __construct(private readonly RepositoryGateway $gateway)
     {
     }
 
+    /**
+     * Làm gì: Tính tỷ lệ ngôn ngữ theo nhánh đang được xem.
+     * Cách làm:
+     * 1. Với nhánh khác nhánh mặc định, thử tính từ danh sách tệp của đúng bản lưu.
+     * 2. Nếu chưa tính được thì đọc thống kê ngôn ngữ do GitHub cung cấp.
+     * 3. Bỏ số liệu không hợp lệ rồi tính tỷ lệ, thứ tự và màu hiển thị.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+     */
     public function run(
         string $token,
         string $owner,
@@ -49,6 +68,16 @@ final class ReadLanguageStatistics
         return self::formatLanguageStats($clean);
     }
 
+    /**
+     * Làm gì: Ước lượng tỷ lệ ngôn ngữ từ kích thước các tệp trong nhánh.
+     * Cách làm:
+     * 1. Đọc toàn bộ cây tệp của bản lưu hoặc nhánh được chọn.
+     * 2. Bỏ thư mục, tệp không có kích thước và phần thư viện hoặc mã đã nén gọn.
+     * 3. Nhận biết ngôn ngữ theo tên tệp, cộng kích thước và tính tỷ lệ.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/RepositoryInput.php: kiểm tra tên kho, nhánh, đường dẫn và tạo tên thư mục phù hợp trên máy.
+     * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+     */
     private function fetchLanguagesFromTree(string $token, string $owner, string $repo, string $treeRef): ?array
     {
         try {
@@ -82,6 +111,12 @@ final class ReadLanguageStatistics
         return self::formatLanguageStats($bytesByLang);
     }
 
+    /**
+     * Làm gì: Nhận biết thư viện hoặc mã đã nén gọn để không làm lệch thống kê ngôn ngữ.
+     * Cách làm:
+     * 1. Đưa đường dẫn về cùng cách viết để so sánh.
+     * 2. Kiểm tra đuôi tệp nén gọn và các thư mục thư viện hoặc kết quả build.
+     */
     private static function isVendoredOrMinified(string $path): bool
     {
         $lower = strtolower(str_replace('\\', '/', $path));
@@ -97,6 +132,12 @@ final class ReadLanguageStatistics
         return false;
     }
 
+    /**
+     * Làm gì: Tìm ngôn ngữ lập trình phù hợp với tên một tệp.
+     * Cách làm:
+     * 1. Đọc danh sách tên và đuôi tệp đã biết.
+     * 2. Ưu tiên tên đặc biệt, sau đó thử đuôi ghép và đuôi thông thường.
+     */
     private static function detectLanguageFromPath(string $path): ?string
     {
         $catalog = self::languageCatalog();
@@ -134,6 +175,13 @@ final class ReadLanguageStatistics
         return $catalog['extensions'][$ext] ?? null;
     }
 
+    /**
+     * Làm gì: Đọc danh sách tên tệp, đuôi tệp và màu ngôn ngữ từ dữ liệu đi kèm.
+     * Cách làm:
+     * 1. Dùng lại kết quả nếu đã đọc trong lần xử lý này.
+     * 2. Đọc tệp dữ liệu và kiểm tra các nhóm thông tin cần thiết.
+     * 3. Ghi nhớ kết quả hợp lệ, hoặc danh sách trống nếu dữ liệu không dùng được.
+     */
     private static function languageCatalog(): array
     {
         if (self::$languageCatalogCache !== null) {
@@ -161,6 +209,13 @@ final class ReadLanguageStatistics
         return self::$languageCatalogCache;
     }
 
+    /**
+     * Làm gì: Đổi tổng kích thước theo ngôn ngữ thành tỷ lệ và màu để hiển thị.
+     * Cách làm:
+     * 1. Cộng kích thước và bỏ trường hợp tổng bằng không.
+     * 2. Xếp ngôn ngữ theo kích thước giảm dần.
+     * 3. Tính tỷ lệ phần trăm và chọn màu tương ứng.
+     */
     private static function formatLanguageStats(array $bytesByLang): array
     {
         $total = array_sum($bytesByLang);

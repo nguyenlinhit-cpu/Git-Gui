@@ -1,35 +1,13 @@
+/**
+ * Làm gì: Hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * Dùng đến:
+ * - frontend/public/git/files/read-file.js: hiển thị, chỉnh sửa và lưu nội dung tệp, kèm thông tin người sửa từng dòng.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Git/FilesController.php: nhận yêu cầu xem, sửa, lưu hoặc khôi phục tệp trong kho Git đang mở.
+ */
 'use strict';
 
-/*
- * ============================================================================
- * FILE: frontend/public/git/files/browse-files.js
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Xây dựng và điều khiển cây thư mục "Explorer" ở cột bên trái (giống thanh
- *   thư mục của VS Code). Nó biến danh sách đường dẫn tệp phẳng từ backend
- *   thành cây thư mục có thể đóng/mở, gắn biểu tượng SVG theo từng loại tệp
- *   (JS, PHP, Python, ảnh...), chấm cam báo thư mục chứa tệp đang thay đổi,
- *   nhãn trạng thái Git (M/S/U/!), và ô tìm kiếm lọc nhanh tệp.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được gọi từ `app.js` (khi chuyển sang tab Explorer), `open-repository.js`
- *     (khi mở kho mới), `manage-changes.js` (vẽ lại chấm trạng thái khi `dirtyMap`
- *     đổi) và `restore-files.js` (sau khi khôi phục tệp).
- *   - Gọi API backend: `/api/explorer` để lấy danh sách tất cả tệp trong kho.
- *   - Gọi `openCodeView()` (`read-file.js`) khi người dùng bấm vào một tệp,
- *     và dùng các hàm/biến chung từ `app.js` (`$`, `api`, `dirtyMap`, `expandedDirs`,
- *     `explorerFiles`, `selectedFile`, `showMsg`, `hideMsg`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Bước 1: `loadExplorerList()` gọi `/api/explorer` lấy mảng đường dẫn tệp.
- *   Bước 2: `renderExplorer()` kiểm tra ô tìm kiếm `#explorer-filter`:
- *           - Nếu có từ khóa: hiển thị danh sách phẳng tối đa 300 tệp khớp tên.
- *           - Nếu trống: dựng cây phân cấp bằng `buildFileTree()` rồi vẽ đệ quy
- *             bằng `renderTreeNode()`.
- *   Bước 3: Bấm vào thư mục sẽ lưu trạng thái đóng/mở vào `expandedDirs`; bấm
- *           vào tệp sẽ mở nội dung mã nguồn qua `openCodeView()`.
- * ============================================================================
- */
+
 
 /* --- Bảng ánh xạ tên tệp đặc biệt hoặc phần mở rộng sang tên file biểu tượng SVG --- */
 const FILE_ICONS = {
@@ -85,27 +63,19 @@ const FILE_ICONS = {
     "cargo.toml": "file_type_cargo.svg"
 };
 
-/*
- * Chức năng: Chọn tên file ảnh biểu tượng SVG phù hợp nhất cho một đường dẫn tệp.
- * Đầu vào / Đầu ra: Nhận `path` (ví dụ `'src/app.js'` hoặc `'Dockerfile'`); trả về tên file SVG (mặc định `'default_file.svg'`).
- * Gọi đến đâu: Tra cứu hằng số `FILE_ICONS`.
- * Cách hoạt động:
- *   Bước 1: Lấy phần tên tệp cuối cùng sau dấu `/` và đổi thành chữ thường.
- *   Bước 2: Ưu tiên khớp đúng cả tên tệp (ví dụ `package.json`, `dockerfile`), nếu không có thì khớp theo đuôi mở rộng sau dấu `.`, cuối cùng trả về `default_file.svg`.
+/**
+ * Làm gì: Chọn tên tệp ảnh biểu tượng SVG phù hợp nhất cho một đường dẫn tệp.
  */
 function fileIconCode(path) {
     const name = path.split("/").pop().toLowerCase();
     return FILE_ICONS[name] ?? FILE_ICONS[name.split(".").pop()] ?? "default_file.svg";
 }
 
-/*
- * Chức năng: Chuyển danh sách đường dẫn tệp dạng phẳng (`['a/b/c.js', ...]`) thành cấu trúc cây thư mục lồng nhau.
- * Đầu vào / Đầu ra: Nhận `paths` (mảng chuỗi đường dẫn); trả về nút gốc `{ dirs: Map, files: Array }`.
- * Gọi đến đâu: Không gọi hàm ngoài (dùng `Map` và `String.prototype.split`).
- * Cách hoạt động:
- *   Bước 1: Tạo nút gốc `root` rỗng.
- *   Bước 2: Với mỗi đường dẫn, tách theo dấu `/`; tạo dần các nút thư mục trung gian trong `node.dirs` nếu chưa có.
- *   Bước 3: Đưa tệp cuối cùng (`{ name, path: fullPath }`) vào mảng `node.files` của thư mục chứa nó.
+/**
+ * Làm gì: Sắp danh sách đường dẫn thành cây thư mục và tệp.
+ * Cách làm:
+ * 1. Tách từng đường dẫn thành các phần thư mục.
+ * 2. Tạo các nhánh còn thiếu và đặt tệp vào đúng thư mục chứa nó.
  */
 function buildFileTree(paths) {
     const root = { dirs: new Map(), files: [] };
@@ -124,13 +94,11 @@ function buildFileTree(paths) {
     return root;
 }
 
-/*
- * Chức năng: Kiểm tra đệ quy xem một thư mục (hoặc bất kỳ thư mục con nào bên trong nó) có chứa tệp đang thay đổi Git hay không.
- * Đầu vào / Đầu ra: Nhận `node` (nút thư mục trong cây); trả về `true` nếu có ít nhất 1 tệp nằm trong `dirtyMap`, ngược lại `false`.
- * Gọi đến đâu: Đọc `dirtyMap` (`app.js`) và tự gọi đệ quy `hasDirtyInNode(sub)`.
- * Cách hoạt động:
- *   Bước 1: Kiểm tra các tệp trực tiếp trong `node.files`; gặp tệp nào thuộc `dirtyMap` thì trả `true` ngay.
- *   Bước 2: Duyệt đệ quy các thư mục con trong `node.dirs`; nếu không có thư mục con nào thay đổi thì trả `false`.
+/**
+ * Làm gì: Kiểm tra thư mục có chứa tệp đang thay đổi hay không.
+ * Cách làm:
+ * 1. Xét các tệp trực tiếp của thư mục.
+ * 2. Nếu chưa thấy thì tìm tiếp trong các thư mục con.
  */
 function hasDirtyInNode(node) {
     for (const f of node.files) if (dirtyMap.has(f.path)) return true;
@@ -138,15 +106,11 @@ function hasDirtyInNode(node) {
     return false;
 }
 
-/*
- * Chức năng: Tạo một dòng giao diện (`<li>` chứa `<button>`) cho một thư mục hoặc một tệp trong cây Explorer.
- * Đầu vào / Đầu ra: Nhận `depth` (khoảng thụt lề trái theo pixel), `iconText` (tên file ảnh SVG), `nameText` (tên hiển thị),
- *                   và `opts` (`{ selected, arrow, dirDot, badge }`); trả về `{ li, btn }`.
- * Gọi đến đâu: Thao tác trực tiếp DOM (`document.createElement`).
- * Cách hoạt động:
- *   Bước 1: Tạo nút `.tree-btn`, thụt lề theo `depth` và gắn lớp `selected` nếu là tệp đang chọn.
- *   Bước 2: Thêm mũi tên đóng/mở (nếu là thư mục), ảnh biểu tượng `files/icons/<iconText>` và tên tệp/thư mục.
- *   Bước 3: Nếu có cờ `dirDot` thì gắn chấm cam nhỏ báo thư mục có thay đổi; nếu có `badge` thì gắn chữ ký hiệu Git (M/S/U/!).
+/**
+ * Làm gì: Tạo một hàng tệp hoặc thư mục trong cây.
+ * Cách làm:
+ * 1. Dựng tên, biểu tượng và dấu đóng mở nếu là thư mục.
+ * 2. Gắn trạng thái thay đổi và thao tác mở, chọn tương ứng.
  */
 function createTreeItem(depth, iconText, nameText, opts = {}) {
     const li = document.createElement('li');
@@ -185,15 +149,13 @@ function createTreeItem(depth, iconText, nameText, opts = {}) {
     return { li, btn };
 }
 
-/*
- * Chức năng: Vẽ đệ quy toàn bộ thư mục con và tệp tin bên trong một nút cây vào thẻ danh sách `container`.
- * Đầu vào / Đầu ra: Nhận `container` (thẻ `<ul>`), `node` (nút cây thư mục), `depth` (cấp độ lồng nhau, bắt đầu từ 0);
- *                   chèn trực tiếp các dòng vào `container`.
- * Gọi đến đâu: Gọi `createTreeItem`, `hasDirtyInNode`, `fileIconCode`, `renderExplorer`, `openCodeView` (`read-file.js`), và tự gọi đệ quy `renderTreeNode`.
- * Cách hoạt động:
- *   Bước 1: Sắp xếp thư mục theo bảng chữ cái tiếng Việt (`localeCompare('vi')`), vẽ từng thư mục trước (kèm sự kiện click đóng/mở lưu vào `expandedDirs`).
- *   Bước 2: Nếu thư mục đang mở (`isOpen`), gọi đệ quy `renderTreeNode(..., depth + 1)` để vẽ nội dung bên trong.
- *   Bước 3: Sau khi vẽ xong thư mục, sắp xếp và vẽ các tệp trong nút hiện tại; bấm vào tệp sẽ chọn tệp và gọi `openCodeView(file.path)`.
+/**
+ * Làm gì: Hiển thị một nhánh thư mục trong cây tệp.
+ * Cách làm:
+ * 1. Sắp và tạo hàng cho các thư mục, tệp trực tiếp.
+ * 2. Với thư mục đang mở, dựng tiếp các nhánh con.
+ * Dùng đến:
+ * - frontend/public/git/files/read-file.js: hiển thị, chỉnh sửa và lưu nội dung tệp, kèm thông tin người sửa từng dòng.
  */
 function renderTreeNode(container, node, depth) {
     for (const [name, sub] of [...node.dirs.entries()].sort((a, b) => a[0].localeCompare(b[0], 'vi'))) {
@@ -225,14 +187,14 @@ function renderTreeNode(container, node, depth) {
     }
 }
 
-/*
- * Chức năng: Vẽ lại toàn bộ cột Explorer (dạng kết quả tìm kiếm phẳng nếu đang gõ từ khóa lọc, hoặc dạng cây thư mục đầy đủ).
- * Đầu vào / Đầu ra: Không nhận tham số (đọc `#explorer-filter` và `explorerFiles`); cập nhật `#explorer-tree`, `#explorer-count`, `#explorer-empty`.
- * Gọi đến đâu: Gọi `createTreeItem`, `fileIconCode`, `openCodeView`, `buildFileTree`, `renderTreeNode`, `$`.
- * Cách hoạt động:
- *   Bước 1: Đọc từ khóa lọc `q` và lọc mảng `explorerFiles` không phân biệt hoa/thường.
- *   Bước 2: Cập nhật bộ đếm tổng số tệp và trạng thái rỗng.
- *   Bước 3: Nếu đang tìm kiếm (`q` khác rỗng), hiện tối đa 300 tệp khớp theo đường dẫn đầy đủ; ngược lại dựng cây và vẽ từ cấp 0.
+/**
+ * Làm gì: Cập nhật toàn bộ cây tệp của kho đang mở.
+ * Cách làm:
+ * 1. Chuẩn bị bộ đường dẫn có thay đổi và lọc danh sách theo lựa chọn.
+ * 2. Dựng cây, cập nhật lựa chọn và thông báo khi không có tệp.
+ * Dùng đến:
+ * - frontend/public/git/files/read-file.js: hiển thị, chỉnh sửa và lưu nội dung tệp, kèm thông tin người sửa từng dòng.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function renderExplorer() {
     const q = $('explorer-filter').value.trim().toLowerCase();
@@ -255,13 +217,14 @@ function renderExplorer() {
     renderTreeNode(ul, buildFileTree(explorerFiles), 0);
 }
 
-/*
- * Chức năng: Gọi máy chủ lấy danh sách toàn bộ tệp hiện có trong kho Git và vẽ lên cây Explorer.
- * Đầu vào / Đầu ra: Không nhận tham số (dùng `repoCwd`); cập nhật `explorerFiles`, `explorerLoadedOnce` và gọi `renderExplorer()`.
- * Gọi đến đâu: Gọi `hideMsg`, `api('/api/explorer?...')`, `renderExplorer`.
- * Cách hoạt động:
- *   Bước 1: Nếu chưa mở kho thì dừng; tăng `explorerSeq` để chống ghi đè bởi yêu cầu cũ.
- *   Bước 2: Gọi `/api/explorer?cwd=...`; nếu vẫn là lượt tải mới nhất, lưu mảng tệp và gọi `renderExplorer()`.
+/**
+ * Làm gì: Tải danh sách tệp của kho Git.
+ * Cách làm:
+ * 1. Gửi yêu cầu đọc tệp và loại kết quả tải đã cũ.
+ * 2. Lưu danh sách rồi dựng lại cây; báo lỗi khi đọc thất bại.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Git/FilesController.php: nhận yêu cầu xem, sửa, lưu hoặc khôi phục tệp trong kho Git đang mở.
  */
 async function loadExplorerList() {
     if (!repoCwd) return;

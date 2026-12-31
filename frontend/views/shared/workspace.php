@@ -1,33 +1,19 @@
 
 <?php
-/*
- * ============================================================================
- * FILE: frontend/views/shared/workspace.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Đây là "khu vực làm việc trung tâm" chiếm gần như toàn bộ màn hình ứng dụng.
- *   Nó chia làm 3 cột từ trái sang phải (giống giao diện VS Code):
- *   1. Thanh biểu tượng ngoài cùng bên trái (Activity Bar): chuyển giữa 5 khu vực
- *      Explorer, Changes, History, Phân tích Codebase và GitHub.
- *   2. Cột thanh bên (Sidebar): hiển thị nội dung tương ứng với nút đang chọn
- *      (cây tệp, danh sách thay đổi + khung Commit, lịch sử commit, hoặc tài khoản GitHub).
- *   3. Khu vực nội dung chính (Main): hiển thị Xem mã nguồn & Blame, So sánh Diff,
- *      Khôi phục tệp, khung iframe Phân tích Codebase, và toàn bộ màn hình GitHub.
- *   Ngoài ra còn có thẻ `#not-repo-card` hiện ra khi thư mục đang chọn chưa phải kho Git.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng bởi `frontend/public/index.php`.
- *   - Tự nhúng tiếp 7 file giao diện con của GitHub: `github/issues/index.php`,
- *     `github/collaborators/index.php`, `github/forks/index.php`, `github-branches.php`,
- *     `github-push.php`, `github-create.php`, và `github/history/index.php`.
- *   - Được điều khiển bởi `app.js` (chuyển tab) cùng toàn bộ các script trong
- *     `frontend/public/files/`, `changes/`, `history/`, `repository/` và `github/`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Tất cả các màn hình con được dựng sẵn trong HTML và ẩn/hiện tức thì bằng lớp
- *   `is-hidden` hoặc thuộc tính `hidden` khi người dùng chuyển tab hoặc mở kho.
- * ============================================================================
+/**
+ * Làm gì: Ghép thanh bên và các màn hình làm việc với Git, GitHub, phân tích mã nguồn.
+ * Dùng đến:
+ * - frontend/views/git/files/sidebar.php: ghép phần giao diện này.
+ * - frontend/views/git/changes/sidebar.php: ghép phần giao diện này.
+ * - frontend/views/git/history/sidebar.php: ghép phần giao diện này.
+ * - frontend/views/github/auth/sidebar.php: ghép phần giao diện này.
+ * - frontend/views/git/files/index.php: ghép phần giao diện này.
+ * - frontend/views/git/history/diff.php: ghép phần giao diện này.
+ * - frontend/views/git/files/restore.php: ghép phần giao diện này.
+ * - frontend/views/code-analysis/index.php: ghép phần giao diện này.
+ * - frontend/views/github/workspace.php: ghép phần giao diện này.
  */
+
 ?>
 <div id="workspace" class="shell">
 <?php /* Khối 1: Thanh biểu tượng điều hướng bên trái (Explorer, Changes, History, Analysis, GitHub) */ ?>

@@ -1,24 +1,8 @@
 <?php
-/*
- * ============================================================================
- * FILE: frontend/views/github/push/index.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Cung cấp giao diện đẩy mã nguồn (Push commits) từ một thư mục Git trên máy
- *   tính lên một nhánh đích trên GitHub. Người dùng có thể chọn thư mục nguồn,
- *   nhánh đích, xem trước danh sách tệp, sửa thông điệp commit, và chọn gửi
- *   1 tệp / Toàn bộ tệp / Nhiều tệp tích chọn trên cây thư mục.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng vào `#view-github` trong `frontend/views/shared/workspace.php`.
- *   - Được điều khiển bởi `frontend/public/github/push/push-commits.js` và dùng
- *     hàm chọn thư mục từ `choose-folder.js`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Mặc định ẩn (`hidden`). Khi bấm nút "Push" ở cột GitHub, panel hiện ra để
- *   người dùng xem trước và xác nhận đẩy thay đổi lên nhánh GitHub đã chọn.
- * ============================================================================
+/**
+ * Làm gì: Hiển thị nơi chọn kho nguồn, nhánh đích và các tệp cần gửi lên GitHub.
  */
+
 ?>
 <?php /* Panel Push commits lên GitHub: chọn thư mục nguồn, nhánh đích, nội dung commit và phạm vi tệp gửi */ ?>
 <section id="gh-push-panel" class="gh-create" hidden aria-labelledby="gh-push-title">

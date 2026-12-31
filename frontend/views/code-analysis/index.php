@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị khung sơ đồ phân tích và lời nhắc chọn kho trước khi phân tích.
+ */
+?>
       <section id="view-analysis" class="view-pane view-pane-analysis is-hidden">
         <div id="analysis-empty" class="empty-state" hidden>
           <div class="empty-card">

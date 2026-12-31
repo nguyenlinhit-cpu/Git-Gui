@@ -1,24 +1,8 @@
 <?php
-/*
- * ============================================================================
- * FILE: frontend/views/github/forks/index.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Hiển thị biểu mẫu tạo bản sao (Fork) từ một repository GitHub sang tài khoản
- *   cá nhân hoặc một tổ chức (organization) của người dùng, cho phép đặt lại tên
- *   kho, mô tả và chọn chỉ sao chép nhánh mặc định hay tất cả các nhánh.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng vào `#view-github` trong `frontend/views/shared/workspace.php`.
- *   - Được điều khiển bởi `frontend/public/github/forks/create-fork.js` và trang
- *     trí bởi `frontend/public/github/forks/forks.css`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Panel `#gh-fork-panel` mặc định ẩn; khi bấm nút "Fork" trên một repo GitHub,
- *   panel tải danh sách tài khoản/tổ chức đích, mở khóa form để gửi yêu cầu tạo
- *   fork, và hiện nút "Kiểm tra lại fork" / "Mở fork" sau khi gửi.
- * ============================================================================
+/**
+ * Làm gì: Hiển thị biểu mẫu tạo bản sao một kho GitHub trong tài khoản khác.
  */
+
 ?>
 <?php /* Panel tạo Fork: thông tin kho nguồn, form cấu hình bản sao và nhóm nút kiểm tra/mở fork sau khi tạo */ ?>
 <div id="gh-fork-panel" class="gh-create gh-fork" hidden>

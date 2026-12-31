@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Chạy thử Electron từ mã nguồn bằng chương trình Electron có sẵn.
+ */
 'use strict';
 
 const fs = require('node:fs');
@@ -6,6 +9,13 @@ const { spawn } = require('node:child_process');
 
 const electronRoot = path.resolve(__dirname, '..');
 
+/**
+ * Làm gì: Chọn chương trình Electron để chạy thử từ mã nguồn.
+ * Cách làm:
+ * 1. Ưu tiên đường dẫn người chạy đã chỉ định.
+ * 2. Nếu ở NixOS thì thử bản Electron hệ thống, sau đó đến bản cài trong dự án.
+ * 3. Báo cách chuẩn bị nếu không tìm thấy chương trình phù hợp.
+ */
 function findElectronBinary() {
   if (process.env.ELECTRON_BIN && fs.existsSync(process.env.ELECTRON_BIN)) {
     return process.env.ELECTRON_BIN;

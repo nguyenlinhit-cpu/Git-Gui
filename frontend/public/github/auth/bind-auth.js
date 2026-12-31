@@ -1,3 +1,12 @@
+/**
+ * Làm gì: Gắn các thao tác đăng nhập, hủy xác nhận, làm mới và đăng xuất GitHub vào giao diện.
+ * Dùng đến:
+ * - frontend/public/github/auth/device-flow.js: hiển thị mã đăng nhập GitHub và kiểm tra đến khi người dùng xác nhận hoặc mã hết hạn.
+ * - frontend/public/github/auth/session.js: đồng bộ tài khoản GitHub đang dùng với giao diện và danh sách kho.
+ * - frontend/public/github/repositories/list-repositories.js: hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/AuthController.php: nhận yêu cầu đăng nhập, đăng xuất và kiểm tra tài khoản GitHub.
+ */
 'use strict';
 
 $('github-edit-client-btn').addEventListener('click', () => {

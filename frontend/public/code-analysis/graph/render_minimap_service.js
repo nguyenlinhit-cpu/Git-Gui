@@ -1,39 +1,20 @@
 /**
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Dịch vụ vẽ bản đồ thu nhỏ (Minimap) ở góc dưới bên phải màn hình, giống như
- *   "bản đồ radar" trong game chiến thuật: hiển thị toàn cảnh các cụm thư mục,
- *   các chấm màu file và một khung chữ nhật màu xanh lam biểu diễn vùng màn hình
- *   chính đang nhìn thấy.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `./constellation_graph.js` sau mỗi lần vẽ Canvas chính (`_paintNow`).
- * - Đọc màu ngôn ngữ từ `./node_styles.js` (`LANG_STYLE`).
- * - Trả về đối tượng hệ số quy đổi `{ minX, minY, scale, padX, padY }` để
- *   `constellation_graph.js` dịch cú click/kéo trên minimap thành lệnh di chuyển camera.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Đo khung bao của toàn bộ nút đang hiện và tính tỉ lệ thu nhỏ `scale` vừa khít minimap.
- * 2. Vẽ các vùng màu của cụm thư mục con, chấm tròn từng nút theo màu ngôn ngữ,
- *    và vẽ khung chữ nhật đại diện cho vùng hiển thị hiện tại của camera chính.
- * ==============================================================================
+ * Làm gì: Vẽ bản đồ thu nhỏ để người dùng biết đang xem phần nào của sơ đồ.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
  */
+
 // Renders the bottom-right interactive minimap showing clusters, nodes, and live viewport.
 
 import { LANG_STYLE } from './node_styles.js';
 
 /**
- * Chức năng: Vẽ toàn cảnh thu nhỏ của sơ đồ lên Canvas minimap và khung camera hiện tại.
- * Đầu vào / Đầu ra:
- * - Nhận: `{ ctx, width, height, dpr, graph, hulls, camera, mainWidth, mainHeight }`.
- * - Trả về: `{ minX, minY, scale, padX, padY }` dùng để quy đổi ngược tọa độ chuột trên minimap
- *   sang tọa độ thế giới (hoặc `null` nếu đồ thị rỗng).
- * Gọi đến đâu: tra cứu `LANG_STYLE` (`node_styles.js`) và dùng các hàm vẽ Canvas 2D.
- * Cách hoạt động:
- * - Bước 1: Xóa sạch minimap; nếu chưa có nút nào thì thoát sớm.
- * - Bước 2: Tìm biên `(minX..maxY)` của tất cả nút không bị ẩn, cộng lề 60 đơn vị và tính `scale`, `padX`, `padY` căn giữa.
- * - Bước 3: Vẽ đa giác màu mờ của từng cụm thư mục (bỏ thư mục gốc) rồi chấm tròn từng nút.
- * - Bước 4: Đổi 2 góc trên-trái (`tl`) và dưới-phải (`br`) của màn hình chính về tọa độ thế giới rồi chiếu lên minimap thành khung viền xanh.
+ * Làm gì: Vẽ bản đồ nhỏ để biết vị trí vùng đang xem trong toàn sơ đồ.
+ * Cách làm:
+ * 1. Tính giới hạn các nút đang hiện và tỷ lệ vừa với bản đồ nhỏ.
+ * 2. Vẽ các nút cùng khung đánh dấu vùng nhìn hiện tại.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
  */
 export function renderMinimap({ ctx, width, height, dpr, graph, hulls, camera, mainWidth, mainHeight }) {
   ctx.save();
@@ -61,7 +42,9 @@ export function renderMinimap({ ctx, width, height, dpr, graph, hulls, camera, m
   const scale = Math.min((width - 16) / bw, (height - 16) / bh);
   const padX = (width - bw * scale) * 0.5;
   const padY = (height - bh * scale) * 0.5;
-  // Hàm đổi tọa độ thế giới (x, y) sang tọa độ pixel trên Minimap
+  /**
+   * Làm gì: Đổi một vị trí của sơ đồ sang vị trí trên bản đồ nhỏ.
+   */
   const toMini = (x, y) => ({ x: padX + (x - minX) * scale, y: padY + (y - minY) * scale });
 
   // Lớp 1: Tô bóng mờ các vùng cụm thư mục

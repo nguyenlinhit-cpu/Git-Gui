@@ -1,7 +1,18 @@
+/**
+ * Làm gì: Giữ cửa sổ Electron ở đúng ứng dụng và chỉ gắn mã phiên vào yêu cầu nội bộ.
+ * Dùng đến:
+ * - desktop-electron/src/open_device_login_service.js: chỉ mở đúng trang GitHub dùng để người dùng xác nhận đăng nhập.
+ */
 'use strict';
 
 const { isDeviceLoginUrl } = require('./open_device_login_service');
 
+/**
+ * Làm gì: Kiểm tra địa chỉ có thuộc đúng phần xử lý nội bộ của ứng dụng không.
+ * Cách làm:
+ * 1. Thử đọc địa chỉ được cung cấp.
+ * 2. So phần máy và cổng với địa chỉ được phép, từ chối nếu địa chỉ không hợp lệ.
+ */
 function isAllowedOriginUrl(rawUrl, allowedOrigin) {
   try {
     return new URL(rawUrl).origin === allowedOrigin;
@@ -10,6 +21,12 @@ function isAllowedOriginUrl(rawUrl, allowedOrigin) {
   }
 }
 
+/**
+ * Làm gì: Nhận biết yêu cầu nội bộ cần gắn mã phiên.
+ * Cách làm:
+ * 1. Đọc địa chỉ và kiểm tra thuộc đúng phần xử lý của ứng dụng.
+ * 2. Chỉ nhận các đường dẫn bắt đầu bằng nhóm địa chỉ gọi nội bộ.
+ */
 function isProtectedApiUrl(rawUrl, allowedOrigin) {
   try {
     const parsed = new URL(rawUrl);
@@ -20,8 +37,10 @@ function isProtectedApiUrl(rawUrl, allowedOrigin) {
 }
 
 /**
- * Chỉ gắn X-Git-Gui-Desktop cho đúng /api/* cùng origin nội bộ; xóa header này
- * khỏi mọi request đi ra ngoài để tránh rò rỉ token qua redirect hoặc tài nguyên ngoài.
+ * Làm gì: Gắn mã phiên cho yêu cầu nội bộ và không để mã đi ra ngoài.
+ * Cách làm:
+ * 1. Sao chép thông tin kèm yêu cầu và bỏ mã phiên cũ nếu có.
+ * 2. Chỉ thêm mã phiên hiện tại khi nơi nhận thuộc đúng ứng dụng.
  */
 function applySessionHeaders(rawUrl, requestHeaders, allowedOrigin, token) {
   const nextHeaders = { ...(requestHeaders || {}) };
@@ -37,7 +56,10 @@ function applySessionHeaders(rawUrl, requestHeaders, allowedOrigin, token) {
 }
 
 /**
- * Gắn bộ lọc header vào Electron session để token phiên không bao giờ phải lộ vào JS renderer.
+ * Làm gì: Bảo vệ mã phiên ở tầng kết nối của Electron.
+ * Cách làm:
+ * 1. Theo dõi thông tin trước khi mỗi yêu cầu được gửi đi.
+ * 2. Nhờ phần kiểm tra địa chỉ giữ hoặc bỏ mã phiên cho đúng nơi nhận.
  */
 function attachHeaderGuard(sessionObj, allowedOrigin, token) {
   sessionObj.webRequest.onBeforeSendHeaders({ urls: ['<all_urls>'] }, (details, callback) => {
@@ -48,8 +70,13 @@ function attachHeaderGuard(sessionObj, allowedOrigin, token) {
 }
 
 /**
- * Khóa điều hướng chỉ trong origin nội bộ và chặn mở cửa sổ phụ; chỉ chuyển đúng
- * trang GitHub Device Login cho trình duyệt hệ thống.
+ * Làm gì: Giữ cửa sổ ở trong ứng dụng và chỉ cho mở trang xác nhận GitHub.
+ * Cách làm:
+ * 1. Chặn điều hướng hoặc chuyển sang nơi ngoài địa chỉ nội bộ.
+ * 2. Từ chối tạo cửa sổ phụ.
+ * 3. Nếu đúng trang xác nhận GitHub thì nhờ trình duyệt của máy mở trang đó.
+ * Dùng đến:
+ * - desktop-electron/src/open_device_login_service.js: chỉ mở đúng trang GitHub dùng để người dùng xác nhận đăng nhập.
  */
 function attachWindowGuards(webContents, allowedOrigin, onDeviceLogin) {
   webContents.on('will-navigate', (event, targetUrl) => {

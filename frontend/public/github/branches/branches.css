@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Định dạng bộ chọn nhánh và màn hình quản lý các nhánh GitHub.
+ */
 /* --- 15. Bộ chọn nhánh thả xuống (Branch Picker) và màn hình quản lý nhánh GitHub --- */
     .gh-branch-picker { position: relative; min-width: 134px; max-width: 100%; }
     .gh-branch-picker > summary { list-style: none; cursor: pointer; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font-size: 12px; overflow-wrap: anywhere; }

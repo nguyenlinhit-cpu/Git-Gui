@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Ghi nhớ kho Git, tệp đang chọn và các lượt tải của những vùng làm việc.
+ */
 'use strict';
 
 let repoCwd = null;          // Đường dẫn tuyệt đối của kho Git đang mở (null nếu chưa mở kho hợp lệ)

@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Định dạng thẻ tài khoản GitHub, trạng thái kết nối và các lựa chọn đăng nhập.
+ */
 /* --- 11. Giao diện tài khoản GitHub ở thanh bên (Đăng nhập OAuth Device Flow, PAT, thẻ hồ sơ) --- */
     .gh-dot {
       position: absolute;

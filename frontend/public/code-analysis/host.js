@@ -1,14 +1,19 @@
+/**
+ * Làm gì: Mở sơ đồ từ ứng dụng chính và đồng bộ khi người dùng chuyển kho Git.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 let analysisFrameLoaded = false;
 let analysisFrameReady = false;
 let lastAnalysisDir = null;
 
-/*
- * Chức năng: Đồng bộ giao diện tab Phân tích (Analysis) khi chưa có kho Git nào được mở.
- * Đầu vào / Đầu ra: Không nhận tham số; ẩn iframe phân tích và hiện màn hình trống nhắc người dùng chọn thư mục nếu `repoCwd === null`.
- * Gọi đến đâu: Gọi `$` để lấy `#analysis-empty` và `#analysis-frame`.
- * Cách hoạt động:
- *   Bước 1: Kiểm tra xem `repoCwd` có đang là `null` hay không.
- *   Bước 2: Nếu chưa mở kho, hiện thông báo trống `#analysis-empty` và ẩn `#analysis-frame`.
+/**
+ * Làm gì: Đồng bộ kho đang mở sang màn hình phân tích nhúng.
+ * Cách làm:
+ * 1. Kiểm tra đã có kho đang mở hay chưa.
+ * 2. Hiện lời nhắc chọn kho hoặc chuẩn bị khung phân tích tương ứng.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function syncAnalysisState() {
     const emptyEl = $('analysis-empty');
@@ -19,16 +24,13 @@ function syncAnalysisState() {
     }
 }
 
-/*
- * Chức năng: Mở và đồng bộ khung phân tích kiến trúc dự án (iframe `code-analysis/index.html`) với kho Git hiện tại.
- * Đầu vào / Đầu ra: Nhận `forceScan` (true nếu muốn ép quét lại ngay cả khi vẫn cùng thư mục); cập nhật iframe và gửi thông điệp điều khiển.
- * Gọi đến đâu: Gọi `syncAnalysisState`, `$`, `encodeURIComponent`, và `frame.contentWindow.postMessage`.
- * Cách hoạt động:
- *   Bước 1: Nếu chưa mở kho (`repoCwd === null`), gọi `syncAnalysisState()` và dừng lại.
- *   Bước 2: Ẩn màn hình trống và hiển thị thẻ iframe `#analysis-frame`.
- *   Bước 3: Nếu iframe chưa từng nạp (`!analysisFrameLoaded`), gắn sự kiện `load` một lần rồi gán `frame.src` kèm tham số `?dir=...`.
- *   Bước 4: Nếu iframe đã nạp nhưng đổi kho hoặc `forceScan = true`, gửi tin nhắn `analysis:scan` (hoặc nạp lại `src` nếu iframe chưa sẵn sàng).
- *   Bước 5: Nếu iframe đã sẵn sàng, gửi thêm tin nhắn `analysis:activate` để iframe tự cân chỉnh lại khung vẽ.
+/**
+ * Làm gì: Mở màn hình phân tích cho kho hiện tại.
+ * Cách làm:
+ * 1. Nếu chưa có kho thì hiện lời nhắc chọn thư mục.
+ * 2. Nạp khung phân tích khi cần và gửi đường dẫn kho sang khung đó.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function openAnalysisView(forceScan = false) {
     const emptyEl = $('analysis-empty');

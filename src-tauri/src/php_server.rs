@@ -1,33 +1,6 @@
-//! ============================================================================
-//! CHỨC NĂNG CỦA FILE:
-//!   Quản lý trọn vòng đời của máy chủ web PHP cục bộ (`php -S`) chạy ngầm bên trong
-//!   ứng dụng Git GUI Desktop.
-//!   Hãy tưởng tượng file này như "bộ máy phát điện mini" gắn sau lưng cửa sổ ứng dụng:
-//!   - Tự tìm một cổng mạng trống trên `127.0.0.1` (chỉ máy hiện tại truy cập được).
-//!   - Tạo một "mật khẩu phiên ngẫu nhiên" dài 64 ký tự hex chuẩn mật mã học (`GIT_GUI_DESKTOP_TOKEN`).
-//!   - Khởi động tiến trình PHP đi kèm ứng dụng (ẩn cửa sổ dòng lệnh đen trên Windows, cô lập nhóm tiến trình trên Linux).
-//!   - Liên tục kiểm tra `/desktop-ready` tối đa 5 giây cho tới khi PHP thực sự sẵn sàng nhận yêu cầu.
-//!   - Tự động dọn sạch tiến trình PHP và mọi tiến trình con (Git, hộp thoại chọn thư mục...) khi đóng ứng dụng.
-//!
-//! LIÊN KẾT / GỌI ĐẾN ĐÂU:
-//!   - Được gọi từ: `src-tauri/src/main.rs` (`PhpServer::start` lúc khởi động và `Drop` lúc `RunEvent::Exit`).
-//!   - Khởi chạy tệp thực thi PHP nhúng với router `desktop/router.php` và thư mục tĩnh `frontend/public`.
-//!   - Truyền các biến môi trường cho backend PHP:
-//!     + `GIT_GUI_DESKTOP_TOKEN` (kiểm tra trong `desktop/router.php`).
-//!     + `GIT_GUI_BUNDLED_GIT` (dùng bởi `\App\Git\GitLocator`).
-//!     + `GIT_GUI_BUNDLED_GH` (dùng bởi `\App\GitHub\GitHubCliClient`).
-//!     + `PHP_INI_SCAN_DIR=""` (ngăn PHP nạp nhầm cấu hình `.ini` của máy người dùng).
-//!   - Gọi HTTP `GET /desktop-ready` tới chính `desktop/router.php` để kiểm tra sẵn sàng.
-//!
-//! CÁCH HOẠT ĐỘNG TỔNG QUAN:
-//!   - Bước 1: Xin hệ điều hành cấp 1 cổng TCP rảnh trên `127.0.0.1:0` và sinh token bí mật bằng `random_token()`.
-//!   - Bước 2: Cấu hình lệnh `php -S` tùy biến cho Unix (đặt `extension_dir`, `PHP_CLI_SERVER_WORKERS=2`,
-//!             `process_group(0)`) hoặc Windows (đặt `ext/`, `CREATE_NO_WINDOW`, đường dẫn `git.exe`/`gh.exe`).
-//!   - Bước 3: Chờ trong vòng lặp tối đa 5 giây (mỗi 40ms kiểm tra 1 lần): nếu PHP chết sớm thì báo lỗi ngay,
-//!             nếu `ready()` nhận mã HTTP 204 thì trả về `PhpServer` đã sẵn sàng.
-//!   - Bước 4: Khi `PhpServer` bị hủy (`Drop`), gửi `SIGKILL` cho cả nhóm tiến trình (`-pid`) trên Unix
-//!             hoặc gọi `taskkill /PID <pid> /T /F` trên Windows để không bao giờ bỏ sót tiến trình chạy ngầm.
-//! ============================================================================
+//! Làm gì: Chạy và dừng máy chủ PHP riêng của ứng dụng desktop.
+//! Dùng đến:
+//! - desktop/router.php: kiểm tra phiên và chuyển yêu cầu đến ứng dụng web.
 
 use std::{
     io::{self, BufRead, BufReader, Write},
@@ -52,8 +25,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[cfg(windows)]
 #[link(name = "bcrypt")]
 extern "system" {
-    /// Gọi hàm `BCryptGenRandom` của Windows CNG để sinh chuỗi byte ngẫu nhiên an toàn mật mã học
-    /// mà không cần thêm crate bên ngoài.
+    /// Làm gì: Khai báo cách gọi bộ tạo số ngẫu nhiên có sẵn của Windows.
     fn BCryptGenRandom(
         h_algorithm: *mut std::ffi::c_void,
         pb_buffer: *mut u8,
@@ -62,17 +34,10 @@ extern "system" {
     ) -> i32;
 }
 
-/// Tạo mã token bí mật ngẫu nhiên dài 64 ký tự thập lục phân (từ 32 byte = 256 bit ngẫu nhiên).
-///
-/// - Chức năng: Sinh "chìa khóa xác thực" duy nhất cho mỗi lần mở ứng dụng Desktop,
-///   dùng chung giữa WebView (`session.js`) và backend (`desktop/router.php`).
-/// - Đầu vào / Đầu ra: Không nhận tham số; trả về `Ok(String)` gồm 64 ký tự hex viết thường,
-///   hoặc `Err(io::Error)` nếu hệ điều hành không cấp được dữ liệu ngẫu nhiên.
-/// - Gọi đến đâu: Đọc `/dev/urandom` trên Unix/Linux/macOS; gọi `BCryptGenRandom` trên Windows.
-/// - Cách hoạt động:
-///   Bước 1: Cấp phát mảng 32 byte bằng 0.
-///   Bước 2: Điền đầy 32 byte bằng nguồn ngẫu nhiên chuẩn bảo mật của hệ điều hành.
-///   Bước 3: Chuyển từng byte sang 2 ký tự hex (`{:02x}`) và ghép thành chuỗi 64 ký tự.
+/// Làm gì: Tạo mã bí mật riêng để xác nhận các yêu cầu của phiên desktop.
+/// Cách làm:
+/// 1. Xin 32 byte ngẫu nhiên từ hệ điều hành; báo lỗi nếu không lấy được.
+/// 2. Đổi các byte thành chuỗi ký tự để gửi trong yêu cầu web.
 fn random_token() -> io::Result<String> {
     let mut bytes = [0u8; 32];
     #[cfg(unix)]
@@ -111,25 +76,12 @@ pub struct PhpServer {
 }
 
 impl PhpServer {
-    /// Khởi động máy chủ PHP tích hợp (`php -S`) và chờ tới khi nó sẵn sàng phục vụ yêu cầu.
-    ///
-    /// - Chức năng: Bật backend PHP cho ứng dụng Desktop trên một cổng ngẫu nhiên chỉ mở nội bộ,
-    ///   cấu hình sẵn môi trường cô lập (PHP/Git/gh nhúng) và kiểm tra sức khỏe `/desktop-ready`.
-    /// - Đầu vào / Đầu ra:
-    ///   + `project`: Đường dẫn tới thư mục `app/` chứa `frontend/public` và `desktop/router.php`.
-    ///   + `php`: Đường dẫn tới tệp thực thi `php` (hoặc `php.exe`).
-    ///   + Đầu ra: Trả về `Ok(PhpServer)` khi máy chủ đã phản hồi HTTP 204, hoặc `Err(io::Error)`
-    ///     nếu PHP bị thoát lỗi lúc khởi động hoặc quá hạn 5 giây.
-    /// - Gọi đến đâu: `TcpListener::bind`, `random_token`, `Command::new(php)`, `Self::ready`,
-    ///   router `desktop/router.php`.
-    /// - Cách hoạt động:
-    ///   Bước 1: Mở tạm `TcpListener` trên `127.0.0.1:0` để hệ điều hành cấp một cổng rảnh rồi đóng lại để PHP dùng.
-    ///   Bước 2: Sinh `token` bảo mật bằng `random_token()`.
-    ///   Bước 3: Gắn cờ cấu hình riêng cho Unix (2 worker, `process_group(0)` để dễ dọn cả cây tiến trình)
-    ///           hoặc Windows (thư mục `ext`, tắt cửa sổ console `CREATE_NO_WINDOW`, xóa `PHP_CLI_SERVER_WORKERS`).
-    ///   Bước 4: Chạy `php -S <address> -t frontend/public desktop/router.php` với `PHP_INI_SCAN_DIR=""`
-    ///           và `GIT_GUI_DESKTOP_TOKEN=<token>`.
-    ///   Bước 5: Lặp tối đa 5 giây (ngủ 40ms mỗi lượt) kiểm tra `try_wait()` (bắt lỗi sập sớm) và `ready()`.
+    /// Làm gì: Khởi động PHP và chờ máy chủ sẵn sàng nhận yêu cầu.
+    /// Cách làm:
+    /// 1. Tìm cổng trống trên máy và tạo mã xác nhận phiên.
+    /// 2. Chọn cấu hình theo hệ điều hành rồi chạy PHP với thư mục ứng dụng.
+    /// 3. Kiểm tra máy chủ trong tối đa năm giây; báo lỗi nếu PHP dừng hoặc chưa sẵn sàng.
+    /// Dùng đến: desktop/router.php (nhận yêu cầu của phiên desktop).
     pub fn start(project: &Path, php: &Path) -> io::Result<Self> {
         // Bind cổng 0 trên 127.0.0.1 để hệ điều hành tự chọn một cổng trống cục bộ; listener tự đóng ngay sau dòng này.
         let address = TcpListener::bind(("127.0.0.1", 0))?.local_addr()?;
@@ -203,17 +155,12 @@ impl PhpServer {
         Err(io::Error::new(io::ErrorKind::TimedOut, "Backend PHP chua san sang"))
     }
 
-    /// Gửi yêu cầu kiểm tra sức khỏe `GET /desktop-ready` tới máy chủ PHP cục bộ.
-    ///
-    /// - Chức năng: Xác minh máy chủ PHP đã mở cổng, nạp xong `desktop/router.php`
-    ///   và xác thực đúng `token` phiên hiện tại hay chưa.
-    /// - Đầu vào / Đầu ra: Không nhận tham số ngoài `&self`; trả về `Ok(true)` nếu nhận mã HTTP `204`,
-    ///   `Ok(false)` nếu mã khác, hoặc `Err(io::Error)` nếu chưa kết nối/đọc được trong 100ms.
-    /// - Gọi đến đâu: `TcpStream::connect_timeout`, endpoint `GET /desktop-ready` trong `desktop/router.php`.
-    /// - Cách hoạt động:
-    ///   Bước 1: Mở kết nối TCP tới `self.address` với giới hạn thời gian 100ms cho kết nối/đọc/ghi.
-    ///   Bước 2: Gửi yêu cầu HTTP/1.1 thô tới `/desktop-ready` kèm header `X-Git-Gui-Desktop: <token>`.
-    ///   Bước 3: Đọc dòng đầu tiên của phản hồi (ví dụ `HTTP/1.1 204 No Content`) và kiểm tra mã trạng thái là `"204"`.
+    /// Làm gì: Kiểm tra máy chủ PHP có nhận đúng phiên desktop hay chưa.
+    /// Cách làm:
+    /// 1. Kết nối tới địa chỉ PHP với thời gian chờ ngắn.
+    /// 2. Gửi yêu cầu kiểm tra kèm mã xác nhận phiên.
+    /// 3. Đọc dòng kết quả và xác nhận mã 204, tức yêu cầu thành công và không có nội dung.
+    /// Dùng đến: desktop/router.php (nhận yêu cầu của phiên desktop).
     fn ready(&self) -> io::Result<bool> {
         let timeout = Duration::from_millis(100);
         let mut socket = TcpStream::connect_timeout(&self.address, timeout)?;
@@ -233,17 +180,11 @@ impl PhpServer {
 
 // Bộ dọn dẹp tự động (`Drop`) của `PhpServer` khi ứng dụng Desktop thoát hoặc khởi động thất bại.
 impl Drop for PhpServer {
-    /// Đảm bảo tiến trình PHP và toàn bộ tiến trình con của nó đều bị dừng sạch sẽ.
-    ///
-    /// - Chức năng: Ngăn tình trạng đóng cửa sổ Git GUI rồi nhưng `php`, lệnh `git` hay hộp thoại
-    ///   chọn thư mục vẫn còn chạy ngầm gây tốn RAM hoặc khóa tệp.
-    /// - Đầu vào / Đầu ra: Tự động được Rust gọi khi giá trị `PhpServer` rời khỏi phạm vi (hoặc bị `take()` lúc `RunEvent::Exit`).
-    /// - Gọi đến đâu: `libc::kill(-pid, SIGKILL)` trên Unix; `taskkill /PID <pid> /T /F` và `Child::kill` trên Windows; `Child::wait`.
-    /// - Cách hoạt động:
-    ///   Bước 1: Kiểm tra `try_wait()`: nếu tiến trình PHP đã tự kết thúc rồi thì không cần làm gì thêm.
-    ///   Bước 2: Trên Unix, gửi `SIGKILL` tới `-pid` (dấu trừ nghĩa là toàn bộ nhóm tiến trình mà PHP làm trưởng nhóm).
-    ///   Bước 3: Trên Windows, gọi ẩn `taskkill /T /F` để tắt cả cây tiến trình con; nếu thất bại thì rơi về `self.child.kill()`.
-    ///   Bước 4: Gọi `self.child.wait()` để thu hồi tiến trình (tránh để lại tiến trình zombie).
+    /// Làm gì: Dọn tiến trình PHP cùng các tiến trình con khi không còn dùng máy chủ.
+    /// Cách làm:
+    /// 1. Kiểm tra PHP đã dừng hay chưa.
+    /// 2. Nếu còn chạy, dừng cả nhóm tiến trình trên Unix hoặc cây tiến trình trên Windows.
+    /// 3. Chờ tiến trình kết thúc để hệ điều hành thu hồi tài nguyên.
     fn drop(&mut self) {
         if !matches!(self.child.try_wait(), Ok(Some(_))) {
             #[cfg(unix)]

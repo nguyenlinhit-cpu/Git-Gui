@@ -1,53 +1,14 @@
 <?php
+/**
+ * Làm gì: Bảo vệ kết nối giữa cửa sổ desktop và phần xử lý trên máy, đồng thời tránh hai thao tác ghi chạy cùng lúc.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Đây là "cổng bảo vệ và điều phối" (router) dành riêng cho ứng dụng Desktop
- *   (Tauri) khi chạy máy chủ PHP nội bộ ở địa chỉ 127.0.0.1.
- *   Hãy tưởng tượng file này như người bảo vệ đứng trước cửa văn phòng:
- *   1. Chuẩn bị sẵn các công cụ đi kèm ứng dụng (như gh, zenity) để backend gọi được.
- *   2. Kiểm tra "thẻ ra vào bí mật" (token) trên mọi yêu cầu gọi API hoặc kiểm tra sẵn sàng,
- *      nhằm chặn các trang web hay phần mềm lạ trên máy gọi trộm API của Git GUI.
- *   3. Dùng ổ khóa tạm thời để ngăn hai thao tác ghi dữ liệu (ví dụ: hai lệnh commit/push)
- *      chạy đè lên nhau cùng lúc gây hỏng kho Git.
- *   4. Sau khi qua hết các lớp kiểm tra an toàn, chuyển yêu cầu vào router chính của backend.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được khởi chạy bởi: `src-tauri/src/php_server.rs` (thông qua lệnh `php -S ... desktop/router.php`).
- *   - Nhận header xác thực `X-Git-Gui-Desktop` được tự động gắn từ `src-tauri/src/session.js`
- *     và từ hàm kiểm tra sẵn sàng `PhpServer::ready()` trong `src-tauri/src/php_server.rs`.
- *   - Gọi tiếp tới: `backend/router.php` để xử lý nghiệp vụ thật sự (Git, GitHub, phân tích repo...).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   - Bước 1: Kiểm tra thư mục `runtime/bin` đi kèm gói Desktop; nếu tồn tại thì nối vào biến môi trường `PATH`.
- *   - Bước 2: Phân tích đường dẫn URL yêu cầu. Nếu là `/api/...` hoặc `/desktop-ready`:
- *             + So sánh an toàn header `X-Git-Gui-Desktop` với biến môi trường `GIT_GUI_DESKTOP_TOKEN`.
- *               Sai hoặc thiếu -> trả về lỗi HTTP 403 ngay lập tức.
- *             + Nếu là `/desktop-ready` -> trả về HTTP 204 (báo hiệu máy chủ PHP đã sẵn sàng).
- *             + Nếu là yêu cầu thay đổi dữ liệu (POST/PUT/PATCH/DELETE, trừ các endpoint chỉ đọc) ->
- *               mở và khóa tệp `.lock` trong thư mục tạm trước khi gọi `backend/router.php`, xong thì mở khóa.
- *   - Bước 3: Với các yêu cầu còn lại (trang HTML, JS, CSS, ảnh hoặc API chỉ đọc), chuyển thẳng
- *             sang `backend/router.php`.
- * ============================================================================
- */
 
-/*
- * ----------------------------------------------------------------------------
- * PHẦN 1: BỔ SUNG THƯ MỤC CÔNG CỤ ĐI KÈM (runtime/bin) VÀO BIẾN MÔI TRƯỜNG PATH
- * - Chức năng: Giúp PHP tìm thấy các công cụ được đóng gói sẵn theo bản Desktop
- *              (như `zenity` để mở hộp thoại chọn thư mục, hoặc `gh` CLI).
- * - Đầu vào / Đầu ra: Đọc thư mục `../../runtime/bin` và biến môi trường `PATH`;
- *                     cập nhật `PATH` của tiến trình PHP hiện tại nếu chưa có đường dẫn này.
- * - Gọi đến đâu: Các hàm chuẩn PHP `dirname`, `is_dir`, `getenv`, `explode`, `putenv`.
- * - Cách hoạt động:
- *   Bước 1: Xác định đường dẫn tới `runtime/bin` nằm ngang hàng với thư mục `app`.
- *   Bước 2: Tách danh sách thư mục hiện có trong `PATH` theo dấu phân cách hệ điều hành (`:` hoặc `;`).
- *   Bước 3: Nếu `runtime/bin` chưa có trong danh sách thì thêm vào cuối (ưu tiên công cụ người dùng cài sẵn trước).
- * ----------------------------------------------------------------------------
- */
+
+
 $runtimeBin = dirname(__DIR__, 2) . '/runtime/bin';
 if (is_dir($runtimeBin)) {
     $currentPath = getenv('PATH');
@@ -60,30 +21,7 @@ if (is_dir($runtimeBin)) {
     }
 }
 
-/*
- * ----------------------------------------------------------------------------
- * PHẦN 2: XÁC THỰC PHIÊN DESKTOP & KHÓA CHỐNG GHI ĐỒNG THỜI CHO CÁC ROUTE BẢO VỆ
- * - Chức năng:
- *     (a) Xác minh mọi lời gọi `/api/...` và `/desktop-ready` đều xuất phát từ chính cửa sổ Tauri.
- *     (b) Phản hồi nhanh cho bước kiểm tra khởi động `/desktop-ready`.
- *     (c) Đảm bảo tại một thời điểm chỉ có tối đa 1 thao tác ghi/thay đổi dữ liệu được chạy.
- * - Đầu vào / Đầu ra:
- *     + Đầu vào: `$_SERVER['REQUEST_URI']`, `$_SERVER['HTTP_X_GIT_GUI_DESKTOP']`,
- *                `$_SERVER['REQUEST_METHOD']`, biến môi trường `GIT_GUI_DESKTOP_TOKEN`.
- *     + Đầu ra: Trả JSON lỗi 403/409/500, mã 204 cho `/desktop-ready`, hoặc kết quả từ `backend/router.php`.
- * - Gọi đến đâu: `hash_equals`, `hash`, `fopen`, `flock`, `umask`, `backend/router.php`.
- * - Cách hoạt động:
- *   Bước 1: Lấy phần đường dẫn URL (bỏ query string). Nếu không phải `/api/` và không phải `/desktop-ready`
- *           thì bỏ qua khối bảo vệ này và đi thẳng xuống cuối file.
- *   Bước 2: Đối chiếu token bí mật bằng `hash_equals` (chống tấn công đo thời gian - timing attack).
- *   Bước 3: Nếu là `/desktop-ready` và token hợp lệ, trả mã 204 (No Content) để báo Tauri mở cửa sổ.
- *   Bước 4: Phân loại các endpoint POST chỉ đọc (chọn thư mục, phân tích, xem trước) để không cần khóa ghi.
- *   Bước 5: Với các thao tác ghi thật sự (POST/PUT/PATCH/DELETE), tạo/mở file khóa riêng trong thư mục tạm
- *           với quyền bảo mật chỉ chủ sở hữu đọc/ghi (`umask(0077)`), khóa độc quyền không chờ (`LOCK_EX | LOCK_NB`).
- *   Bước 6: Nếu đang bị khóa bởi thao tác khác -> trả mã 409 (Conflict); nếu lỗi hệ thống -> trả mã 500.
- *   Bước 7: Khi đã giữ khóa, gọi `backend/router.php` trong khối `try ... finally` để luôn nhả khóa và đóng file.
- * ----------------------------------------------------------------------------
- */
+
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 if (is_string($path) && (str_starts_with($path, '/api/') || $path === '/desktop-ready')) {
     $expected = getenv('GIT_GUI_DESKTOP_TOKEN');

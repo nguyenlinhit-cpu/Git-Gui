@@ -1,37 +1,20 @@
+/**
+ * Làm gì: Cho người dùng xem trước, chọn tệp và theo dõi việc gửi bản lưu lên GitHub.
+ * Dùng đến:
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/git/files/restore-files.js: cho người dùng chọn tệp, xem lại và xác nhận khôi phục từ một bản lưu Git.
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/github/branches/manage-branches.js: hiển thị danh sách nhánh và xử lý thao tác tạo, gộp, đổi tên hoặc xóa nhánh GitHub.
+ * - frontend/public/github/collaborators/manage-collaborators.js: hiển thị người cộng tác, lời mời và các thao tác quản lý quyền trong kho GitHub.
+ * - frontend/public/github/history/read-history.js: hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * - frontend/public/github/issues/issue-view.js: quản lý danh sách công việc GitHub và chuyển giữa màn hình danh sách, chỉnh sửa và chi tiết.
+ * - frontend/public/machine/directories/choose-folder.js: mở hộp chọn thư mục của hệ thống hoặc trình duyệt thư mục dự phòng trong ứng dụng.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Push/PushController.php: nhận yêu cầu xem trước và gửi các tệp đã lưu từ máy lên GitHub.
+ */
 'use strict';
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (push-commits.js)
- * ============================================================================
- * - Điều khiển màn hình "Push commit lên GitHub": cho phép người dùng chọn một
- *   thư mục Git trên máy tính, xem trước các tệp đã commit, chọn gửi tất cả tệp,
- *   chỉ 1 tệp hay nhiều tệp theo cây thư mục, kiểm tra xung đột với remote rồi
- *   đẩy (push) lên nhánh đích trên GitHub.
- * - Hình dung đơn giản: Giống một "bàn kiểm hàng trước khi giao" — bạn chọn kho
- *   hàng trên máy, chọn chi nhánh nhận trên GitHub, tích chọn món nào muốn gửi
- *   (hệ thống tự cảnh báo nếu món đó đã bị ai sửa trên GitHub), rồi bấm gửi.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi hàm `resetGitHubPush()` và `refreshGitHubPushStatus()` từ
- *   `manage-github.js`, `manage-branches.js`, `collaborators/manage-collaborators.js`,
- *   `history/read-history.js`, `issues/issue-view.js`.
- * - Gọi API backend:
- *   + `POST /api/github/push-preview` để so sánh repo trên máy với nhánh đích trên GitHub.
- *   + `POST /api/github/push` để thực sự đẩy các tệp đã chọn lên GitHub.
- * - Gọi hàm dùng chung: `buildFileTree()`, `renderRestoreTree()`, `pickDirectoryPath()`,
- *   `syncGitHubBranchPickers()` (từ `branch-picker.js`), `api()`, `$()`, `showMsg()`,
- *   `hideMsg()`, `setStatus()`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Khi người dùng mở một repo GitHub có quyền ghi (`canPush`), nút Push sẽ sáng lên.
- * 2. Bấm Push -> mở màn hình `#gh-push-panel`, tự điền thư mục Git đang mở (`repoCwd`)
- *    và tải bản xem trước (`loadGitHubPushPreview`) để biết danh sách tệp, thông điệp
- *    commit và các tệp xung đột (nếu có).
- * 3. Người dùng chọn chế độ tệp (Tất cả / 1 tệp / Nhiều tệp), có thể chỉnh nội dung
- *    thông điệp commit rồi bấm Push; trong lúc gửi có bộ đếm giây chạy trực tiếp.
- * ============================================================================
- */
+
 
 // Số thứ tự phiên làm việc để loại bỏ kết quả trả về muộn khi người dùng đổi nhánh/thư mục.
 let ghPushSeq = 0;
@@ -47,16 +30,12 @@ let ghPushFileScope = 'all';
 let ghPushTreeReady = false;
 
 /**
- * Chức năng: Lấy danh sách đường dẫn các tệp đang được người dùng chọn để push tùy theo chế độ ('all', 'single', 'multiple').
- * Đầu vào / Đầu ra:
- *   - Đầu vào: Không có tham số (đọc từ `ghPushSnapshot`, `ghPushFileScope` và DOM).
- *   - Đầu ra: Mảng chuỗi đường dẫn tệp sẽ gửi lên GitHub (rỗng nếu chưa có bản xem trước).
- * Gọi đến đâu: Đọc DOM `#gh-push-single` và các ô checkbox đã tích trong `#gh-push-tree` qua `$()`.
- * Cách hoạt động:
- *   - Bước 1: Nếu chưa có bản xem trước (`ghPushSnapshot`), trả về mảng rỗng.
- *   - Bước 2: Nếu chế độ là `'all'`, trả về toàn bộ danh sách tệp có trong bản xem trước.
- *   - Bước 3: Nếu chế độ là `'single'`, chỉ lọc lấy đúng tệp đang chọn ở dropdown `#gh-push-single`.
- *   - Bước 4: Nếu chế độ là `'multiple'`, lấy thuộc tính `data-path` của mọi checkbox đang được tích trong cây `#gh-push-tree`.
+ * Làm gì: Lấy các tệp người dùng đã đánh dấu để gửi lên GitHub.
+ * Cách làm:
+ * 1. Đọc các ô chọn tệp hiện tại.
+ * 2. Gom đường dẫn của các mục đang được chọn.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function selectedGitHubPushFiles() {
     if (!ghPushSnapshot) return [];
@@ -66,14 +45,14 @@ function selectedGitHubPushFiles() {
 }
 
 /**
- * Chức năng: Cập nhật giao diện chọn tệp, đếm số tệp đã chọn, phát hiện tệp bị xung đột trên remote và khóa/mở nút "Push".
- * Đầu vào / Đầu ra: Không nhận tham số; cập nhật DOM của `#gh-push-single-wrap`, `#gh-push-tree`, `#gh-push-selection-count` và `#gh-push-send`.
- * Gọi đến đâu: Gọi `buildFileTree()`, `renderRestoreTree()`, `selectedGitHubPushFiles()` và `$()`.
- * Cách hoạt động:
- *   - Bước 1: Chỉ khi người dùng thực sự chuyển sang chế độ `'multiple'` hoặc `'single'` mới dựng DOM cây/dropdown (tải lười để tăng tốc độ).
- *   - Bước 2: Lấy danh sách tệp đang chọn, ẩn/hiện đúng khung điều khiển theo chế độ.
- *   - Bước 3: Hiển thị số lượng tệp đã chọn và kiểm tra xem trong các tệp đã chọn có tệp nào nằm trong `ghPushSnapshot.conflicts` không.
- *   - Bước 4: Khóa nút "Push" nếu đang bận, không thể push, chưa chọn tệp nào hoặc có tệp bị xung đột (kèm câu cảnh báo rõ ràng).
+ * Làm gì: Cập nhật số tệp chọn và khả năng gửi lên GitHub.
+ * Cách làm:
+ * 1. Lấy danh sách tệp được chọn.
+ * 2. Hiện số lượng và điều chỉnh nút gửi theo trạng thái hiện tại.
+ * Dùng đến:
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/git/files/restore-files.js: cho người dùng chọn tệp, xem lại và xác nhận khôi phục từ một bản lưu Git.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function updateGitHubPushSelection() {
     // Dựng lười cây thư mục checkbox để tránh treo giao diện nếu người dùng chỉ push tất cả tệp.
@@ -117,13 +96,12 @@ $('gh-push-file-modes').querySelectorAll('[data-push-file-scope]').forEach(butto
 $('gh-push-files-controls').addEventListener('change', updateGitHubPushSelection);
 
 /**
- * Chức năng: Dọn sạch cây checkbox và dropdown chọn tệp cũ theo từng lô nhỏ để tránh làm đơ trình duyệt (đặc biệt là WebKit/Tauri khi repo có hàng nghìn tệp).
- * Đầu vào / Đầu ra: Không có tham số / đầu ra; thay thế `#gh-push-tree` và `#gh-push-single` bằng bản sao rỗng rồi giải phóng các nút cũ dần dần.
- * Gọi đến đâu: Dùng `cloneNode(false)`, `replaceWith()`, `setTimeout()`.
- * Cách hoạt động:
- *   - Bước 1: Đặt lại cờ `ghPushTreeReady = false`.
- *   - Bước 2: Tách ngay hai khung DOM cũ khỏi trang bằng cách thay bằng phần tử rỗng giống hệt, gom các nút con cũ vào mảng `retired`.
- *   - Bước 3: Xóa dần từng lô 100 nút bằng `setTimeout(..., 0)` để nhường luồng chính cho giao diện vẽ mượt mà.
+ * Làm gì: Xóa các lựa chọn tệp và bản xem trước của lần gửi trước.
+ * Cách làm:
+ * 1. Dọn bảng tệp cùng dữ liệu xem trước.
+ * 2. Cập nhật số tệp được chọn và trạng thái nút gửi.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function clearGitHubPushChoices() {
     ghPushTreeReady = false;
@@ -133,7 +111,9 @@ function clearGitHubPushChoices() {
         output.replaceWith(output.cloneNode(false));
         for (const node of output.querySelectorAll('*')) retired.push(node);
     }
-    // Detach first so WebKit can show the repository before disposing thousands of controls.
+    /**
+     * Làm gì: Dọn dần các lựa chọn tệp cũ để màn hình gửi không bị nghẽn.
+     */
     const clearBatch = () => {
         for (let count = 0; count < 100 && retired.length; count++) retired.pop().remove();
         if (retired.length) setTimeout(clearBatch, 0);
@@ -142,13 +122,12 @@ function clearGitHubPushChoices() {
 }
 
 /**
- * Chức năng: Đặt lại toàn bộ trạng thái của màn hình Push khi thoát hoặc chuyển sang repo/màn hình khác.
- * Đầu vào / Đầu ra: Không nhận tham số; xóa `ghPushCwd`, `ghPushSnapshot`, tăng `ghPushSeq`, khóa nút Push và dọn danh sách chọn tệp.
- * Gọi đến đâu: Gọi `clearGitHubPushChoices()` và `updateGitHubPushSelection()`.
- * Cách hoạt động:
- *   - Bước 1: Tăng `ghPushSeq` để hủy hiệu lực mọi yêu cầu mạng cũ.
- *   - Bước 2: Xóa thư mục nguồn, bản xem trước và giải phóng danh sách tệp cũ.
- *   - Bước 3: Khóa các nút Push và cập nhật lại bộ đếm về 0.
+ * Làm gì: Đóng màn hình gửi lên GitHub và dọn dữ liệu trước.
+ * Cách làm:
+ * 1. Xóa ngữ cảnh gửi và lựa chọn tệp.
+ * 2. Ẩn màn hình và đặt lại trạng thái biểu mẫu.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function resetGitHubPush() {
     ghPushSeq++;
@@ -161,12 +140,12 @@ function resetGitHubPush() {
 }
 
 /**
- * Chức năng: Cập nhật trạng thái bật/tắt và chú thích (tooltip) cho nút "Push" ở thanh thao tác repository.
- * Đầu vào / Đầu ra: Không nhận tham số; cập nhật `#github-push-btn`.
- * Gọi đến đâu: Đọc các biến toàn cục `ghPushBusy`, `ghAuthenticated`, `ghActiveRepo`.
- * Cách hoạt động:
- *   - Bước 1: Chỉ bật nút khi không đang bận, đã đăng nhập GitHub và repo đang xem cho phép push (`canPush === true`).
- *   - Bước 2: Đặt nội dung `title` giải thích lý do nếu bị khóa hoặc hướng dẫn ngắn nếu được phép dùng.
+ * Làm gì: Tải lại thay đổi của kho nguồn sau thao tác gửi.
+ * Cách làm:
+ * 1. Kiểm tra kho nguồn vẫn là kho đang làm việc.
+ * 2. Làm mới trạng thái tệp và các phần liên quan.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function refreshGitHubPushStatus() {
     const button = $('github-push-btn');
@@ -175,16 +154,13 @@ function refreshGitHubPushStatus() {
 }
 
 /**
- * Chức năng: Tải bản xem trước (preview) các tệp đã commit từ thư mục Git trên máy so với nhánh đích trên GitHub.
- * Đầu vào / Đầu ra: Không nhận tham số; trả về Promise hoàn tất sau khi cập nhật `ghPushSnapshot`, danh sách tệp, thông điệp commit và cảnh báo (nếu nhánh đích bị rẽ nhánh).
- * Gọi đến đâu: Gọi API `POST /api/github/push-preview` qua `api()`, gọi `clearGitHubPushChoices()`, `updateGitHubPushSelection()`, `hideMsg()`, `showMsg()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu đang bận hoặc chưa mở repo; nếu chưa chọn thư mục Git nguồn (`ghPushCwd`) thì hiển thị lời nhắc chọn thư mục.
- *   - Bước 2: Tăng `ghPushSeq`, xóa sạch bản xem trước cũ và hiển thị trạng thái "Đang kiểm tra nhánh đích…".
- *   - Bước 3: Gửi `cwd`, `owner`, `repo`, `branch` lên `/api/github/push-preview`.
- *   - Bước 4: Kiểm tra lại `seq`, `cwd`, `active` còn khớp không (chống race condition). Nếu khớp thì lưu vào `ghPushSnapshot`, điền tóm tắt, thông điệp commit mặc định và danh sách tệp.
- *   - Bước 5: Gọi `updateGitHubPushSelection()`; báo lỗi nếu nhánh đích đã có commit mới (`preview.diverged`) hoặc ghi chú nếu không có tệp mới để gửi.
- *   - Bước 6: Nếu API báo lỗi thì hiện thông báo lỗi; khối `finally` mở lại nút xem trước.
+ * Làm gì: Tải các tệp có thể chọn gửi từ kho nguồn lên GitHub.
+ * Cách làm:
+ * 1. Đọc thư mục nguồn, nhánh đích và ghi nhận lần tải.
+ * 2. Gửi yêu cầu xem trước, bỏ kết quả cũ rồi hiện tệp và các thông báo tương ứng.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Push/PushController.php: nhận yêu cầu xem trước và gửi các tệp đã lưu từ máy lên GitHub.
  */
 async function loadGitHubPushPreview() {
     if (ghPushBusy || !ghActiveRepo) return;
@@ -343,7 +319,14 @@ $('gh-push-form').addEventListener('submit', async event => {
     $('gh-push-send').textContent = 'Đang push…';
     hideMsg($('gh-push-error'));
     const started = Date.now();
-    // Cập nhật số giây đã trôi qua để người dùng biết ứng dụng vẫn đang xử lý với tệp lớn/mạng chậm.
+    /**
+     * Làm gì: Cập nhật thời gian chờ khi đang gửi thay đổi lên GitHub.
+     * Cách làm:
+     * 1. Tính số giây từ lúc bắt đầu gửi.
+     * 2. Hiện thông tin đang xử lý để người dùng biết tác vụ vẫn tiếp tục.
+     * Dùng đến:
+     * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+     */
     const showProgress = () => {
         if (seq !== ghPushSeq) return;
         const seconds = Math.floor((Date.now() - started) / 1000);

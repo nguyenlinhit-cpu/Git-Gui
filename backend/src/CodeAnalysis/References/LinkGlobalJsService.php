@@ -1,39 +1,20 @@
 <?php
+/**
+ * Làm gì: Nối lời gọi giữa những tệp JavaScript cùng được một trang nạp vào.
+ * Dùng đến:
+ * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * File này là "cầu nối hàm JavaScript toàn cục" cho các dự án web dùng thẻ
- * `<script src="...">` truyền thống (không dùng `import/export`).
- * Trong kiểu viết JS cổ điển, trang HTML nạp nhiều file JS cùng lúc (ví dụ
- * `utils.js` và `app.js`), rồi `app.js` gọi thẳng hàm `formatDate()` khai báo
- * trong `utils.js` mà không cần câu lệnh `import`. Bộ trích xuất thông thường
- * sẽ không thấy đường nối giữa hai file này; file này chuyên dò ra các lời gọi
- * ngầm đó (kể cả thư viện `hljs` của Highlight.js) để nối chúng lại trên đồ thị.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: `AnalyzeCodebaseService::analyze()` ngay sau khi đã giải quyết
- *   xong các cạnh phụ thuộc code cơ bản (nhờ vậy đã biết trang HTML/PHP nào nạp
- *   những file JS nào).
- * - Gọi tới:
- *   + `PathUtils::stripComments()` và `PathUtils::lineAt()`: Gỡ comment và tính số dòng.
- *   + Callback `$addDepRef` (từ `GraphBuilder::addDepRef`): Thêm cạnh loại `'js-call'` vào đồ thị.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * Bước 1: Gom nhóm các file JS được nạp chung bởi cùng một trang HTML/PHP (dựa trên cạnh `html-link`).
- * Bước 2: Với mỗi nhóm có từ 2 file JS trở lên, tìm tất cả các hàm toàn cục chỉ được khai báo duy nhất ở 1 file (`collectUniqueTopLevelSymbols`), bỏ qua tên hàm có sẵn của trình duyệt.
- * Bước 3: Xóa comment và che trắng các chuỗi ký tự trong từng file JS, sau đó quét xem file này có gọi hàm toàn cục của file kia (hoặc gọi `hljs.*` khi cùng nạp `highlight.js`) hay không.
- * Bước 4: Nối cạnh `'js-call'` từ file gọi sang file khai báo hàm kèm số dòng chính xác.
- * ============================================================================
- */
+
 
 namespace App\CodeAnalysis\References;
 
 use App\CodeAnalysis\Paths\PathUtils;
 
-// Resolves classic <script> global JS function calls between scripts co-loaded by the same page.
+
 final class LinkGlobalJsService
 {
     /** @var array<string, true> */
@@ -54,23 +35,13 @@ final class LinkGlobalJsService
     ];
 
     /**
-     * Chức năng: Phân tích toàn bộ các nhóm file JS được tải chung trên một trang web và nối cạnh phụ thuộc khi một file gọi hàm toàn cục khai báo ở file khác.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào:
-     *   + $files: Danh sách file đã chuẩn hóa (có `path`, `content`).
-     *   + $edges: Danh sách cạnh đã dựng trước đó (dùng để tìm cạnh `html-link` nối trang web tới file JS).
-     *   + $nodeMap: Bản đồ các nút hiện có (dùng để kiểm tra đích đến có đúng là file JS không).
-     *   + $addDepRef: Callback thêm cạnh phụ thuộc vào `GraphBuilder`.
-     * - Đầu ra: Không trả về giá trị; các đường nối mới được đẩy qua `$addDepRef`.
-     * Gọi đến đâu: $this->collectUniqueTopLevelSymbols(), PathUtils::stripComments(), PathUtils::lineAt(), callback `$addDepRef`.
-     * Cách hoạt động:
-     * - Bước 1: Lập bảng tra cứu nhanh `$fileContentById` theo ID `'file:...'`.
-     * - Bước 2: Duyệt `$edges` tìm các cạnh `html-link` trỏ tới nút có ngôn ngữ `'js'`, gom các file JS có chung trang nguồn vào `$pagesWithScripts`.
-     * - Bước 3: Với mỗi trang nạp >= 2 file JS:
-     *   + Gọi `collectUniqueTopLevelSymbols()` lấy danh sách hàm toàn cục không bị trùng tên giữa các file.
-     *   + Kiểm tra xem trong nhóm có file `highlight(.min).js` (cung cấp biến toàn cục `hljs`) hay không.
-     *   + Ghép tất cả tên hàm thành một biểu thức regex duy nhất (đảm bảo trước tên hàm không có dấu `.` để không bắt nhầm `obj.tenHam()`).
-     * - Bước 4: Với từng file JS (bỏ qua file nén `.min.js`), xóa comment và thay mọi chuỗi nháy đơn/kép bằng khoảng trắng (giữ nguyên số dòng), rồi quét lời gọi hàm toàn cục (bỏ qua dòng khai báo `function tenHam(`) và lời gọi `hljs.*`, đẩy kết quả qua `$addDepRef`.
+     * Làm gì: Nối lời gọi giữa các tệp JavaScript được cùng một trang sử dụng.
+     * Cách làm:
+     * 1. Tìm các trang và nhóm tệp được nạp cùng nhau.
+     * 2. Ghi nhận tên hàm chỉ xuất hiện ở một tệp để tránh đoán nhầm.
+     * 3. Tìm lời gọi ở tệp khác và ghi đường nối khi xác định được nơi khai báo.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      *
      * @param list<array{path: string, content: string, lang?: string}> $files
      * @param list<array<string, mixed>> $edges
@@ -187,15 +158,13 @@ final class LinkGlobalJsService
     }
 
     /**
-     * Chức năng: Quét các khai báo hàm/biến cấp cao nhất (top-level, sát lề trái) trong một nhóm file JS và chỉ giữ lại những tên hàm có chủ sở hữu duy nhất (chỉ khai báo ở đúng 1 file) để đảm bảo nối đúng, không đoán mò khi trùng tên.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $group (danh sách ID file JS trong cùng một trang), $fileContentById (bản đồ tra cứu nội dung file).
-     * - Đầu ra: Mảng ánh xạ `[tenHam => fileIdChuSoHuu]` chỉ gồm các hàm có duy nhất 1 file khai báo.
-     * Gọi đến đâu: PathUtils::stripComments(), hàm PHP `preg_match_all()`, `array_key_first()`.
-     * Cách hoạt động:
-     * - Bước 1: Định nghĩa 3 mẫu khai báo top-level: `function foo(`, `const/let/var foo = (...) =>` hoặc `function`, và `window.foo =` / `globalThis.foo =`.
-     * - Bước 2: Duyệt từng file JS (bỏ qua file `.min.js` hoặc file rỗng), bỏ comment rồi thu thập tất cả tên hàm dài >= 3 ký tự và không nằm trong danh sách tên quen thuộc `JS_BUILTINS`.
-     * - Bước 3: Lọc bỏ các tên hàm xuất hiện ở từ 2 file trở lên (tránh mơ hồ), trả về mảng ánh xạ tên hàm -> file sở hữu duy nhất.
+     * Làm gì: Ghi nhận tên hàm hoặc biến chỉ thuộc về một tệp JavaScript.
+     * Cách làm:
+     * 1. Đọc các tên khai báo ở ngoài cùng của từng tệp.
+     * 2. Nếu cùng tên xuất hiện ở nhiều tệp thì bỏ tên đó.
+     * 3. Giữ những tên có một nơi khai báo rõ ràng để nối lời gọi chính xác.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      *
      * @param list<string> $group
      * @param array<string, array{path: string, content: string, lang?: string}> $fileContentById

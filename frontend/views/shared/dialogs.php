@@ -1,26 +1,12 @@
 <?php
-/*
- * ============================================================================
- * FILE: frontend/views/shared/dialogs.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Chứa 4 hộp thoại bật lên (`<dialog>`) dùng chung trong toàn bộ ứng dụng:
- *   1. `#repo-modal`: Xem thông tin Git/kho hiện tại và cấu hình tên/email (`user.name`, `user.email`).
- *   2. `#browser`: Trình duyệt thư mục trên giao diện web (dùng khi không mở được hộp thoại hệ điều hành).
- *   3. `#restore-dialog`: Hộp thoại xác nhận lần cuối trước khi khôi phục tệp/repo về commit cũ.
- *   4. `#status-detail-dialog`: Hộp thoại xem toàn văn thông báo/lỗi dài từ thanh trạng thái dưới cùng.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng bởi `frontend/public/index.php`.
- *   - Các hộp thoại được điều khiển bởi: `app.js` (mở/đóng & bấm nền tối),
- *     `open-repository.js` (`#repo-modal`, `#identity`), `choose-folder.js` (`#browser`),
- *     và `restore-files.js` (`#restore-dialog`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Các thẻ `<dialog>` mặc định ẩn; khi JavaScript gọi `.showModal()`, hộp thoại
- *   hiện nổi ở giữa màn hình với lớp nền tối mờ phía sau.
- * ============================================================================
+/**
+ * Làm gì: Ghép các hộp thoại dùng chung để chọn thư mục, cấu hình kho và xác nhận khôi phục.
+ * Dùng đến:
+ * - frontend/views/git/repository/settings.php: ghép phần giao diện này.
+ * - frontend/views/machine/directories/browser.php: ghép phần giao diện này.
+ * - frontend/views/git/files/confirm-restore.php: ghép phần giao diện này.
  */
+
 ?>
 <?php /* Hộp thoại 1: Cấu hình Repository & Danh tính Git (tên, email, thông tin phiên bản Git) */ ?>
 <?php require __DIR__ . '/../git/repository/settings.php'; ?>

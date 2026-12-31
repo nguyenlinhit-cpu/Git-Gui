@@ -1,32 +1,15 @@
 /**
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Thành phần giao diện vẽ cây thư mục & file bên bảng Sidebar trái (giống thanh
- *   Explorer của VS Code): có thể đóng/mở từng nhánh thư mục, tạo file/thư mục mới
- *   ngay tại chỗ, đổi tên tại chỗ (nhấp đúp hoặc bấm nút bút chì) và xóa.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `./main.js` (`renderExplorerTree`, `openInlineTreePrompt`, `syncExplorerSelection`).
- * - Không gọi API trực tiếp; mọi hành động của người dùng đều chuyển lên `main.js`
- *   thông qua đối tượng `actions` (`onFocusFolder`, `onSelectNode`, `onCreateFile`,
- *   `onCreateFolder`, `onRenameFile`, `onRenameFolder`, `onDeleteFile`, `onDeleteFolder`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Dựng dòng thư mục gốc của dự án rồi gọi đệ quy `renderChildren()` để vẽ thư mục con
- *    (sắp xếp A-Z) trước, rồi đến danh sách file/API/DB trực tiếp (sắp xếp A-Z).
- * 2. Các cụm ảo do hệ thống tự sinh (`database`, `external_api`, `api_endpoints`) không
- *    hiện nút thêm/sửa/xóa để tránh sửa nhầm.
- * 3. Hỗ trợ nhập liệu ngay trên cây (`openInlineTreePrompt`, `startInlineRename`) với
- *    `Enter`/mất tiêu điểm để xác nhận và `Esc` để hủy.
- * ==============================================================================
+ * Làm gì: Vẽ cây thư mục của sơ đồ và chuyển thao tác thêm, đổi tên hoặc xóa cho phần quản lý dự án.
  */
+
 // Renders the VS Code-style collapsible folder & file explorer tree with inline editing UI.
 
 /**
- * Chức năng: Tạo mã SVG biểu tượng thư mục (trạng thái đóng hoặc đang mở) theo màu của cụm thư mục.
- * Đầu vào / Đầu ra: nhận `color` (mã màu CSS) và `isOpen` (`true`/`false`) -> trả về chuỗi HTML `<svg>...</svg>`.
- * Gọi đến đâu: không gọi hàm ngoài (trả chuỗi SVG tĩnh).
- * Cách hoạt động: nếu `isOpen` là `true` thì vẽ hình thư mục có nắp mở nghiêng, ngược lại vẽ hình thư mục khép kín.
+ * Làm gì: Tạo mã SVG biểu tượng thư mục (trạng thái đóng hoặc đang mở) theo màu của cụm thư mục.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Tạo mã SVG biểu tượng thư mục (trạng thái đóng hoặc đang mở) theo màu của cụm thư mục.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
  */
 function folderSvg(color, isOpen) {
   if (isOpen) {
@@ -36,15 +19,10 @@ function folderSvg(color, isOpen) {
 }
 
 /**
- * Chức năng: Chèn một ô nhập văn bản tạm ngay trên đầu danh sách thư mục để người dùng gõ tên file/thư mục mới.
- * Đầu vào / Đầu ra:
- * - Nhận: `container` (vùng chứa sẽ chèn ô nhập), `placeholder` (chữ gợi ý), `onCommit(val)` (hàm chạy khi xác nhận).
- * - Trả về: không trả về giá trị; thêm ô nhập tạm vào DOM và tự xóa sau khi xác nhận/hủy.
- * Gọi đến đâu: gọi callback `onCommit` (từ `main.js` như `mutateCreateFile` / `mutateCreateFolder`).
- * Cách hoạt động:
- * - Bước 1: Dọn mọi ô nhập tạm `.tree-inline-row` cũ nếu đang mở dở, rồi tạo ô mới và đặt con trỏ gõ vào.
- * - Bước 2: Dùng cờ `done` để tránh gọi `finish` hai lần (khi bấm Enter rồi mất focus).
- * - Bước 3: `Enter` hoặc click ra ngoài (`blur`) sẽ gửi giá trị không rỗng cho `onCommit`; `Escape` sẽ hủy.
+ * Làm gì: Mở ô nhập ngay trên cây tệp để tạo hoặc đổi tên.
+ * Cách làm:
+ * 1. Đóng ô nhập trước rồi dựng ô mới ở vị trí được chọn.
+ * 2. Xử lý xác nhận, hủy và lỗi nhập; dọn ô nhập khi xong.
  */
 export function openInlineTreePrompt(container, placeholder, onCommit) {
   document.querySelectorAll('.tree-inline-row').forEach(el => el.remove());
@@ -59,6 +37,12 @@ export function openInlineTreePrompt(container, placeholder, onCommit) {
   input.focus();
 
   let done = false;
+  /**
+   * Làm gì: Hoàn tất hoặc hủy ô nhập ngay trên cây thư mục.
+   * Cách làm:
+   * 1. Chặn xử lý lặp khi người dùng vừa nhấn phím vừa rời ô nhập.
+   * 2. Đóng ô nhập và chỉ gửi tên mới khi người dùng đã xác nhận tên hợp lệ.
+   */
   const finish = (commit) => {
     if (done) return;
     done = true;
@@ -75,14 +59,10 @@ export function openInlineTreePrompt(container, placeholder, onCommit) {
 }
 
 /**
- * Chức năng: Chuyển nhãn tên của một dòng trên cây thành ô nhập tại chỗ để đổi tên file/thư mục (như F2 trong VS Code).
- * Đầu vào / Đầu ra:
- * - Nhận: `rowEl` (dòng `.tree-row`), `currentName` (tên hiện tại), `onRename(newName)`, `onCancel()`.
- * - Trả về: không trả về giá trị; thay thế tạm `.tree-label` bằng `<input>`.
- * Gọi đến đâu: gọi callback `onRename` hoặc `onCancel` (thường vẽ lại cây để khôi phục nhãn).
- * Cách hoạt động:
- * - Bước 1: Thay `.tree-label` bằng ô nhập, tự bôi đen phần tên trước dấu chấm đuôi file (ví dụ chọn `app` trong `app.js`).
- * - Bước 2: `Enter` hoặc `blur` nếu tên mới khác tên cũ thì gọi `onRename`, ngược lại (hoặc bấm `Esc`) gọi `onCancel`.
+ * Làm gì: Cho phép đổi tên tệp hoặc thư mục ngay trong cây.
+ * Cách làm:
+ * 1. Lấy tên hiện tại và mở ô nhập tại hàng tương ứng.
+ * 2. Khi xác nhận, chuyển tên mới cho phần xử lý đổi tên phù hợp.
  */
 function startInlineRename(rowEl, currentName, onRename, onCancel) {
   const labelEl = rowEl.querySelector('.tree-label');
@@ -99,6 +79,12 @@ function startInlineRename(rowEl, currentName, onRename, onCancel) {
   else input.select();
 
   let done = false;
+  /**
+   * Làm gì: Hoàn tất hoặc hủy ô nhập ngay trên cây thư mục.
+   * Cách làm:
+   * 1. Chặn xử lý lặp khi người dùng vừa nhấn phím vừa rời ô nhập.
+   * 2. Đóng ô nhập và chỉ gửi tên mới khi người dùng đã xác nhận tên hợp lệ.
+   */
   const finish = (commit) => {
     if (done) return;
     done = true;
@@ -116,10 +102,11 @@ function startInlineRename(rowEl, currentName, onRename, onCancel) {
 }
 
 /**
- * Chức năng: Tô sáng đúng dòng đang được chọn trên cây thư mục (đồng bộ khi người dùng click nút trên Canvas).
- * Đầu vào / Đầu ra: nhận `container` (`#folderList`) và `activeId` (ID nút đang chọn hoặc `null`) -> không trả về.
- * Gọi đến đâu: thao tác class `.active` trên các thẻ `.tree-row` trong `container`.
- * Cách hoạt động: duyệt mọi dòng `.tree-row` và bật `.active` chỉ cho dòng có `data-node-id === activeId`.
+ * Làm gì: Tô sáng đúng dòng đang được chọn trên cây thư mục (đồng bộ khi người dùng click nút trên Canvas).
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Tô sáng đúng dòng đang được chọn trên cây thư mục (đồng bộ khi người dùng click nút trên Canvas).
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
  */
 export function syncExplorerSelection(container, activeId) {
   container.querySelectorAll('.tree-row').forEach(el => {
@@ -128,24 +115,25 @@ export function syncExplorerSelection(container, activeId) {
 }
 
 /**
- * Chức năng: Dựng lại toàn bộ cây thư mục & file đa cấp bên Sidebar trái kèm các nút tạo, đổi tên, xóa.
- * Đầu vào / Đầu ra:
- * - Nhận đối tượng `{ container, graph, expandedFolders, activeNodeId, focusedFolderId, actions }`.
- * - Trả về: không trả về giá trị; điền toàn bộ cây HTML vào `container`.
- * Gọi đến đâu: gọi `folderSvg`, `openInlineTreePrompt`, `startInlineRename`, `syncExplorerSelection`,
- *   và các hàm phản hồi trong `actions`.
- * Cách hoạt động:
- * - Bước 1: Xóa sạch cây cũ và định nghĩa hàm đệ quy `renderChildren(folderId, parentEl)`:
- *   + Vẽ các thư mục con theo thứ tự bảng chữ cái; ẩn nút sửa/xóa cho thư mục ảo (`database`, `external_api`, `api_endpoints`).
- *   + Gắn sự kiện click để xổ/gập thư mục và báo `onFocusFolder` để đồng bộ với Canvas.
- *   + Vẽ tiếp các file/API/DB nằm trực tiếp trong thư mục (file thật hỗ trợ nhấp đúp để đổi tên và nút xóa).
- * - Bước 2: Dựng dòng gốc dự án (`rootFolder`) bọc ngoài cùng rồi gọi `renderChildren` từ thư mục gốc.
+ * Làm gì: Dựng cây tệp và thư mục cho dự án đang xem.
+ * Cách làm:
+ * 1. Lọc và sắp các thư mục, tệp theo trạng thái tìm kiếm.
+ * 2. Tạo từng hàng với thao tác mở, chọn và menu rồi ghép vào bảng cây.
  */
 export function renderExplorerTree({ container, graph, expandedFolders, activeNodeId, focusedFolderId, actions }) {
   container.innerHTML = '';
+  /**
+   * Làm gì: Vẽ lại cây thư mục theo trạng thái đang được giữ.
+   */
   const redraw = () => renderExplorerTree({ container, graph, expandedFolders, activeNodeId, focusedFolderId, actions });
 
-  // Hàm đệ quy dựng toàn bộ thư mục con và file trực tiếp bên trong một thư mục
+  /**
+   * Làm gì: Dựng các thư mục con và tệp nằm trong một thư mục.
+   * Cách làm:
+   * 1. Xếp các thư mục con theo tên và dựng trạng thái đóng hoặc mở.
+   * 2. Đi tiếp vào các thư mục đang mở rồi thêm các tệp trực tiếp.
+   * 3. Gắn thao tác chọn hoặc chỉnh sửa, nhưng không cho sửa những nhóm do hệ thống tự tạo.
+   */
   const renderChildren = (folderId, parentEl) => {
     const f = graph.folderMap.get(folderId);
     if (!f) return;

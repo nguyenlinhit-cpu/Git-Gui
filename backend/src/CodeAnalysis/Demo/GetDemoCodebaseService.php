@@ -1,32 +1,12 @@
 <?php
+/**
+ * Làm gì: Cung cấp một dự án mẫu nhỏ để người dùng thử sơ đồ mã nguồn.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * File này là "dự án mẫu dựng sẵn" (built-in demo) cho màn hình phân tích
- * kiến trúc mã nguồn (Codebase Constellation). Khi người dùng vừa mở giao diện
- * phân tích mà chưa chọn thư mục thật nào trên máy, ứng dụng sẽ lấy bộ mã nguồn
- * giả lập này (gồm đầy đủ PHP, JS, HTML, CSS, gọi API ngoài, gọi API nội bộ,
- * schema PostgreSQL có khóa ngoại và câu truy vấn SQL) để vẽ ngay một sơ đồ mẫu
- * sinh động giúp người dùng thấy rõ toàn bộ sức mạnh của công cụ.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: API / Controller phân tích mã nguồn khi người dùng yêu cầu tải
- *   dự án mẫu (demo) hoặc khởi động trang xem trước, sau đó truyền kết quả sang
- *   `AnalyzeCodebaseService::analyze()`.
- * - Gọi tới: Không gọi dịch vụ hay file bên ngoài nào; chỉ trả về mảng tĩnh các
- *   file mẫu định nghĩa sẵn trong bộ nhớ.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * Bước 1: Hàm duy nhất `getFiles()` trả về danh sách ~40 file mẫu thuộc nhiều
- *         tầng kiến trúc (presentation, infrastructure, data_access, utility,
- *         assets/js, assets/css, testing).
- * Bước 2: `AnalyzeCodebaseService` sẽ phân tích danh sách này như một dự án thật
- *         để tạo ra sơ đồ chòm sao hoàn chỉnh ngay lập tức.
- * ============================================================================
- */
+
 
 namespace App\CodeAnalysis\Demo;
 
@@ -34,18 +14,10 @@ namespace App\CodeAnalysis\Demo;
 final class GetDemoCodebaseService
 {
     /**
-     * Chức năng: Trả về danh sách các file mã nguồn mẫu đa ngôn ngữ (PHP, HTML, JS, CSS, SQL, Bash) mô phỏng một dự án web hoàn chỉnh.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: Không có tham số.
-     * - Đầu ra: Mảng tuần tự các phần tử `['path' => ..., 'content' => ...]` đúng định dạng đầu vào mà `AnalyzeCodebaseService::analyze()` yêu cầu.
-     * Gọi đến đâu: Không gọi hàm hay lớp nào khác; trả về trực tiếp dữ liệu mẫu khai báo sẵn.
-     * Cách hoạt động:
-     * - Bước 1: Trả về mảng cố định gồm các nhóm file mẫu:
-     *   + File PHP (`app.php`, `infrastructure/`, `presentation/`, `data_access/`, `utility/`, `testing/`): có `require_once`, `use`, `curl_init`, `pg_query`.
-     *   + File SQL (`data_access/schema.sql`): định nghĩa bảng PostgreSQL `repositories` và `audit_logs` có khóa ngoại `REFERENCES`.
-     *   + File HTML (`presentation/views/`): liên kết tới CSS và module JS.
-     *   + File JS (`assets/js/`): có `import`, `fetch` gọi endpoint PHP nội bộ và webhook Slack bên ngoài.
-     *   + File CSS (`assets/css/`): có `@import` giữa các file giao diện.
+     * Làm gì: Cung cấp danh sách tệp của dự án mẫu để thử sơ đồ.
+     * Cách làm:
+     * 1. Tạo các tệp minh họa cho trang web, phần xử lý và bảng dữ liệu.
+     * 2. Ghi đường dẫn, nội dung, kích thước và loại tệp để dùng như dự án vừa quét.
      *
      * @return list<array{path: string, content: string}>
      */

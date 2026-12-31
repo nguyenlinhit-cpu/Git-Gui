@@ -1,10 +1,16 @@
+/**
+ * Làm gì: Tìm mã nguồn và công cụ đi kèm cho bản Electron đang phát triển hoặc đã đóng gói.
+ */
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 /**
- * Tìm tệp thực thi trong PATH khi chạy chế độ dev chưa đóng gói runtime.
+ * Làm gì: Tìm tệp chạy phù hợp trong các thư mục hệ thống đã khai báo.
+ * Cách làm:
+ * 1. Đi qua từng thư mục có thể chứa chương trình.
+ * 2. Thử tên thông thường hoặc tên có đuôi của Windows rồi chọn tệp tồn tại.
  */
 function findInPath(command, envPath, platform) {
   const dirs = String(envPath || '').split(path.delimiter).filter(Boolean);
@@ -24,8 +30,11 @@ function findInPath(command, envPath, platform) {
 }
 
 /**
- * Xác định thư mục app, router, frontend và runtime PHP/Git/gh cho cả chế độ
- * đã đóng gói (resourcesPath) lẫn chế độ chạy thử từ mã nguồn.
+ * Làm gì: Tìm vị trí mã nguồn và các công cụ của bản Electron đang chạy.
+ * Cách làm:
+ * 1. Xác định đang chạy từ mã nguồn hay từ bản đã đóng gói.
+ * 2. Tìm PHP, Git, gh và các thư mục đi kèm theo thứ tự ưu tiên.
+ * 3. Kiểm tra những phần bắt buộc có đủ rồi cung cấp cách khởi chạy cho phần mở cửa sổ.
  */
 function resolveRuntime(options = {}) {
   const isPackaged = Boolean(options.isPackaged);

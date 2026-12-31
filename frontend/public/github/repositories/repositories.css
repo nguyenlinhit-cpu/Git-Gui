@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Định dạng danh sách kho GitHub và các nút lọc danh sách.
+ */
 /* --- 12. Lưới danh sách kho GitHub (Repositories Grid) --- */
     .gh-repos-header {
       display: flex;

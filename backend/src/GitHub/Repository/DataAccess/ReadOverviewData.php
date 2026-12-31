@@ -1,4 +1,12 @@
 <?php
+/**
+ * Làm gì: Đọc danh sách tệp, nhánh và các thông tin phụ cho trang xem kho GitHub.
+ * Dùng đến:
+ * - backend/src/GitHub/Repository/RepositoryInput.php: kiểm tra tên kho, nhánh, đường dẫn và tạo tên thư mục phù hợp trên máy.
+ * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ */
+
 
 declare(strict_types=1);
 
@@ -9,10 +17,24 @@ use App\GitHub\Repository\RepositoryInput;
 
 final class ReadOverviewData
 {
+    /**
+     * Làm gì: Chuẩn bị nơi đọc GitHub và giữ thông tin đăng nhập cần.
+     */
     public function __construct(private readonly RepositoryGateway $gateway)
     {
     }
 
+    /**
+     * Làm gì: Lấy các tệp và thư mục tại vị trí đang xem trên GitHub.
+     * Cách làm:
+     * 1. Ghép địa chỉ đọc đúng nhánh và thư mục được chọn.
+     * 2. Đọc danh sách; kho mới chưa có bản lưu được xem như thư mục rỗng.
+     * 3. Giữ các mục hợp lệ và xếp thư mục trước, tệp sau, theo thứ tự tên.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/RepositoryInput.php: kiểm tra tên kho, nhánh, đường dẫn và tạo tên thư mục phù hợp trên máy.
+     * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     */
     public function fetchEntries(string $token, string $owner, string $repo, string $branch, string $path): array
     {
         $encodedPath = $path !== '' ? '/' . RepositoryInput::encodeRepoPath($path) : '';
@@ -58,6 +80,15 @@ final class ReadOverviewData
         return $entries;
     }
 
+    /**
+     * Làm gì: Lấy bản lưu gần nhất có liên quan đến thư mục đang xem.
+     * Cách làm:
+     * 1. Đọc một bản lưu mới nhất theo nhánh và đường dẫn đã chọn.
+     * 2. Nếu không đọc được thì bỏ qua thông tin phụ này.
+     * 3. Lấy mã nhận diện, tiêu đề, người tạo và ngày tạo để hiển thị.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+     */
     public function fetchLatestCommit(string $token, string $owner, string $repo, string $branch, string $path): ?array
     {
         $endpoint = "repos/{$owner}/{$repo}/commits?sha=" . rawurlencode($branch) . '&per_page=1'
@@ -92,6 +123,15 @@ final class ReadOverviewData
         ];
     }
 
+    /**
+     * Làm gì: Đọc danh sách nhánh và mã bản lưu đầu nhánh của kho GitHub.
+     * Cách làm:
+     * 1. Đọc tối đa 100 nhánh và giữ tên cùng mã bản lưu hợp lệ.
+     * 2. Nếu danh sách trống hoặc không đọc được thì giữ nhánh đang xem.
+     * 3. Bổ sung nhánh đang xem nếu cần để hộp chọn không mất lựa chọn hiện tại.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+     */
     public function fetchBranches(string $token, string $owner, string $repo, string $fallbackBranch): array
     {
         try {
@@ -126,6 +166,14 @@ final class ReadOverviewData
         return ['names' => $names, 'shas' => $shas];
     }
 
+    /**
+     * Làm gì: Đếm các nhãn phiên bản GitHub trong phần dữ liệu vừa đọc.
+     * Cách làm:
+     * 1. Đọc tối đa 100 nhãn phiên bản của kho.
+     * 2. Đếm danh sách hợp lệ; nếu không đọc được thì dùng số không.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+     */
     public function fetchTagsCount(string $token, string $owner, string $repo): int
     {
         try {
@@ -137,6 +185,15 @@ final class ReadOverviewData
         return array_is_list($raw) ? count($raw) : 0;
     }
 
+    /**
+     * Làm gì: Đọc một nhóm người đóng góp để giới thiệu bên cạnh kho GitHub.
+     * Cách làm:
+     * 1. Đọc tối đa 10 người đóng góp từ GitHub.
+     * 2. Giữ tên, ảnh, đường dẫn và số lần đóng góp hợp lệ.
+     * 3. Nếu không có dữ liệu thì dùng danh sách trống.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+     */
     public function fetchContributors(string $token, string $owner, string $repo): array
     {
         try {

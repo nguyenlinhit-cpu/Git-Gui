@@ -1,25 +1,13 @@
 <?php
-/*
- * ============================================================================
- * FILE: frontend/views/github/issues/index.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Là khung vỏ tổng cho toàn bộ khu vực "Issues & Labels" của một kho GitHub.
- *   Nó cung cấp nút quay lại kho, thanh chuyển đổi qua lại giữa 2 mục "Issues"
- *   và "Labels", vùng thông báo lỗi/thành công dùng chung, rồi nhúng 4 màn hình
- *   con (danh sách issue, trình soạn thảo issue, chi tiết issue, và quản lý nhãn).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng vào `#view-github` trong `frontend/views/shared/workspace.php`.
- *   - Nhúng 4 file view con: `list.php`, `editor.php`, `detail.php`, và `../labels/index.php`.
- *   - Được điều khiển bởi `issue-view.js`, `issue-detail.js`, `issue-editor.js`,
- *     `manage-labels.js` và trang trí bởi `frontend/public/github/issues/issues.css`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Mặc định ẩn (`hidden`); khi bấm nút "Issue" từ cột GitHub, khung này hiện
- *   ra và cho phép chuyển mượt giữa danh sách, soạn mới, xem chi tiết và nhãn.
- * ============================================================================
+/**
+ * Làm gì: Ghép các phần danh sách, tạo, sửa và xem chi tiết công việc trên GitHub.
+ * Dùng đến:
+ * - frontend/views/github/issues/list.php: ghép phần giao diện này.
+ * - frontend/views/github/issues/editor.php: ghép phần giao diện này.
+ * - frontend/views/github/issues/detail.php: ghép phần giao diện này.
+ * - frontend/views/github/labels/index.php: ghép phần giao diện này.
  */
+
 ?>
 <?php /* Khung tổng Issues & Labels: nút quay lại, thanh chuyển mục, vùng thông báo và 4 màn hình con */ ?>
 <section id="gh-issues-panel" class="gh-issues" hidden aria-labelledby="gh-issues-title">

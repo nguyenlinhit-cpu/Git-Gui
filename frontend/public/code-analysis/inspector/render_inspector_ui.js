@@ -1,39 +1,21 @@
 /**
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Dựng nội dung cho ngăn kéo Chi tiết (Inspector) trượt ra từ bên phải khi người
- *   dùng chọn bất kỳ một nút nào trên sơ đồ hoặc cây thư mục.
- * - Tùy theo loại nút được chọn, bảng Inspector sẽ tự biến hình cho phù hợp:
- *   1. Thư mục (`folder`): hiện số mục, số cụm con, danh sách file/thư mục bên trong.
- *   2. Bảng CSDL (`db`): hiện danh sách cột, khóa chính PK, khóa ngoại FK (bấm nhảy sang bảng liên kết)
- *      và danh sách các file code/SQL truy vấn tới bảng đó.
- *   3. Điểm cuối API (`api`): hiện danh sách URL đầy đủ, phương thức HTTP và file nào đang gọi tới.
- *   4. File mã nguồn (`file`): mở rộng bảng, hiện khung đọc/sửa code có gắn huy hiệu liên kết
- *      cùng 4 nhóm liên kết: DB, API/Form, Phụ thuộc code (gọi đi) và Được gọi từ (gọi đến).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `./main.js` trong hàm `renderInspector()`.
- * - Gọi `renderCodeViewer` và `formatRefTag` từ `./render_code_viewer_ui.js`.
- * - Đọc bảng nhãn ngôn ngữ `LANG_STYLE` từ `./node_styles.js`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Tắt nổi bật cạnh cũ; nếu `node` rỗng thì đóng ngăn kéo và thoát.
- * 2. Điền tiêu đề, đường dẫn và bật class `.is-file` (mở rộng khung) nếu là nút file.
- * 3. Rẽ nhánh theo `node.kind` (`folder`, `db`, `api`, `file`) để dựng thẻ thống kê,
- *    nội dung chính (`codeWrap`) và các nhóm nút liên kết (`depsWrap`) bằng `buildLinkSection`.
- * ==============================================================================
+ * Làm gì: Hiển thị thông tin chi tiết và các liên kết của phần đang chọn trên sơ đồ.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
+ * - frontend/public/code-analysis/inspector/render_code_viewer_ui.js: hiển thị mã của tệp được chọn và đưa người xem đến đúng dòng có liên kết.
  */
+
 // Renders the right-hand Inspector drawer for Folder, Database Table, API Endpoint, and File nodes.
 
 import { LANG_STYLE } from '../graph/node_styles.js';
 import { renderCodeViewer, formatRefTag } from './render_code_viewer_ui.js';
 
 /**
- * Chức năng: Chọn lớp màu CSS phù hợp cho viên thuốc nhãn (pill) của một kiểu gọi HTTP/SQL/Code.
- * Đầu vào / Đầu ra: nhận chuỗi `tag` (vd `'GET'`, `'POST'`, `'DELETE'`, `'FK'`, `'import'`) -> trả về tên class CSS (`m-get`, `m-post`...).
- * Gọi đến đâu: không gọi hàm ngoài (khớp các class định nghĩa trong `./inspector.css`).
- * Cách hoạt động: đổi sang chữ hoa rồi phân nhóm màu: xanh lá (GET/SELECT), xanh dương (POST/INSERT),
- *   vàng (PUT/PATCH/UPDATE), đỏ (DELETE), ngọc (FK/VIEW/DDL), hồng (API/WS/CURL), xám (code khác).
+ * Làm gì: Chọn lớp màu CSS phù hợp cho viên thuốc nhãn (pill) của một kiểu gọi HTTP/SQL/Code.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Chọn lớp màu CSS phù hợp cho viên thuốc nhãn (pill) của một kiểu gọi HTTP/SQL/Code.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
  */
 function methodPillClass(tag) {
   const t = (tag || '').toUpperCase();
@@ -47,18 +29,10 @@ function methodPillClass(tag) {
 }
 
 /**
- * Chức năng: Dựng một nhóm danh sách các nút liên kết (như "PHỤ THUỘC CODE (OUT)" hoặc "ĐƯỢC GỌI TỪ (IN)")
- *   cho phép rê chuột để làm sáng đường nối và bấm vào để nhảy tới nút đích (hoặc nhảy tới đúng dòng code).
- * Đầu vào / Đầu ra:
- * - Nhận: `graph`, `title` (tên nhóm), `items` (mảng mô tả từng liên kết), `onSelectNode` (hàm nhảy sang nút khác).
- * - Trả về: thẻ DOM `.dep-group` chứa tiêu đề và các nút `.dep-link`.
- * Gọi đến đâu: gọi `methodPillClass`, tra `graph.nodeMap`, và gắn các callback `item.onHover`,
- *   `item.onLeave`, `item.onLineClick`, `onSelectNode`.
- * Cách hoạt động:
- * - Bước 1: Tạo tiêu đề nhóm kèm số lượng mục.
- * - Bước 2: Với mỗi mục, tạo nút gồm: nhãn phương thức (`method-pill`), đường dẫn kèm ký hiệu loại nút
- *   (`◆` thư mục, `⬡` API, `⛁` bảng DB), chú thích phụ (`subtitle`) và danh sách số dòng (`L12, L25`).
- * - Bước 3: Bấm vào số dòng thì cuộn tới dòng code hiện tại (`onLineClick`), bấm vào cả hàng thì chuyển sang nút đích.
+ * Làm gì: Dựng một nhóm liên kết trong bảng chi tiết.
+ * Cách làm:
+ * 1. Tạo tiêu đề nhóm và từng hàng liên kết.
+ * 2. Gắn thao tác chuyển tới đích hoặc cuộn tới dòng mã đã gọi liên kết đó.
  */
 function buildLinkSection(graph, title, items, onSelectNode) {
   const box = document.createElement('div');
@@ -118,21 +92,14 @@ function buildLinkSection(graph, title, items, onSelectNode) {
 }
 
 /**
- * Chức năng: Hiển thị (hoặc ẩn) ngăn kéo Inspector bên phải với đầy đủ thông tin chi tiết của nút đang chọn.
- * Đầu vào / Đầu ra:
- * - Nhận đối tượng `{ elements, node, graph, opts, callbacks }`.
- * - Trả về: không trả về giá trị; cập nhật trực tiếp nội dung và trạng thái hiển thị của `#inspector`.
- * Gọi đến đâu: gọi `buildLinkSection`, `renderCodeViewer`, `formatRefTag` (`render_code_viewer_ui.js`),
- *   `LANG_STYLE` (`node_styles.js`) và `callbacks.onHoverEdge / onSelectNode / onSaveCode`.
- * Cách hoạt động:
- * - Bước 1: Nếu không có `node` hoặc `graph`, gỡ lớp `.visible` để ẩn bảng.
- * - Bước 2: Mở bảng, gán tiêu đề & mô tả phụ theo loại nút, xóa sạch nội dung cũ.
- * - Bước 3: Xử lý theo 4 loại nút:
- *   + `folder`: hiển thị tổng mục, số cụm con, tầng độ sâu và liệt kê file trực tiếp + thư mục con.
- *   + `db`: hiển thị hệ quản trị CSDL, danh sách cột (PK/FK bấm nhảy bảng được) và 4 nhóm liên kết FK/SQL.
- *   + `api`: hiển thị loại API (Nội bộ/Ngoài), HTTP method, các URL đầy đủ (có thoát `<` chống XSS) và file gọi tới.
- *   + `file`: tách liên kết gọi ra thành DB / API / Code, dựng trình xem & sửa code (`renderCodeViewer`),
- *     sau đó gắn 4 danh sách liên kết có tính năng bấm số dòng nhảy tới dòng code (`flashLine`).
+ * Làm gì: Hiển thị thông tin của nút đang chọn trên sơ đồ.
+ * Cách làm:
+ * 1. Nếu chưa chọn nút thì hiện hướng dẫn.
+ * 2. Tùy loại nút, dựng thông tin thư mục, bảng dữ liệu, địa chỉ gọi hoặc nội dung tệp.
+ * 3. Gắn các nhóm quan hệ để người dùng mở đích liên quan.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
+ * - frontend/public/code-analysis/inspector/render_code_viewer_ui.js: hiển thị mã của tệp được chọn và đưa người xem đến đúng dòng có liên kết.
  */
 export function renderNodeInspector({ elements, node, graph, opts = {}, callbacks }) {
   const { panel, titleEl, pathEl, metaEl, codeWrap, depsWrap } = elements;
@@ -154,7 +121,9 @@ export function renderNodeInspector({ elements, node, graph, opts = {}, callback
   codeWrap.innerHTML = '';
   depsWrap.innerHTML = '';
 
-  // Hàm phụ: chỉ thêm nhóm liên kết vào bảng khi có ít nhất 1 phần tử
+  /**
+   * Làm gì: Thêm một nhóm liên kết vào bảng chi tiết khi nhóm đó có nội dung.
+   */
   const addSection = (title, items) => {
     if (items.length > 0) depsWrap.appendChild(buildLinkSection(graph, title, items, callbacks.onSelectNode));
   };

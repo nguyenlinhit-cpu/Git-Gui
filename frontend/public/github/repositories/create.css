@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Định dạng biểu mẫu tạo kho GitHub.
+ */
 /* --- 14. Form tạo kho GitHub mới (Create Repository) --- */
     .gh-create { max-width: 760px; margin: 0 auto; padding: 24px 28px; }
     .gh-create h2 { font-size: 20px; margin: 20px 0 6px; }

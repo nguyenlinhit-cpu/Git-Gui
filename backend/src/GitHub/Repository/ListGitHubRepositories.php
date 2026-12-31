@@ -1,32 +1,17 @@
 <?php
+/**
+ * Làm gì: Lấy danh sách kho mà tài khoản GitHub đang đăng nhập có thể xem.
+ * Dùng đến:
+ * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+ * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+ * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * TỔNG QUAN FILE: ListGitHubRepositories.php
- * ============================================================================
- *
- * 1. CHỨC NĂNG CỦA FILE:
- *    - Lấy và chuẩn hóa danh sách các kho lưu trữ (repository) trên GitHub của tài khoản
- *      đang đăng nhập (bao gồm cả kho do mình sở hữu, kho được mời cộng tác và kho thuộc tổ chức),
- *      để hiển thị thành danh sách gọn gàng trên giao diện Git GUI.
- *
- * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *    - Được gọi từ `App\Http\ApiController::githubRepos()` (endpoint `GET /api/github/repos`).
- *    - Gọi tới:
- *      + `GitHubSessionStore::loadToken()` & `path()`: kiểm tra đã đăng nhập và lấy token.
- *      + `GitHubCliClient::fetchUserRepos()`: lấy danh sách repo khi phiên đang dùng `gh-cli`.
- *      + `GitHubApiClient::fetchUserRepos()`: lấy danh sách repo qua REST API khi dùng OAuth/PAT.
- *      + `GitHubException`: báo lỗi 401 nếu chưa đăng nhập.
- *
- * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *    - Bước 1: Kiểm tra phiên đăng nhập GitHub.
- *    - Bước 2: Gọi đúng kênh (`gh api` hoặc HTTP REST API) để lấy dữ liệu thô từ GitHub.
- *    - Bước 3: Đưa dữ liệu thô qua `self::format()` để lọc bỏ mục thiếu tên và chuẩn hóa
- *      các trường về đúng định dạng camelCase mà giao diện frontend mong đợi.
- * ============================================================================
- */
+
 
 namespace App\GitHub\Repository;
 
@@ -36,9 +21,7 @@ use App\GitHub\Auth\GitHubSessionStore;
 use App\GitHub\Api\GitHubApiClient;
 use App\GitHub\Api\GitHubCliClient;
 
-/**
- * Liệt kê danh sách repository của tài khoản GitHub đang đăng nhập và repository được cấp quyền cộng tác.
- */
+
 final class ListGitHubRepositories
 {
     private readonly GitHubApiClient $client;
@@ -46,13 +29,14 @@ final class ListGitHubRepositories
     private readonly GitHubCliClient $cli;
 
     /**
-     * Chức năng: Khởi tạo dịch vụ liệt kê repository GitHub với các thành phần API client, bộ lưu phiên và CLI client.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$client` (tùy chọn), `$store` (tùy chọn), `$cli` (tùy chọn).
-     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `ListGitHubRepositories`).
-     * Gọi đến đâu: Khởi tạo mặc định `GitHubApiClient`, `GitHubSessionStore`, `GitHubCliClient` và gọi `$this->store->path()`.
-     * Cách hoạt động:
-     *   - Tự tạo các thành phần mặc định nếu không được truyền từ ngoài, đồng bộ thư mục cấu hình `gh` với thư mục lưu phiên.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để lấy danh sách kho mà tài khoản GitHub đang đăng nhập có thể xem.
+     * Cách làm:
+     * 1. Nhận và giữ những thông tin hoặc phần hỗ trợ được nơi gọi cung cấp.
+     * 2. Chuẩn bị trạng thái ban đầu để các lần xử lý sau dùng chung.
+     * Dùng đến:
+     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
      */
     public function __construct(
         ?GitHubApiClient $client = null,
@@ -65,28 +49,29 @@ final class ListGitHubRepositories
     }
 
     /**
-     * Chức năng: Tải danh sách repository của người dùng đang đăng nhập từ GitHub và chuẩn hóa định dạng.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$perPage` (số lượng repo tối đa cần lấy, mặc định 100).
-     *   - Đầu ra: Danh sách các mảng mô tả repo (gồm `name`, `fullName`, `description`, `private`, `fork`, `language`, `defaultBranch`, `stars`, `updatedAt`, `htmlUrl`, `cloneUrl`).
-     * Gọi đến đâu: `$this->store->loadToken()`, `$this->cli->fetchUserRepos()`, `$this->client->fetchUserRepos()`, `self::format()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Đọc token từ phiên; nếu chưa đăng nhập thì báo lỗi 401.
-     *   - Bước 2: Nếu phiên là `'gh-cli'` thì lấy qua `GitHubCliClient::fetchUserRepos()`; ngược lại lấy qua `GitHubApiClient::fetchUserRepos()`.
-     *   - Bước 3: Định dạng lại dữ liệu thô bằng `self::format()` rồi trả về.
+     * Làm gì: Lấy danh sách kho mà tài khoản GitHub đang đăng nhập có thể xem.
+     * Cách làm:
+     * 1. Xác định kho và những thông tin cần xử lý.
+     * 2. Lấy danh sách kho mà tài khoản GitHub đang đăng nhập có thể xem.
+     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
      *
      * @return list<array{
-     *     name: string,
-     *     fullName: string,
-     *     description: ?string,
-     *     private: bool,
-     *     fork: bool,
-     *     language: ?string,
-     *     defaultBranch: string,
-     *     stars: int,
-     *     updatedAt: ?string,
-     *     htmlUrl: string,
-     *     cloneUrl: string
+     * name: string,
+     * fullName: string,
+     * description: ?string,
+     * private: bool,
+     * fork: bool,
+     * language: ?string,
+     * defaultBranch: string,
+     * stars: int,
+     * updatedAt: ?string,
+     * htmlUrl: string,
+     * cloneUrl: string
      * }>
      */
     public function run(int $perPage = 100): array
@@ -104,15 +89,11 @@ final class ListGitHubRepositories
     }
 
     /**
-     * Chức năng: Chuyển đổi danh sách dữ liệu thô từ GitHub API (`snake_case`) sang danh sách sạch (`camelCase`) cho giao diện.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$rawRepos` (mảng các bản ghi JSON thô trả về từ GitHub).
-     *   - Đầu ra: Danh sách mảng đã chuẩn hóa, có giá trị mặc định an toàn cho các trường bị thiếu.
-     * Gọi đến đâu: Chỉ dùng các hàm xử lý chuỗi/kiểu dữ liệu cơ bản của PHP.
-     * Cách hoạt động:
-     *   - Bước 1: Duyệt từng phần tử trong `$rawRepos`; bỏ qua phần tử nào không có `name`.
-     *   - Bước 2: Điền giá trị mặc định hợp lý khi thiếu dữ liệu (`fullName` mặc định là `name`, `defaultBranch` là `'main'`, `updatedAt` ưu tiên `pushed_at` rồi mới tới `updated_at`, `cloneUrl` tự ghép `.git` từ `html_url` nếu thiếu).
-     *   - Bước 3: Thu gom vào mảng `$repos` và trả về.
+     * Làm gì: Sắp xếp thông tin kho GitHub theo cách giao diện cần.
+     * Cách làm:
+     * 1. Đi qua từng kho và bỏ mục thiếu tên hoặc địa chỉ cần thiết.
+     * 2. Lấy tên, mô tả, nhánh và quyền xem bằng các giá trị hợp lệ.
+     * 3. Gom danh sách đã kiểm tra để hiển thị.
      */
     public static function format(array $rawRepos): array
     {

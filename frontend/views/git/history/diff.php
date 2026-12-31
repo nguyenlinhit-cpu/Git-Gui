@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị hai cột so sánh nội dung cùng lựa chọn các bản cần so.
+ */
+?>
       <section id="view-diff" class="view-pane is-hidden">
         <form id="diff-form" class="toolbar">
           <select id="diff-mode">

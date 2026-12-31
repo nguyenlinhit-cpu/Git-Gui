@@ -1,31 +1,17 @@
 <?php
+/**
+ * Làm gì: Đọc các mẫu bỏ qua tệp và giấy phép mà GitHub cho phép chọn khi tạo kho.
+ * Dùng đến:
+ * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+ * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * TỔNG QUAN FILE: GetGitHubRepositoryOptions.php
- * ============================================================================
- *
- * 1. CHỨC NĂNG CỦA FILE:
- *    - Lấy danh sách các lựa chọn có sẵn từ GitHub để điền vào hộp chọn (dropdown)
- *      trong biểu mẫu "Tạo repository mới": gồm danh sách mẫu tệp `.gitignore`
- *      (ví dụ: Node, Python, PHP...) và danh sách giấy phép mã nguồn mở (`licenses`, ví dụ: MIT, Apache-2.0...).
- *
- * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *    - Được gọi từ `App\Http\ApiController::githubRepoOptions()` (endpoint `GET /api/github/repo-options`).
- *    - Gọi tới:
- *      + `GitHubSessionStore::loadToken()` & `path()`: kiểm tra đã đăng nhập và lấy token.
- *      + `GitHubCliClient::apiGetJson()`: gọi API khi phiên đăng nhập là `gh-cli`.
- *      + `GitHubApiClient::getJson()`: gọi REST API trực tiếp khi dùng OAuth token / PAT.
- *      + `GitHubException`: báo lỗi 401 nếu người dùng chưa đăng nhập.
- *
- * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *    - Bước 1: Kiểm tra phiên đăng nhập GitHub.
- *    - Bước 2: Chọn đúng kênh gọi API (`gh api` hoặc `GitHubApiClient::getJson`).
- *    - Bước 3: Lần lượt tải `gitignore/templates` và `licenses?per_page=100` rồi gộp trả về cho giao diện.
- * ============================================================================
- */
+
 
 namespace App\GitHub\Repository;
 
@@ -38,13 +24,7 @@ use App\GitHub\Api\GitHubCliClient;
 final class GetGitHubRepositoryOptions
 {
     /**
-     * Chức năng: Khởi tạo dịch vụ lấy tùy chọn tạo repository (mẫu `.gitignore` và `license`).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$client` (`GitHubApiClient`), `$store` (`GitHubSessionStore`), `$cli` (`?GitHubCliClient`, tùy chọn).
-     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `GetGitHubRepositoryOptions`).
-     * Gọi đến đâu: Khởi tạo mặc định `GitHubApiClient` và `GitHubSessionStore` nếu không truyền vào.
-     * Cách hoạt động:
-     *   - Lưu sẵn các phụ thuộc vào thuộc tính `readonly` để dùng trong hàm `run()`.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để đọc các mẫu bỏ qua tệp và giấy phép mà GitHub cho phép chọn khi tạo kho.
      */
     public function __construct(
         private readonly GitHubApiClient $client = new GitHubApiClient(),
@@ -53,16 +33,16 @@ final class GetGitHubRepositoryOptions
     ) {}
 
     /**
-     * Chức năng: Tải danh sách mẫu `.gitignore` và danh sách giấy phép (`licenses`) chính thức từ GitHub.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Mảng `['gitignores' => list<string>, 'licenses' => list<array<string, mixed>>]`.
-     * Gọi đến đâu: `$this->store->loadToken()`, `$this->store->path()`, `GitHubCliClient::apiGetJson()`,
-     *   `$this->client->getJson()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Kiểm tra người dùng đã đăng nhập chưa qua `loadToken()`; chưa thì ném lỗi 401.
-     *   - Bước 2: Tạo hàm gọi chung `$get` — nếu dùng phiên `gh-cli` thì gọi qua `GitHubCliClient::apiGetJson()`, ngược lại gọi qua `GitHubApiClient::getJson()`.
-     *   - Bước 3: Gọi hai endpoint `gitignore/templates` và `licenses?per_page=100` rồi trả về mảng kết quả.
+     * Làm gì: Đọc các mẫu bỏ qua tệp và giấy phép mà GitHub cho phép chọn khi tạo kho.
+     * Cách làm:
+     * 1. Xác định kho và những thông tin cần xử lý.
+     * 2. Đọc các mẫu bỏ qua tệp và giấy phép mà GitHub cho phép chọn khi tạo kho.
+     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
      */
     public function run(): array
     {

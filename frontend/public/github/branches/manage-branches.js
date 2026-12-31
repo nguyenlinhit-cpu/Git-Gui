@@ -1,34 +1,18 @@
+/**
+ * Làm gì: Hiển thị danh sách nhánh và xử lý thao tác tạo, gộp, đổi tên hoặc xóa nhánh GitHub.
+ * Dùng đến:
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/github/collaborators/manage-collaborators.js: hiển thị người cộng tác, lời mời và các thao tác quản lý quyền trong kho GitHub.
+ * - frontend/public/github/history/read-history.js: hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * - frontend/public/github/issues/issue-view.js: quản lý danh sách công việc GitHub và chuyển giữa màn hình danh sách, chỉnh sửa và chi tiết.
+ * - frontend/public/github/push/push-commits.js: cho người dùng xem trước, chọn tệp và theo dõi việc gửi bản lưu lên GitHub.
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Branches/BranchesController.php: nhận yêu cầu xem, tạo, gộp, đổi tên hoặc xóa nhánh trên GitHub.
+ */
 'use strict';
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (manage-branches.js)
- * ============================================================================
- * - Quản lý toàn bộ nhánh (branch) của một repository ngay trên GitHub: xem
- *   danh sách nhánh, lọc theo tên, tạo nhánh mới, đổi tên nhánh, xóa nhánh,
- *   gộp nhánh (merge) và đặt nhánh mặc định.
- * - Hình dung đơn giản: Giống trang "Branches" trên web GitHub, kèm hộp thoại
- *   xác nhận rõ ràng trước mọi thao tác nhạy cảm (xóa, đổi tên, gộp, đổi mặc định)
- *   và tự động khóa các nút không đủ quyền (nhánh được bảo vệ, nhánh mặc định).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi hàm `resetGitHubBranches()` từ `manage-github.js`, `push-commits.js`,
- *   `collaborators/manage-collaborators.js`, `history/read-history.js`, `issues/issue-view.js`
- *   khi người dùng chuyển sang màn hình khác.
- * - Gọi API backend:
- *   + `GET /api/github/branches?owner=...&repo=...` để lấy danh sách nhánh và quyền ghi/quản trị.
- *   + `POST /api/github/branches/{create|rename|delete|merge|default}` để thực hiện thao tác trên GitHub.
- * - Gọi hàm dùng chung: `branchSearchText()` và `syncGitHubBranchPickers()` (từ `branch-picker.js`),
- *   `openGitHubRepo()` (từ `manage-github.js`), `api()`, `$()`, `showMsg()`, `hideMsg()`, `setStatus()`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Người dùng bấm nút "Quản lý nhánh" (`#github-branch-btn`) khi đang xem repo thuộc quyền sở hữu.
- * 2. File tạo ngữ cảnh `ghBranchContext` rồi gọi `loadGitHubBranches()` để lấy danh sách nhánh
- *    từ GitHub, đồng bộ luôn cho các hộp chọn nhánh khác trên toàn giao diện.
- * 3. Khi người dùng tạo/đổi tên/xóa/gộp/đặt mặc định, thao tác đi qua hộp thoại xác nhận (nếu cần),
- *    gửi API qua `mutateGitHubBranch()`, sau đó tự động tải lại danh sách nhánh mới nhất.
- * ============================================================================
- */
+
 
 // Ngữ cảnh repository đang mở trong màn hình quản lý nhánh ({ owner, repo, branch, branches, defaultBranch, canWrite, canAdmin, loaded }).
 let ghBranchContext = null;
@@ -40,13 +24,12 @@ let ghBranchBusy = false;
 let ghBranchPending = null;
 
 /**
- * Chức năng: Đặt lại toàn bộ trạng thái và ẩn màn hình quản lý nhánh (kể cả hộp thoại xác nhận nếu đang mở).
- * Đầu vào / Đầu ra: Không nhận tham số; xóa `ghBranchContext`, `ghBranchPending`, tăng `ghBranchRequest` và ẩn `#gh-branches-panel`.
- * Gọi đến đâu: Thao tác DOM qua `$()`.
- * Cách hoạt động:
- *   - Bước 1: Tăng `ghBranchRequest` để hủy hiệu lực các request đang bay trên mạng.
- *   - Bước 2: Xóa ngữ cảnh hiện tại và thao tác chờ xác nhận.
- *   - Bước 3: Ẩn bảng quản lý nhánh và đóng hộp thoại `<dialog>` nếu đang mở.
+ * Làm gì: Đóng màn hình nhánh và bỏ dữ liệu của kho trước.
+ * Cách làm:
+ * 1. Xóa ngữ cảnh quản lý nhánh.
+ * 2. Ẩn màn hình và dọn các hộp thoại đang mở.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function resetGitHubBranches() {
     ghBranchRequest++;
@@ -57,13 +40,13 @@ function resetGitHubBranches() {
 }
 
 /**
- * Chức năng: Đồng bộ trạng thái khóa/mở (disabled) của toàn bộ nút bấm, ô nhập và hộp chọn nhánh theo quyền ghi và trạng thái bận hiện tại.
- * Đầu vào / Đầu ra: Không có tham số; cập nhật thuộc tính `disabled` cho các điều khiển trong màn hình quản lý nhánh.
- * Gọi đến đâu: Gọi `syncGitHubBranchPickers()` (từ `branch-picker.js`) và `updateGitHubMergeDirection()`.
- * Cách hoạt động:
- *   - Bước 1: Xác định xem repo hiện tại có cho phép ghi và đã có ít nhất 1 nhánh hay chưa (`writable`).
- *   - Bước 2: Bật/tắt các nút mở form tạo/gộp, nút gửi, các hộp chọn nhánh nguồn/đích và nút trong hộp thoại xác nhận dựa trên `ghBranchBusy` và `writable`.
- *   - Bước 3: Đồng bộ lại giao diện các bộ chọn nhánh tùy chỉnh và cập nhật dòng hướng gộp nhánh.
+ * Làm gì: Cập nhật các nút nhánh theo quyền và thao tác đang chạy.
+ * Cách làm:
+ * 1. Kiểm tra quyền thay đổi kho và trạng thái bận.
+ * 2. Bật hoặc khóa các ô nhập, nút tạo, gộp và thao tác tương ứng.
+ * Dùng đến:
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function syncGitHubBranchControls() {
     const context = ghBranchContext;
@@ -83,13 +66,13 @@ function syncGitHubBranchControls() {
 }
 
 /**
- * Chức năng: Hiển thị câu mô tả chiều gộp nhánh (`nhánh nguồn → nhánh đích`) và chỉ cho phép bấm nút gộp khi hai nhánh khác nhau.
- * Đầu vào / Đầu ra: Không nhận tham số; cập nhật `#gh-branch-merge-direction` và trạng thái `disabled` của `#gh-branch-merge-submit`.
- * Gọi đến đâu: Đọc giá trị từ `#gh-branch-merge-source`, `#gh-branch-merge-target` qua `$()`.
- * Cách hoạt động:
- *   - Bước 1: Đọc tên nhánh nguồn và nhánh đích đang chọn.
- *   - Bước 2: Hiển thị chuỗi "Gộp A → B" hoặc nhắc chọn đủ cả hai nhánh.
- *   - Bước 3: Khóa nút gửi gộp nếu đang bận, không có quyền ghi, thiếu nhánh hoặc nhánh nguồn trùng với nhánh đích.
+ * Làm gì: Hiển thị câu mô tả chiều gộp nhánh (nhánh nguồn → nhánh đích) và chỉ cho phép bấm nút gộp khi hai nhánh khác nhau.
+ * Cách làm:
+ * 1. Đọc tên nhánh nguồn và nhánh đích đang chọn.
+ * 2. Hiển thị chuỗi "Gộp A → B" hoặc nhắc chọn đủ cả hai nhánh.
+ * 3. Khóa nút gửi gộp nếu đang bận, không có quyền ghi, thiếu nhánh hoặc nhánh nguồn trùng với nhánh đích.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function updateGitHubMergeDirection() {
     const source = $('gh-branch-merge-source').value;
@@ -99,15 +82,13 @@ function updateGitHubMergeDirection() {
 }
 
 /**
- * Chức năng: Vẽ danh sách các nhánh của repository (kèm nhãn "Mặc định", "Được bảo vệ" và các nút Đổi tên / Xóa / Đặt làm mặc định).
- * Đầu vào / Đầu ra: Không nhận tham số; dựng lại toàn bộ thẻ `<li>` bên trong `#gh-branches-list` và cập nhật bộ đếm `#gh-branches-summary`.
- * Gọi đến đâu: Gọi `branchSearchText()` (từ `branch-picker.js`) và `confirmGitHubBranchAction()`.
- * Cách hoạt động:
- *   - Bước 1: Kiểm tra có `ghBranchContext` và đã tải xong dữ liệu (`context.loaded`) chưa; xóa danh sách cũ.
- *   - Bước 2: Lọc danh sách nhánh theo từ khóa trong ô `#gh-branches-filter` (không phân biệt hoa/thường và dấu tiếng Việt).
- *   - Bước 3: Với từng nhánh khớp, tạo dòng hiển thị tên nhánh, các huy hiệu ("Mặc định", "Được bảo vệ") và 3 nút thao tác.
- *   - Bước 4: Tính toán ràng buộc quyền cho từng nút (không được xóa nhánh mặc định/bảo vệ; cần quyền admin để đổi mặc định hoặc đổi tên nhánh nhạy cảm) và gán tooltip giải thích lý do khi bị khóa.
- *   - Bước 5: Nếu kết quả lọc rỗng, hiển thị thông báo phù hợp (không khớp từ khóa hoặc repo chưa có nhánh nào).
+ * Làm gì: Hiển thị các nhánh của kho GitHub.
+ * Cách làm:
+ * 1. Dọn danh sách cũ và tạo hàng cho từng nhánh.
+ * 2. Đánh dấu nhánh mặc định, nhánh được bảo vệ và gắn thao tác theo quyền.
+ * Dùng đến:
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function renderGitHubBranchList() {
     const context = ghBranchContext;
@@ -163,16 +144,13 @@ function renderGitHubBranchList() {
 }
 
 /**
- * Chức năng: Gọi API tải danh sách nhánh mới nhất của repository từ GitHub và đồng bộ danh sách này cho mọi hộp chọn nhánh liên quan.
- * Đầu vào / Đầu ra: Không nhận tham số; trả về Promise hoàn tất sau khi cập nhật `ghBranchContext`, các thẻ `<select>` và giao diện danh sách nhánh.
- * Gọi đến đâu: Gọi API `GET /api/github/branches` qua `api()`, gọi `syncGitHubBranchControls()`, `renderGitHubBranchList()`, `hideMsg()`, `showMsg()`.
- * Cách hoạt động:
- *   - Bước 1: Kiểm tra ngữ cảnh tồn tại và không đang bận; tăng `ghBranchRequest` để đánh dấu phiên tải hiện tại.
- *   - Bước 2: Tạm tắt quyền ghi trong lúc tải, hiển thị dòng "Đang tải nhánh từ GitHub…".
- *   - Bước 3: Gọi `/api/github/branches`; nếu người dùng đã chuyển repo hoặc có yêu cầu mới hơn thì bỏ qua kết quả cũ.
- *   - Bước 4: Cập nhật `ghBranchContext` và `ghActiveRepo.branch` (nếu nhánh cũ không còn tồn tại thì rơi về nhánh mặc định hoặc nhánh đầu tiên).
- *   - Bước 5: Cập nhật tùy chọn cho cả 5 thẻ `<select>` nhánh trên giao diện, tự động chọn nhánh nguồn khác nhánh đích nếu repo có từ 2 nhánh trở lên.
- *   - Bước 6: Vẽ danh sách nhánh; nếu tài khoản chỉ có quyền xem (hoặc repo bị archive) thì hiện cảnh báo; nếu lỗi thì hiện thông báo lỗi.
+ * Làm gì: Tải danh sách nhánh của kho GitHub đang xem.
+ * Cách làm:
+ * 1. Ghi nhận lần tải và hiện trạng thái đang chờ.
+ * 2. Nhận dữ liệu, bỏ phản hồi cũ rồi cập nhật danh sách và bộ chọn; báo lỗi nếu thất bại.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Branches/BranchesController.php: nhận yêu cầu xem, tạo, gộp, đổi tên hoặc xóa nhánh trên GitHub.
  */
 async function loadGitHubBranches() {
     const context = ghBranchContext;
@@ -220,16 +198,14 @@ async function loadGitHubBranches() {
 }
 
 /**
- * Chức năng: Mở hộp thoại modal yêu cầu người dùng xác nhận trước khi đổi tên, xóa, gộp nhánh hoặc đổi nhánh mặc định.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `action` (`'rename' | 'delete' | 'merge' | 'default'`), `payload` (dữ liệu nhánh cần xử lý, ví dụ `{ name }` hoặc `{ source, target }`).
- *   - Đầu ra: Lưu thao tác vào `ghBranchPending` và mở `<dialog id="gh-branch-dialog">`.
- * Gọi đến đâu: Thao tác DOM qua `$()` và gọi `hideMsg()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu không có quyền ghi hoặc đang xử lý một thao tác khác.
- *   - Bước 2: Lưu lại ngữ cảnh, loại hành động và dữ liệu vào `ghBranchPending`.
- *   - Bước 3: Điền tiêu đề, nội dung xác nhận, màu nút xác nhận (đỏ nếu là thao tác xóa) và chỉ hiện ô nhập tên mới khi hành động là `'rename'`.
- *   - Bước 4: Mở hộp thoại modal và tự động đặt con trỏ vào ô nhập tên nếu đang đổi tên nhánh.
+ * Làm gì: Mở hộp thoại modal yêu cầu người dùng xác nhận trước khi đổi tên, xóa, gộp nhánh hoặc đổi nhánh mặc định.
+ * Cách làm:
+ * 1. Bỏ qua nếu không có quyền ghi hoặc đang xử lý một thao tác khác.
+ * 2. Lưu lại ngữ cảnh, loại hành động và dữ liệu vào thông tin cần.
+ * 3. Điền tiêu đề, nội dung xác nhận, màu nút xác nhận (đỏ nếu là thao tác xóa) và chỉ hiện ô nhập tên mới khi hành động là 'rename'.
+ * 4. Mở hộp thoại modal và tự động đặt con trỏ vào ô nhập tên nếu đang đổi tên nhánh.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function confirmGitHubBranchAction(action, payload) {
     const context = ghBranchContext;
@@ -252,17 +228,12 @@ function confirmGitHubBranchAction(action, payload) {
 }
 
 /**
- * Chức năng: Gửi yêu cầu thay đổi nhánh (tạo, đổi tên, xóa, gộp, đặt mặc định) lên API backend rồi tải lại danh sách nhánh mới nhất.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `action` (tên hành động), `payload` (tham số nhánh), `context` (ngữ cảnh repo tại thời điểm bấm), `dialog` (true nếu gọi từ hộp thoại xác nhận).
- *   - Đầu ra: Promise hoàn tất sau khi cập nhật trạng thái, hiện thông báo kết quả/lỗi và tải lại danh sách nhánh.
- * Gọi đến đâu: Gọi API `POST /api/github/branches/{action}` qua `api()`, gọi `syncGitHubBranchControls()`, `renderGitHubBranchList()`, `loadGitHubBranches()`, `showMsg()`, `hideMsg()`, `setStatus()`.
- * Cách hoạt động:
- *   - Bước 1: Kiểm tra không đang bận, đúng ngữ cảnh hiện tại và có quyền ghi; bật cờ `ghBranchBusy = true` để khóa các điều khiển.
- *   - Bước 2: Gửi yêu cầu tới `/api/github/branches/<action>` kèm `owner`, `repo` và `payload`.
- *   - Bước 3: Nếu đổi tên hoặc xóa đúng nhánh đang đứng, cập nhật `context.branch` sang tên mới hoặc nhánh mặc định.
- *   - Bước 4: Tạo thông báo kết quả thân thiện, đóng hộp thoại (nếu `dialog = true`), xóa trắng ô nhập tên mới (nếu là tạo nhánh), rồi gọi `loadGitHubBranches()` để đồng bộ lại.
- *   - Bước 5: Nếu lỗi, hiện lỗi ở hộp thoại (nếu mở từ hộp thoại) hoặc trên bảng chính; khối `finally` luôn mở khóa lại giao diện.
+ * Làm gì: Thực hiện một thay đổi nhánh rồi cập nhật màn hình.
+ * Cách làm:
+ * 1. Khóa thao tác lặp và gửi nội dung thay đổi lên máy chủ.
+ * 2. Tải lại danh sách khi thành công hoặc hiện lỗi, sau đó mở lại các nút.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 async function mutateGitHubBranch(action, payload, context, dialog = false) {
     if (ghBranchBusy || context !== ghBranchContext || !context.canWrite) return;

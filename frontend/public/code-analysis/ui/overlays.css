@@ -1,23 +1,7 @@
-/*
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Định dạng 4 lớp giao diện phụ trợ nổi phía trên sơ đồ:
- *   1. Menu thả xuống chọn định dạng xuất sơ đồ (`.export-menu`, `.export-dropdown`).
- *   2. Khung bản đồ thu nhỏ ở góc dưới phải (`.minimap-wrap`, `#minimapCanvas`).
- *   3. Màn phủ toàn màn hình viền nét đứt khi kéo-thả thư mục vào trình duyệt (`.drop-overlay`).
- *   4. Thanh thông báo ngắn (`.toast`) hiện mượt ở cạnh dưới rồi tự ẩn.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được nạp bởi `./index.html`, dùng các biến CSS từ `./base.css`.
- * - Các class bật/tắt trạng thái (`.open`, `.active`, `.show`) được điều khiển
- *   trực tiếp bởi `./main.js`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * - Tất cả lớp phủ dùng `z-index` phân tầng rõ ràng (Minimap 15 < Dropdown/Toast 30
- *   < Drop Overlay 40) và tắt `pointer-events` cho toast/drop-overlay để không cản
- *   trở thao tác kéo-thả chuột bên dưới.
- * ==============================================================================
+/**
+ * Làm gì: Định dạng bảng chú giải, chọn kiểu bố trí và các lớp thông báo trên sơ đồ.
  */
+
 /* Export dropdown, minimap, drag-drop overlay, and toast notifications */
 
 /* --- Menu thả xuống chọn định dạng Xuất sơ đồ (HTML / Web 3 file / PNG) --- */

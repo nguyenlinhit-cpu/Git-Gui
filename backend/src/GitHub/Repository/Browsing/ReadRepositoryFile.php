@@ -1,4 +1,12 @@
 <?php
+/**
+ * Làm gì: Đọc một tệp GitHub và ngăn hiển thị tệp quá lớn hoặc nội dung không phải văn bản.
+ * Dùng đến:
+ * - backend/src/GitHub/Repository/RepositoryInput.php: kiểm tra tên kho, nhánh, đường dẫn và tạo tên thư mục phù hợp trên máy.
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+ */
+
 
 declare(strict_types=1);
 
@@ -13,10 +21,24 @@ final class ReadRepositoryFile
 {
     private const MAX_FILE_BYTES = 1_048_576;
 
+    /**
+     * Làm gì: Chuẩn bị nơi đọc GitHub và giữ thông tin đăng nhập cần.
+     */
     public function __construct(private readonly RepositoryGateway $gateway)
     {
     }
 
+    /**
+     * Làm gì: Đọc một tệp GitHub để hiển thị nội dung văn bản.
+     * Cách làm:
+     * 1. Kiểm tra tên kho, đường dẫn, nhánh và tài khoản đang.
+     * 2. Đọc tệp, từ chối thư mục hoặc tệp lớn hơn 1 MB và giải mã nội dung nếu cần.
+     * 3. Nhận biết nội dung không phải văn bản để không hiển thị thành chữ rác.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/RepositoryInput.php: kiểm tra tên kho, nhánh, đường dẫn và tạo tên thư mục phù hợp trên máy.
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+     */
     public function run(string $owner, string $repo, string $path, ?string $ref = null): array
     {
         $owner = RepositoryInput::validateSegment($owner, 'owner');

@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Chuẩn bị mã nguồn, PHP, Git và công cụ cần dùng trước khi đóng gói Electron.
+ */
 'use strict';
 
 const fs = require('node:fs');
@@ -9,6 +12,12 @@ const repoRoot = path.resolve(electronRoot, '..');
 const nixRuntimeDir = path.join(repoRoot, 'dist', 'git-gui-nix', 'libexec', 'git-gui', 'runtime');
 const nixVendorDir = path.join(repoRoot, 'dist', 'git-gui-nix', 'libexec', 'git-gui', 'app', 'vendor');
 
+/**
+ * Làm gì: Tìm một chương trình trong các thư mục hệ thống đã khai báo.
+ * Cách làm:
+ * 1. Đọc danh sách nơi có thể chứa chương trình.
+ * 2. Tìm theo tên và dùng vị trí tồn tại đầu tiên.
+ */
 function which(binary) {
   const dirs = String(process.env.PATH || '').split(path.delimiter).filter(Boolean);
   for (const dir of dirs) {
@@ -20,6 +29,12 @@ function which(binary) {
   return null;
 }
 
+/**
+ * Làm gì: Sao chép tệp chạy vào bộ công cụ đi kèm.
+ * Cách làm:
+ * 1. Tạo thư mục nhận nếu chưa có và tìm tệp gốc cần sao chép.
+ * 2. Sao chép tệp rồi cấp quyền chạy cho bản đi kèm.
+ */
 function copyExecutable(src, dest) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const realSrc = fs.realpathSync(src);
@@ -27,11 +42,20 @@ function copyExecutable(src, dest) {
   fs.chmodSync(dest, 0o755);
 }
 
+/**
+ * Làm gì: Sao chép cả thư mục cùng các phần bên trong sang nơi chuẩn bị đóng gói.
+ */
 function copyTree(src, dest) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.cpSync(src, dest, { recursive: true, dereference: true });
 }
 
+/**
+ * Làm gì: Cho phép cập nhật các tệp vừa sao chép vào nơi đóng gói.
+ * Cách làm:
+ * 1. Bỏ qua liên kết dẫn sang nơi khác để không sửa quyền tệp ngoài gói.
+ * 2. Thêm quyền ghi của người sở hữu và đi tiếp vào các thư mục con.
+ */
 function makeWritableRecursive(targetPath) {
   const stat = fs.lstatSync(targetPath);
   if (stat.isSymbolicLink()) return;
@@ -43,6 +67,13 @@ function makeWritableRecursive(targetPath) {
   }
 }
 
+/**
+ * Làm gì: Chuẩn bị mã nguồn và phần hỗ trợ PHP để đưa vào gói Electron.
+ * Cách làm:
+ * 1. Sao chép những phần mã nguồn, cấu hình và giấy phép cần.
+ * 2. Ưu tiên tạo bộ nạp PHP bằng Composer nếu có công cụ này.
+ * 3. Nếu không có Composer thì dùng bộ nạp đã có từ gói Nix hoặc mã nguồn; thiếu thì báo lỗi.
+ */
 function stageApp(appStage) {
   const copies = [
     ['backend/src', 'backend/src'],
@@ -85,6 +116,13 @@ function stageApp(appStage) {
   throw new Error('Không tìm thấy composer hoặc vendor/autoload.php để đóng gói backend PHP.');
 }
 
+/**
+ * Làm gì: Chuẩn bị PHP, Git và các công cụ đi kèm Electron.
+ * Cách làm:
+ * 1. Tìm PHP phù hợp, sao chép và kiểm tra phiên bản.
+ * 2. Chuẩn bị cài đặt PHP riêng cho bản đóng gói.
+ * 3. Sao chép Git cùng phần hỗ trợ và thêm gh hoặc hộp chọn thư mục nếu tìm được.
+ */
 function stageRuntimeFiles(runtimeStage) {
   const phpSource = process.env.PHP_EXECUTABLE
     || which('php')
@@ -148,6 +186,13 @@ function stageRuntimeFiles(runtimeStage) {
   return { phpDest, phpIniDest };
 }
 
+/**
+ * Làm gì: Dựng bộ mã nguồn và công cụ sạch cho lần đóng gói hiện tại.
+ * Cách làm:
+ * 1. Dọn nơi chuẩn bị của lần trước và tạo các thư mục cần.
+ * 2. Sao chép mã nguồn, PHP và công cụ đi kèm.
+ * 3. Kiểm tra PHP nạp được mã nguồn cùng phần kiểm tra dữ liệu và kết nối mạng.
+ */
 function stageRuntime() {
   const stageRoot = path.join(electronRoot, 'stage');
   const appStage = path.join(stageRoot, 'app');

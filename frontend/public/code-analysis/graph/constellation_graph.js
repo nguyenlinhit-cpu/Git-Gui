@@ -1,29 +1,12 @@
 /**
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Bộ điều khiển tương tác trung tâm của sơ đồ Chòm sao Mã nguồn (`ConstellationGraph`).
- * - Giống như "bộ não điều khiển bản đồ Google Maps": quản lý ống kính camera (di chuyển,
- *   phóng to/thu nhỏ, căn giữa mượt mà), lắng nghe thao tác chuột/bàn phím/minimap, chạy
- *   vật lý chống chồng lấn giữa các nút và điều phối khung hình vẽ lại khi cần.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được khởi tạo và điều khiển bởi `./main.js`.
- * - Gọi tới 4 dịch vụ chuyên trách:
- *   + `./compute_layout_service.js`: `initializeHierarchicalLayout` (xếp tọa độ ban đầu)
- *     và `computeNestedHulls` (tính đường viền bao bọc từng cụm thư mục).
- *   + `./step_physics_service.js`: `stepClusterPhysics` (mô phỏng lực đẩy/kéo để các nút dàn đều).
- *   + `./render_canvas_service.js`: `renderConstellationCanvas` (vẽ sơ đồ lên Canvas chính).
- *   + `./render_minimap_service.js`: `renderMinimap` (vẽ bản đồ thu nhỏ ở góc phải dưới).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Nhận đồ thị thô qua `setGraph()`, lập bản đồ tra cứu nhanh (`nodeMap`, `folderMap`,
- *    danh sách gọi đi/được gọi), xếp vị trí ban đầu và chạy mô phỏng vật lý ổn định bố cục.
- * 2. Vòng lặp khung hình (`_loop`) chỉ chạy khi có chuyển động (camera đang trượt, vật lý đang
- *    giảm dần, hoặc có yêu cầu vẽ lại `dirty`) để tiết kiệm CPU/pin.
- * 3. Khi người dùng kéo, cuộn, click, double-click hoặc bấm phím tắt, controller cập nhật
- *    camera / nút được chọn / nút đang kéo rồi gọi vẽ lại cả Canvas chính lẫn Minimap.
- * ==============================================================================
+ * Làm gì: Điều khiển việc chọn, kéo, phóng to và vẽ lại sơ đồ mã nguồn.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/compute_layout_service.js: xếp các tệp và thư mục thành cụm trên sơ đồ để dễ quan sát.
+ * - frontend/public/code-analysis/graph/step_physics_service.js: điều chỉnh vị trí các điểm để các cụm trên sơ đồ ít chồng lên nhau.
+ * - frontend/public/code-analysis/graph/render_canvas_service.js: vẽ nền, vùng thư mục, đường nối và nhãn của sơ đồ lên màn hình.
+ * - frontend/public/code-analysis/graph/render_minimap_service.js: vẽ bản đồ thu nhỏ để người dùng biết đang xem phần nào của sơ đồ.
  */
+
 // Interactive constellation graph controller: manages camera, pointer events, and animation loop.
 
 import { initializeHierarchicalLayout, computeNestedHulls } from './compute_layout_service.js';
@@ -35,18 +18,15 @@ import { renderMinimap } from './render_minimap_service.js';
 const MAX_PHYSICS_NODES = 500;
 
 /**
- * Chức năng: Tính tỉ lệ mật độ điểm ảnh (DPR) để nét vẽ trên Canvas sắc nét trên màn hình Retina/HiDPI.
- * Đầu vào / Đầu ra: không có tham số -> trả về số thực trong khoảng `[2, 3]`.
- * Gọi đến đâu: đọc `window.devicePixelRatio`.
- * Cách hoạt động: lấy giá trị tối thiểu là 2 (để nét chữ mịn ngay cả trên màn thường) và trần là 3 (tránh tốn RAM GPU).
+ * Làm gì: Chọn độ nét đủ rõ cho sơ đồ nhưng giới hạn để tránh tốn quá nhiều bộ nhớ.
  */
 const canvasPixelRatio = () => Math.min(3, Math.max(window.devicePixelRatio || 1, 2));
 
 /**
- * Chức năng: Gắn thêm 2 bảng tra cứu siêu nhanh (`folderMap` và `nodeMap`) vào đối tượng đồ thị thô.
- * Đầu vào / Đầu ra: nhận `rawGraph` (có mảng `folders` và `nodes`) -> trả về bản sao đồ thị kèm `Map`.
- * Gọi đến đâu: dùng `Map` chuẩn của JavaScript.
- * Cách hoạt động: chuyển mảng `folders` và `nodes` sang dạng `Map<id, object>` để tìm kiếm tức thì (O(1)) thay vì duyệt mảng.
+ * Làm gì: Chuẩn bị bảng tra cứu tệp và thư mục cho sơ đồ.
+ * Cách làm:
+ * 1. Gom các thư mục và các nút theo mã nhận diện riêng.
+ * 2. Gắn hai bảng tra cứu vào dữ liệu sơ đồ để tìm nhanh khi tương tác.
  */
 function hydrateGraph(rawGraph) {
   const folderMap = new Map(rawGraph.folders.map(f => [f.id, f]));
@@ -55,14 +35,11 @@ function hydrateGraph(rawGraph) {
 }
 
 /**
- * Chức năng: Kiểm tra một điểm `(x, y)` có nằm bên trong một đa giác khép kín (đường viền thư mục) hay không.
- * Đầu vào / Đầu ra:
- * - Nhận: tọa độ thế giới `x`, `y` và mảng đỉnh `poly` (`[{x, y}, ...]`).
- * - Trả về: `true` nếu điểm nằm trong đa giác, `false` nếu nằm ngoài.
- * Gọi đến đâu: chỉ dùng phép toán hình học cơ bản (thuật toán Ray-Casting).
- * Cách hoạt động:
- * - Bắn một tia ngang sang phải từ điểm `(x, y)` và đếm số cạnh đa giác bị tia đó cắt qua.
- * - Mỗi lần cắt sẽ đảo trạng thái `inside`: cắt lẻ lần là nằm trong, chẵn lần là nằm ngoài.
+ * Làm gì: Kiểm tra một điểm (x, y) có nằm bên trong một đa giác khép kín (đường viền thư mục) hay không.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Kiểm tra một điểm (x, y) có nằm bên trong một đa giác khép kín (đường viền thư mục) hay không.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
  */
 function pointInPolygon(x, y, poly) {
   let inside = false;
@@ -78,14 +55,10 @@ function pointInPolygon(x, y, poly) {
 
 export class ConstellationGraph {
   /**
-   * Chức năng: Khởi tạo bộ điều khiển sơ đồ với Canvas chính, Canvas minimap và các hàm phản hồi.
-   * Đầu vào / Đầu ra:
-   * - Nhận: `canvas` (Canvas chính), `minimapCanvas` (Canvas góc dưới phải), `callbacks` (vd `{ onSelect }`).
-   * - Trả về: thực thể `ConstellationGraph` đã sẵn sàng nhận dữ liệu và lắng nghe tương tác.
-   * Gọi đến đâu: gọi `canvasPixelRatio`, `this._bindEvents`, `this.resize`, `this._scheduleFrame`.
-   * Cách hoạt động:
-   * - Bước 1: Lấy ngữ cảnh vẽ 2D (`ctx`, `mctx`) và khởi tạo toàn bộ biến trạng thái (camera, tùy chọn lọc, kéo-thả).
-   * - Bước 2: Gắn sự kiện chuột/bàn phím/cửa sổ, căn kích thước Canvas ban đầu và lên lịch vẽ khung đầu tiên.
+   * Làm gì: Chuẩn bị bộ điều khiển sơ đồ với Canvas chính, Canvas minimap và các hàm phản hồi.
+   * Cách làm:
+   * 1. Lấy ngữ cảnh vẽ 2D (ctx, mctx) và chuẩn bị toàn bộ biến trạng thái (camera, tùy chọn lọc, kéo-thả).
+   * 2. Gắn sự kiện chuột/bàn phím/cửa sổ, căn kích thước Canvas ban đầu và lên lịch vẽ khung đầu tiên.
    */
   constructor(canvas, minimapCanvas, callbacks = {}) {
     this.canvas = canvas;
@@ -134,18 +107,13 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Nạp một đồ thị dự án mới, tính vị trí bố cục, chạy ổn định vật lý, vẽ viền cụm và căn vừa khung hình.
-   * Đầu vào / Đầu ra:
-   * - Nhận: `rawGraph` (dữ liệu đồ thị từ backend).
-   * - Trả về: `this.graph` (đồ thị đã gắn `folderMap`, `nodeMap` và tọa độ x/y).
-   * Gọi đến đâu: gọi `hydrateGraph`, `initializeHierarchicalLayout`, `this._applyFilters`,
-   *   `stepClusterPhysics`, `computeNestedHulls`, `this.fitToView`, `this._invalidate`.
-   * Cách hoạt động:
-   * - Bước 1: Tạo bảng tra cứu nút/thư mục và sắp xếp danh sách thư mục từ sâu nhất ra ngoài (để click trúng thư mục con trước).
-   * - Bước 2: Xây 2 bảng kề `adjOut` (gọi đi) và `adjIn` (được gọi) từ các cạnh `dependency`.
-   * - Bước 3: Xếp tọa độ phân cấp ban đầu rồi áp dụng bộ lọc ẩn/hiện.
-   * - Bước 4: Nếu số nút <= 500, chạy trước 140 nhịp vật lý để các cụm tự tách nhau gọn gàng.
-   * - Bước 5: Tính đường viền bọc từng cụm thư mục, đưa toàn bộ sơ đồ vào giữa màn hình và yêu cầu vẽ lại.
+   * Làm gì: Thay sơ đồ đang xem bằng dữ liệu mới.
+   * Cách làm:
+   * 1. Chuẩn bị bảng tra cứu và xóa lựa chọn của sơ đồ trước.
+   * 2. Lập các quan hệ gọi đi, gọi đến rồi tính bố trí và áp dụng bộ lọc.
+   * Dùng đến:
+   * - frontend/public/code-analysis/graph/compute_layout_service.js: xếp các tệp và thư mục thành cụm trên sơ đồ để dễ quan sát.
+   * - frontend/public/code-analysis/graph/step_physics_service.js: điều chỉnh vị trí các điểm để các cụm trên sơ đồ ít chồng lên nhau.
    */
   setGraph(rawGraph) {
     this.graph = hydrateGraph(rawGraph);
@@ -192,13 +160,12 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Cập nhật cờ ẩn (`_hidden`) và cờ khớp tìm kiếm (`_matched`) cho mọi nút theo bộ lọc hiện hành.
-   * Đầu vào / Đầu ra: nhận `updateHulls` (có tính lại viền bao thư mục hay không, mặc định `true`) -> không trả về.
-   * Gọi đến đâu: gọi `computeNestedHulls` (`compute_layout_service.js`) và `this._invalidate`.
-   * Cách hoạt động:
-   * - Bước 1: Với từng nút, lần ngược lên các thư mục cha xem có thư mục nào đang bị thu gọn (`collapsedFolders`) không.
-   * - Bước 2: Với file/API/DB, ẩn nút nếu cha bị thu gọn hoặc ngôn ngữ của nó đang bị tắt; kiểm tra khớp từ khóa tìm kiếm.
-   * - Bước 3: Tính lại đường viền thư mục nếu cần và đánh dấu cần vẽ lại khung hình.
+   * Làm gì: Cập nhật những nút được hiện và những nút khớp tìm kiếm.
+   * Cách làm:
+   * 1. Xét thư mục đang đóng và các loại tệp người dùng cho phép hiện.
+   * 2. Đánh dấu kết quả tìm kiếm, cập nhật đường bao nếu cần và yêu cầu vẽ lại.
+   * Dùng đến:
+   * - frontend/public/code-analysis/graph/compute_layout_service.js: xếp các tệp và thư mục thành cụm trên sơ đồ để dễ quan sát.
    */
   _applyFilters(updateHulls = true) {
     if (!this.graph) return;
@@ -224,10 +191,7 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Gộp một phần tùy chọn hiển thị mới (như từ khóa tìm kiếm, bật/tắt đường nối...) vào `this.options`.
-   * Đầu vào / Đầu ra: nhận `partial` (đối tượng chứa các khóa tùy chọn cần đổi) -> không trả về.
-   * Gọi đến đâu: gọi `Object.assign` và `this._applyFilters`.
-   * Cách hoạt động: cập nhật `this.options` rồi chỉ tính lại đường viền thư mục khi bộ lọc ngôn ngữ hoặc thu gọn thư mục thay đổi.
+   * Làm gì: Gộp một phần tùy chọn hiển thị mới (như từ khóa tìm kiếm, bật/tắt đường nối...) vào this.options.
    */
   setOptions(partial) {
     Object.assign(this.options, partial);
@@ -235,10 +199,11 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Đánh dấu một thư mục là đang thu gọn (ẩn toàn bộ bên trong) hoặc mở rộng lại.
-   * Đầu vào / Đầu ra: nhận `folderId` (ID thư mục) và `collapsed` (`true` = thu gọn, `false` = mở) -> không trả về.
-   * Gọi đến đâu: thao tác trên `this.options.collapsedFolders` và gọi `this._applyFilters`.
-   * Cách hoạt động: thêm hoặc xóa `folderId` khỏi tập `collapsedFolders` rồi lọc và vẽ lại sơ đồ.
+   * Làm gì: Đánh dấu một thư mục là đang thu gọn (ẩn toàn bộ bên trong) hoặc mở rộng lại.
+   * Cách làm:
+   * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+   * 2. Đánh dấu một thư mục là đang thu gọn (ẩn toàn bộ bên trong) hoặc mở rộng lại.
+   * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
    */
   setFolderCollapsed(folderId, collapsed) {
     if (collapsed) this.options.collapsedFolders.add(folderId);
@@ -247,10 +212,7 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Làm nổi bật riêng một đường liên kết cụ thể (thường dùng khi rê chuột vào danh sách liên kết trong Inspector).
-   * Đầu vào / Đầu ra: nhận `sourceId`, `targetId` (truyền `null` để tắt nổi bật) -> không trả về.
-   * Gọi đến đâu: gọi `this._invalidate`.
-   * Cách hoạt động: lưu cặp `{ source, target }` vào `this.focusedEdge` rồi yêu cầu vẽ lại Canvas.
+   * Làm gì: Làm nổi bật riêng một đường liên kết cụ thể (thường dùng khi rê chuột vào danh sách liên kết trong Inspector).
    */
   setFocusedEdge(sourceId, targetId) {
     this.focusedEdge = (sourceId && targetId) ? { source: sourceId, target: targetId } : null;
@@ -258,10 +220,11 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Bật hoặc tắt hiển thị tất cả các nút thuộc một ngôn ngữ lập trình nhất định.
-   * Đầu vào / Đầu ra: nhận `lang` (vd `'php'`, `'js'`) -> không trả về.
-   * Gọi đến đâu: thao tác trên `this.options.enabledLangs` và gọi `this._applyFilters`.
-   * Cách hoạt động: nếu ngôn ngữ đang bật thì tắt đi, đang tắt thì bật lại, sau đó lọc và vẽ lại sơ đồ.
+   * Làm gì: Bật hoặc tắt hiển thị tất cả các nút thuộc một ngôn ngữ lập trình nhất định.
+   * Cách làm:
+   * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+   * 2. Bật hoặc tắt hiển thị tất cả các nút thuộc một ngôn ngữ lập trình nhất định.
+   * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
    */
   toggleLanguage(lang) {
     if (this.options.enabledLangs.has(lang)) this.options.enabledLangs.delete(lang);
@@ -270,13 +233,10 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Đưa ống kính camera trượt mượt tới vừa khít một cụm thư mục (hoặc quay lại toàn cảnh nếu `folderId` rỗng).
-   * Đầu vào / Đầu ra: nhận `folderId` (ID thư mục hoặc `null`) -> không trả về.
-   * Gọi đến đâu: gọi `this.fitToView`, `this._animateCameraToBounds`.
-   * Cách hoạt động:
-   * - Bước 1: Nếu không truyền `folderId`, thu toàn bộ sơ đồ vào vừa màn hình.
-   * - Bước 2: Lấy đa giác bao bọc (`hull`) của thư mục; nếu thư mục rỗng chưa có viền thì lấy khung quanh tâm nút thư mục.
-   * - Bước 3: Tính khung chữ nhật bao quanh (`minX..maxY`) và trượt camera tới khung đó.
+   * Làm gì: Đưa thư mục được chọn vào giữa vùng nhìn.
+   * Cách làm:
+   * 1. Tìm đường bao thư mục; nếu chưa có thì dùng vị trí nút thư mục.
+   * 2. Dịch và phóng vùng nhìn để bao trọn thư mục; chọn gốc thì nhìn toàn sơ đồ.
    */
   focusFolder(folderId) {
     if (!this.graph) return;
@@ -297,13 +257,10 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Chọn một nút theo ID, báo ra ngoài để mở bảng Inspector và trượt camera tới giữa nút đó.
-   * Đầu vào / Đầu ra: nhận `nodeId` (ID nút), `opts` (tùy chọn bổ sung như dòng code cần cuộn tới) -> không trả về.
-   * Gọi đến đâu: gọi `this.callbacks.onSelect`, `this._animateCameraToBounds`, `this._invalidate`.
-   * Cách hoạt động:
-   * - Bước 1: Tra tìm nút trong `nodeMap`; nếu không tồn tại thì dừng.
-   * - Bước 2: Đặt `selectedNode`, xóa cạnh nổi bật cũ và gọi callback `onSelect`.
-   * - Bước 3: Di chuyển camera mượt tới vùng 440x360 quanh nút và vẽ lại.
+   * Làm gì: Chọn một nút và đưa nút đó vào vùng nhìn.
+   * Cách làm:
+   * 1. Tìm nút theo mã nhận diện và cập nhật lựa chọn.
+   * 2. Báo cho bảng chi tiết rồi dịch vùng nhìn và vẽ lại.
    */
   selectNodeById(nodeId, opts = {}) {
     if (!this.graph) return;
@@ -316,6 +273,13 @@ export class ConstellationGraph {
     this._invalidate();
   }
 
+  /**
+   * Làm gì: Báo phần đang được chọn sau khi thao tác chuột hiện tại đã kết thúc.
+   * Cách làm:
+   * 1. Ghi nhớ điểm, sơ đồ và lượt chọn hiện tại.
+   * 2. Hẹn dựng bảng chi tiết ở khung hình sau để không giữ thao tác chuột.
+   * 3. Chỉ dùng kết quả nếu người dùng chưa chọn điểm khác hoặc đổi sơ đồ.
+   */
   _notifySelection(opts) {
     const node = this.selectedNode;
     const graph = this.graph;
@@ -329,13 +293,10 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Tự động tính phạm vi toàn bộ sơ đồ và thu phóng camera sao cho mọi thứ nằm gọn trong màn hình.
-   * Đầu vào / Đầu ra: nhận `animate` (`true` = trượt mượt, `false` = nhảy tức thì) -> không trả về.
-   * Gọi đến đâu: gọi `this._animateCameraToBounds`.
-   * Cách hoạt động:
-   * - Bước 1: Duyệt tất cả các đỉnh viền thư mục (`hulls`) để tìm biên nhỏ nhất và lớn nhất (`minX..maxY`).
-   * - Bước 2: Nếu chưa có viền nào (dự phòng), duyệt trực tiếp tọa độ tất cả các nút.
-   * - Bước 3: Nới thêm lề 60 đơn vị mỗi phía rồi đưa camera tới khung đó.
+   * Làm gì: Thu phóng để nhìn trọn sơ đồ.
+   * Cách làm:
+   * 1. Tìm giới hạn ngoài của các đường bao; nếu chưa có thì dùng vị trí các nút.
+   * 2. Thêm khoảng trống quanh giới hạn rồi cập nhật vùng nhìn.
    */
   fitToView(animate = true) {
     if (!this.graph || this.graph.nodes.length === 0) return;
@@ -356,14 +317,11 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Phóng to hoặc thu nhỏ sơ đồ lấy đúng vị trí con trỏ `(sx, sy)` làm tâm neo
-   *   (để điểm dưới con trỏ chuột đứng yên khi lăn bánh xe).
-   * Đầu vào / Đầu ra: nhận tọa độ màn hình `sx`, `sy` và hệ số zoom `factor` (>1 phóng to, <1 thu nhỏ).
-   * Gọi đến đâu: gọi `this._invalidate`.
-   * Cách hoạt động:
-   * - Bước 1: Hủy hiệu ứng trượt camera tự động nếu đang chạy và giới hạn mức zoom trong `[0.14, 3.5]`.
-   * - Bước 2: Dịch `camera.x/y` theo tỉ lệ thay đổi zoom sao cho điểm `(sx, sy)` giữ nguyên vị trí thế giới.
-   * - Bước 3: Yêu cầu vẽ lại Canvas.
+   * Làm gì: Phóng to hoặc thu nhỏ sơ đồ lấy đúng vị trí con trỏ (sx, sy) làm tâm neo (để điểm dưới con trỏ chuột đứng yên khi lăn bánh xe).
+   * Cách làm:
+   * 1. Hủy hiệu ứng trượt camera tự động nếu đang chạy và giới hạn mức zoom trong [0.14, 3.5].
+   * 2. Dịch camera.x/y theo tỉ lệ thay đổi zoom sao cho điểm (sx, sy) giữ nguyên vị trí thế giới.
+   * 3. Yêu cầu vẽ lại Canvas.
    */
   _zoomAt(sx, sy, factor) {
     this.targetCamera = null;
@@ -377,10 +335,11 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Chụp hình ảnh khung sơ đồ hiện tại trên Canvas và tải xuống thành file ảnh `.png`.
-   * Đầu vào / Đầu ra: không có tham số -> kích hoạt trình duyệt tải file `<ten-du-an>-constellation.png`.
-   * Gọi đến đâu: gọi `this.canvas.toDataURL('image/png')` và tạo thẻ `<a>` ẩn để tải.
-   * Cách hoạt động: xuất dữ liệu ảnh dạng Data URL từ Canvas chính, gắn tên file rồi giả lập click tải về.
+   * Làm gì: Chụp hình ảnh khung sơ đồ hiện tại trên Canvas và tải xuống thành tệp ảnh.png.
+   * Cách làm:
+   * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+   * 2. Chụp hình ảnh khung sơ đồ hiện tại trên Canvas và tải xuống thành tệp ảnh.png.
+   * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
    */
   exportPNG() {
     const a = document.createElement('a');
@@ -390,10 +349,11 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Đồng bộ độ phân giải thật (pixel) của Canvas chính và Minimap theo kích thước khung hiển thị hiện tại.
-   * Đầu vào / Đầu ra: không có tham số -> cập nhật `width`, `height`, `mWidth`, `mHeight`, `dpr` và vẽ lại.
-   * Gọi đến đâu: gọi `canvasPixelRatio` và `this._invalidate`.
-   * Cách hoạt động: đo kích thước CSS của 2 thẻ `<canvas>`, nhân với `dpr` để gán làm độ phân giải vẽ sắc nét, rồi vẽ lại.
+   * Làm gì: Đồng bộ độ phân giải thật (pixel) của Canvas chính và Minimap theo kích thước khung hiển thị hiện tại.
+   * Cách làm:
+   * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+   * 2. Đồng bộ độ phân giải thật (pixel) của Canvas chính và Minimap theo kích thước khung hiển thị hiện tại.
+   * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
    */
   resize() {
     this.dpr = canvasPixelRatio();
@@ -409,14 +369,10 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Tính toán vị trí và độ phóng đại đích để một khung chữ nhật thế giới nằm đẹp giữa màn hình
-   *   (có chừa chỗ cho Sidebar bên trái hoặc bảng Inspector bên phải).
-   * Đầu vào / Đầu ra: nhận biên `(minX, minY, maxX, maxY)` và cờ `animate` -> cập nhật `targetCamera` hoặc `camera`.
-   * Gọi đến đâu: gọi `this._scheduleFrame` hoặc `this._invalidate`.
-   * Cách hoạt động:
-   * - Bước 1: Tính mức `zoom` vừa cả chiều ngang lẫn chiều dọc (tối đa 2.2x).
-   * - Bước 2: Nếu màn hình rộng > 1050px, dịch lệch tâm sang trái nếu đang mở ngăn xem code file (hoặc sang phải né Sidebar).
-   * - Bước 3: Nếu được phép hoạt ảnh và sơ đồ không quá lớn, đặt `targetCamera` để `_loop` trượt mượt; ngược lại gán ngay.
+   * Làm gì: Đặt vùng nhìn vừa với khu vực cần xem.
+   * Cách làm:
+   * 1. Tính mức phóng và tâm nhìn, chừa chỗ cho các bảng bên cạnh.
+   * 2. Chuyển dần đến vị trí mới nếu phù hợp; nếu không thì áp dụng ngay.
    */
   _animateCameraToBounds(minX, minY, maxX, maxY, animate) {
     const bw = Math.max(120, maxX - minX);
@@ -438,11 +394,11 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Kiểm tra nhanh xem kích thước thẻ Canvas hoặc tỉ lệ màn hình (DPR) có thay đổi ngầm hay không
-   *   (ví dụ khi vừa chuyển tab hoặc đổi màn hình ngoài).
-   * Đầu vào / Đầu ra: không có tham số -> tự động gọi `this.resize()` nếu phát hiện lệch kích thước.
-   * Gọi đến đâu: gọi `canvasPixelRatio` và `this.resize`.
-   * Cách hoạt động: so sánh kích thước thực tế hiện tại với giá trị đã lưu; chỉ gọi `resize()` khi khác nhau.
+   * Làm gì: Kiểm tra nhanh xem kích thước thẻ Canvas hoặc tỉ lệ màn hình (DPR) có thay đổi ngầm hay không (ví dụ khi vừa chuyển tab hoặc đổi màn hình ngoài).
+   * Cách làm:
+   * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+   * 2. Kiểm tra nhanh xem kích thước thẻ Canvas hoặc tỉ lệ màn hình (DPR) có thay đổi ngầm hay không (ví dụ khi vừa chuyển tab hoặc đổi màn hình ngoài).
+   * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
    */
   _syncCanvasSize() {
     const cw = this.canvas.clientWidth || window.innerWidth;
@@ -454,13 +410,11 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Xác định xem con trỏ chuột tại vị trí màn hình `(sx, sy)` có đang chạm vào nút nào không.
-   * Đầu vào / Đầu ra: nhận tọa độ màn hình `sx`, `sy` -> trả về nút gần tâm nhất nằm trong bán kính chạm (hoặc `null`).
-   * Gọi đến đâu: gọi `this._syncCanvasSize`.
-   * Cách hoạt động:
-   * - Bước 1: Duyệt mọi nút đang hiện, đổi tọa độ thế giới của nút sang tọa độ màn hình.
-   * - Bước 2: Dùng vùng bấm rộng 22px cho nút thư mục và 16px cho nút file/API/DB.
-   * - Bước 3: Chọn nút có tỉ lệ khoảng cách bình phương nhỏ nhất (gần tâm con trỏ nhất).
+   * Làm gì: Xác định xem con trỏ chuột tại vị trí màn hình (sx, sy) có đang chạm vào nút nào không.
+   * Cách làm:
+   * 1. Duyệt mọi nút đang hiện, đổi tọa độ thế giới của nút sang tọa độ màn hình.
+   * 2. Dùng vùng bấm rộng 22px cho nút thư mục và 16px cho nút tệp/API/DB.
+   * 3. Chọn nút có tỉ lệ khoảng cách bình phương nhỏ nhất (gần tâm con trỏ nhất).
    */
   _hitTest(sx, sy) {
     if (!this.graph) return null;
@@ -485,12 +439,10 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Kiểm tra con trỏ `(sx, sy)` có đang nằm trong vùng viền bao của một cụm thư mục nào không.
-   * Đầu vào / Đầu ra: nhận tọa độ màn hình `sx`, `sy` -> trả về nút thư mục sâu nhất chứa điểm đó (hoặc `null`).
-   * Gọi đến đâu: gọi `pointInPolygon`.
-   * Cách hoạt động:
-   * - Bước 1: Đổi tọa độ màn hình `(sx, sy)` ngược về tọa độ thế giới `(wx, wy)`.
-   * - Bước 2: Duyệt danh sách `hullHitFolders` (đã sắp từ sâu nhất ra ngoài) và kiểm tra điểm nằm trong đa giác.
+   * Làm gì: Tìm thư mục có đường bao chứa vị trí chuột.
+   * Cách làm:
+   * 1. Đổi vị trí chuột sang tọa độ trên sơ đồ.
+   * 2. Xét thư mục con trước và lấy đường bao đầu tiên chứa điểm đó.
    */
   _hitTestFolderHull(sx, sy) {
     if (!this.graph) return null;
@@ -509,11 +461,11 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Di chuyển đồng loạt tất cả file và thư mục con bên trong một thư mục theo cùng độ lệch `(dx, dy)`
-   *   khi người dùng nắm kéo nút thư mục cha.
-   * Đầu vào / Đầu ra: nhận `folderId`, `dx`, `dy` (độ dịch theo tọa độ thế giới) -> cập nhật tọa độ các nút con.
-   * Gọi đến đâu: tự gọi đệ quy `this._moveSubtree` cho từng thư mục con.
-   * Cách hoạt động: cộng `(dx, dy)` cho mọi file trực tiếp trong thư mục, rồi cộng và gọi đệ quy cho mọi thư mục con.
+   * Làm gì: Di chuyển đồng loạt tất cả tệp và thư mục con bên trong một thư mục theo cùng độ lệch (dx, dy) khi người dùng nắm kéo nút thư mục cha.
+   * Cách làm:
+   * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+   * 2. Di chuyển đồng loạt tất cả tệp và thư mục con bên trong một thư mục theo cùng độ lệch (dx, dy) khi người dùng nắm kéo nút thư mục cha.
+   * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
    */
   _moveSubtree(folderId, dx, dy) {
     const folder = this.graph.folderMap.get(folderId);
@@ -530,14 +482,10 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Xác định tập hợp các nút và đường nối cần làm sáng lên (các phần khác sẽ làm mờ đi)
-   *   dựa trên nút đang rê chuột (`hoveredNode`) hoặc nút đang được chọn (`selectedNode`).
-   * Đầu vào / Đầu ra: không có tham số -> trả về `{ active, litNodes, litEdges }` hoặc `null` nếu không chọn/rê nút nào.
-   * Gọi đến đâu: đọc `this.graph`, `this.adjOut`, `this.adjIn`.
-   * Cách hoạt động:
-   * - Bước 1: Ưu tiên nút đang rê chuột; nếu không có thì lấy nút đang chọn.
-   * - Bước 2: Nếu là thư mục -> thắp sáng toàn bộ cây con bên trong thư mục đó và các cạnh nối giữa chúng.
-   * - Bước 3: Nếu là file/API/DB -> thắp sáng các file nó gọi đi, các file gọi nó, các thư mục cha chứa nó và các cạnh liên quan.
+   * Làm gì: Xác định các nút và liên kết cần làm nổi bật.
+   * Cách làm:
+   * 1. Lấy nút đang chọn hoặc đang được chuột trỏ vào.
+   * 2. Gom các quan hệ gọi đi, gọi đến và liên kết đang được chọn.
    */
   _getHighlightState() {
     const active = this.hoveredNode || this.selectedNode;
@@ -546,7 +494,12 @@ export class ConstellationGraph {
     const litEdges = new Set();
 
     if (active.kind === 'folder') {
-      // Hàm đệ quy gom toàn bộ file và thư mục con thuộc thư mục đang sáng
+      /**
+       * Làm gì: Đánh dấu thư mục đang chọn cùng toàn bộ phần bên trong để làm nổi bật.
+       * Cách làm:
+       * 1. Thêm thư mục và các tệp trực tiếp vào nhóm được nhấn mạnh.
+       * 2. Đi tiếp xuống các thư mục con để không bỏ sót phần bên trong.
+       */
       const addSub = (fid) => {
         litNodes.add(fid);
         const f = this.graph.folderMap.get(fid);
@@ -571,14 +524,14 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Thực hiện vẽ ngay lập tức cả Canvas sơ đồ chính lẫn Canvas bản đồ thu nhỏ (Minimap).
-   * Đầu vào / Đầu ra: không có tham số -> cập nhật hình ảnh trên 2 Canvas và lưu `this._minimapBounds`.
-   * Gọi đến đâu: gọi `this._syncCanvasSize`, `computeNestedHulls`, `this._getHighlightState`,
-   *   `renderConstellationCanvas` (`render_canvas_service.js`), `renderMinimap` (`render_minimap_service.js`).
-   * Cách hoạt động:
-   * - Bước 1: Kiểm tra kích thước Canvas; nếu viền cụm đang bị cũ (`hullsDirty`) thì tính lại trước khi vẽ.
-   * - Bước 2: Gọi `renderConstellationCanvas` vẽ toàn cảnh sơ đồ.
-   * - Bước 3: Gọi `renderMinimap` vẽ bản đồ thu nhỏ và lưu khung tỉ lệ để dùng khi click/kéo trên minimap.
+   * Làm gì: Vẽ ngay sơ đồ và bản đồ nhỏ từ trạng thái hiện tại.
+   * Cách làm:
+   * 1. Bảo đảm kích thước vùng vẽ và đường bao đã được cập nhật.
+   * 2. Tính phần cần nổi bật rồi gọi bộ vẽ chính và bản đồ nhỏ.
+   * Dùng đến:
+   * - frontend/public/code-analysis/graph/compute_layout_service.js: xếp các tệp và thư mục thành cụm trên sơ đồ để dễ quan sát.
+   * - frontend/public/code-analysis/graph/render_canvas_service.js: vẽ nền, vùng thư mục, đường nối và nhãn của sơ đồ lên màn hình.
+   * - frontend/public/code-analysis/graph/render_minimap_service.js: vẽ bản đồ thu nhỏ để người dùng biết đang xem phần nào của sơ đồ.
    */
   _paintNow() {
     this._syncCanvasSize();
@@ -599,10 +552,10 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Đăng ký chạy 1 khung hình tiếp theo với trình duyệt (`requestAnimationFrame`), tránh đăng ký trùng.
-   * Đầu vào / Đầu ra: không có tham số -> không trả về.
-   * Gọi đến đâu: gọi `requestAnimationFrame` -> `this._loop`.
-   * Cách hoạt động: nếu đã có khung đang chờ (`framePending`) thì bỏ qua; ngược lại bật cờ và hẹn gọi `_loop`.
+   * Làm gì: Hẹn một lần cập nhật hình để tránh vẽ lặp trong cùng thời điểm.
+   * Cách làm:
+   * 1. Nếu chưa có lần vẽ đang chờ thì hẹn trình duyệt cập nhật.
+   * 2. Trong lần cập nhật đó, chạy bước chuyển động và vẽ lại.
    */
   _scheduleFrame() {
     if (this.framePending) return;
@@ -611,10 +564,7 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Đánh dấu hình ảnh hiện tại đã cũ ("bẩn") và yêu cầu vẽ lại ở khung hình kế tiếp.
-   * Đầu vào / Đầu ra: không có tham số -> không trả về.
-   * Gọi đến đâu: gọi `this._scheduleFrame`.
-   * Cách hoạt động: đặt `this.dirty = true` rồi gọi `_scheduleFrame()`.
+   * Làm gì: Đánh dấu hình ảnh hiện tại đã cũ ("bẩn") và yêu cầu vẽ lại ở khung hình kế tiếp.
    */
   _invalidate() {
     this.dirty = true;
@@ -622,15 +572,12 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Một nhịp trong vòng lặp hoạt ảnh: xử lý rê chuột, trượt camera mượt, tính 1 bước vật lý rồi vẽ lại.
-   * Đầu vào / Đầu ra: không có tham số -> cập nhật camera, tọa độ nút và vẽ lên Canvas khi cần.
-   * Gọi đến đâu: gọi `this._hitTest`, `this._hitTestFolderHull`, `stepClusterPhysics`,
-   *   `this._paintNow`, `this._scheduleFrame`.
-   * Cách hoạt động:
-   * - Bước 1: Nếu có vị trí rê chuột đang chờ (`pendingHover`), kiểm tra xem chuột có chạm nút/thư mục nào không để đổi con trỏ & sáng nút.
-   * - Bước 2: Nếu có `targetCamera`, nội suy tuyến tính 14% mỗi khung để camera lướt êm tới đích.
-   * - Bước 3: Nếu năng lượng vật lý `alpha >= 0.003`, bước tiếp 1 nhịp vật lý và giảm `alpha` xuống 97.2%.
-   * - Bước 4: Chỉ gọi `_paintNow()` khi có thay đổi; nếu vẫn còn trượt camera hoặc vật lý chưa tắt hẳn thì hẹn khung tiếp theo.
+   * Làm gì: Cập nhật chuyển động và hình ảnh của sơ đồ.
+   * Cách làm:
+   * 1. Xử lý vị trí chuột đang chờ, chuyển vùng nhìn và chuyển động của các nút.
+   * 2. Vẽ trạng thái mới và chỉ hẹn tiếp khi còn chuyển động.
+   * Dùng đến:
+   * - frontend/public/code-analysis/graph/step_physics_service.js: điều chỉnh vị trí các điểm để các cụm trên sơ đồ ít chồng lên nhau.
    */
   _loop() {
     this.framePending = false;
@@ -665,24 +612,23 @@ export class ConstellationGraph {
   }
 
   /**
-   * Chức năng: Gắn toàn bộ sự kiện tương tác người dùng cho Canvas chính, cửa sổ, bàn phím và Minimap.
-   * Đầu vào / Đầu ra: không có tham số -> đăng ký các listener DOM cho suốt vòng đời của `ConstellationGraph`.
-   * Gọi đến đâu: gọi `this.resize`, `this._hitTest`, `this._hitTestFolderHull`, `this._moveSubtree`,
-   *   `this.focusFolder`, `this.fitToView`, `this._zoomAt`, `this._invalidate`, `this._scheduleFrame`, `this.callbacks.onSelect`.
-   * Cách hoạt động:
-   * - Bước 1 (Đổi kích thước): Theo dõi `window.resize` và `ResizeObserver` trên Canvas.
-   * - Bước 2 (Kéo/chọn trên Canvas): `pointerdown` phân biệt bấm trúng nút (để kéo nút) hay nền trống (để kéo bản đồ);
-   *   `pointermove` chỉ tính là kéo khi di chuyển quá 6px; `pointerup` xử lý click chọn nút hoặc click vùng viền thư mục.
-   * - Bước 3 (Double-click & Thu phóng): nhấp đúp thư mục để zoom vào cụm đó, nhấp đúp nền trống để căn vừa màn hình;
-   *   hỗ trợ cuộn chuột, cử chỉ chụm 2 ngón (Safari/trackpad `gesture*`), Ctrl+cuộn và phím tắt `Ctrl/Cmd + 0 / + / -`.
-   * - Bước 4 (Minimap): click hoặc kéo trực tiếp trên bản đồ thu nhỏ để nhảy camera tới đúng vùng tương ứng.
+   * Làm gì: Gắn toàn bộ sự kiện tương tác người dùng cho Canvas chính, cửa sổ, bàn phím và Minimap.
+   * Cách làm:
+   * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+   * 2. Gắn toàn bộ sự kiện tương tác người dùng cho Canvas chính, cửa sổ, bàn phím và Minimap.
+   * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
    */
   _bindEvents() {
     window.addEventListener('resize', () => this.resize());
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(() => this.resize()).observe(this.canvas);
     }
-    // Hủy sạch trạng thái kéo khi thao tác bị ngắt đột ngột (pointercancel)
+    /**
+     * Làm gì: Kết thúc kéo hoặc di chuyển bản đồ và trả lại quyền điều khiển con trỏ.
+     * Cách làm:
+     * 1. Bỏ đánh dấu điểm đang kéo và tắt trạng thái di chuyển.
+     * 2. Thả quyền giữ con trỏ rồi yêu cầu vẽ lại sơ đồ.
+     */
     const cancelDrag = (e) => {
       if (this.draggingNode) { this.draggingNode._pinned = false; this.draggingNode = null; }
       this.isPanning = false;
@@ -799,7 +745,13 @@ export class ConstellationGraph {
       }
     }, { capture: true });
 
-    // Hàm phụ quy đổi vị trí bấm/kéo trên Minimap sang tọa độ thế giới để nhảy camera tới ngay
+    /**
+     * Làm gì: Đưa vùng xem chính đến nơi người dùng chọn trên bản đồ nhỏ.
+     * Cách làm:
+     * 1. Đổi vị trí con trỏ trên bản đồ nhỏ thành vị trí trong sơ đồ.
+     * 2. Dừng chuyển động đang hẹn và căn vùng xem chính về điểm đó.
+     * 3. Yêu cầu vẽ lại để hai bản đồ cùng khớp vị trí.
+     */
     const panMini = (e) => {
       const b = this._minimapBounds;
       if (!b) return;

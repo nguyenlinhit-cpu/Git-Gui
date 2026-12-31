@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị thông tin kho và nơi lưu tên, email người tạo bản lưu.
+ */
+?>
   <dialog id="repo-modal">
     <h3>Cấu hình Repository & Danh tính</h3>
     <p id="roots" class="muted"></p>

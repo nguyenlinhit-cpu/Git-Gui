@@ -1,16 +1,15 @@
+/**
+ * Làm gì: Hiển thị, chỉnh sửa và lưu nội dung tệp, kèm thông tin người sửa từng dòng.
+ * Dùng đến:
+ * - frontend/public/git/changes/manage-changes.js: hiển thị thay đổi, chọn tệp chuẩn bị lưu và tạo bản lưu Git theo nội dung người dùng nhập.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - frontend/public/shared/navigation.js: chuyển các vùng làm việc và tải đúng nội dung khi người dùng đổi mục đang xem.
+ * - backend/src/Http/Git/HistoryController.php: nhận yêu cầu xem lịch sử, so sánh thay đổi và tìm người sửa từng dòng.
+ * - backend/src/Http/Git/FilesController.php: nhận yêu cầu xem, sửa, lưu hoặc khôi phục tệp trong kho Git đang mở.
+ */
 'use strict';
 
-/*
- * ============================================================================
- * FILE: frontend/public/git/files/read-file.js
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Hiển thị nội dung mã nguồn của tệp đang chọn ở tab "Code & Blame" (có đánh
- *   số dòng, tô màu cú pháp, xem `git blame` theo từng dòng) và hỗ trợ chuyển
- *   sang chế độ chỉnh sửa trực tiếp, lưu xuống đĩa qua `/api/file/save` (hỗ trợ
- *   Ctrl+S / Cmd+S), rồi cập nhật lại bảng mã, blame và trạng thái Git.
- * ============================================================================
- */
+
 
 const NOT_COMMITTED_RE = /^0+$/;
 
@@ -19,11 +18,20 @@ let currentCodeContent = '';
 let codeEditing = false;
 let codeSaving = false;
 
+/**
+ * Làm gì: Nhận biết nội dung đang sửa có khác bản đã lưu chưa.
+ */
 function isCodeDirty() {
     const editor = $('code-editor');
     return codeEditing && currentCodeFile !== null && editor !== null && editor.value !== currentCodeContent;
 }
 
+/**
+ * Làm gì: Hỏi người dùng trước khi bỏ nội dung đang sửa chưa lưu.
+ * Cách làm:
+ * 1. Nếu không có thay đổi thì cho phép tiếp tục.
+ * 2. Nếu có thì xin xác nhận bỏ thay đổi, tránh mất phần vừa gõ.
+ */
 function confirmDiscardCodeChanges() {
     if (!isCodeDirty()) return true;
     return typeof confirm === 'function'
@@ -31,6 +39,15 @@ function confirmDiscardCodeChanges() {
         : true;
 }
 
+/**
+ * Làm gì: Cập nhật các nút xem, sửa và lưu theo trạng thái của tệp.
+ * Cách làm:
+ * 1. Xem đã có tệp, đang sửa hay đang chờ lưu.
+ * 2. Ẩn hoặc khóa các nút không dùng được và chọn vùng nội dung phù hợp.
+ * 3. Chỉ bật lưu khi có nội dung mới cần ghi.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function syncCodeEditorControls() {
     const hasFile = currentCodeFile !== null;
     const editBtn = $('code-edit-btn');
@@ -65,6 +82,14 @@ function syncCodeEditorControls() {
     }
 }
 
+/**
+ * Làm gì: Dọn trạng thái chỉnh sửa khi không còn tệp để xem.
+ * Cách làm:
+ * 1. Xóa tên tệp và nội dung đã giữ.
+ * 2. Tắt chế độ sửa, dọn ô nhập và cập nhật lại các nút.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function resetCodeEditorState() {
     currentCodeFile = null;
     currentCodeContent = '';
@@ -77,6 +102,16 @@ function resetCodeEditorState() {
     syncCodeEditorControls();
 }
 
+/**
+ * Làm gì: Dựng các dòng mã có số thứ tự và thông tin người sửa.
+ * Cách làm:
+ * 1. Tách nội dung theo dòng và tô màu nếu có phần hỗ trợ.
+ * 2. Dựng số dòng, nội dung và nút xem người sửa cho mỗi dòng.
+ * 3. Chỉ đọc thông tin người sửa khi dòng đó được người dùng quan tâm.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Git/HistoryController.php: nhận yêu cầu xem lịch sử, so sánh thay đổi và tìm người sửa từng dòng.
+ */
 function renderCodeTable(file, content) {
     const tbody = $('code-body');
     tbody.replaceChildren();
@@ -104,6 +139,16 @@ function renderCodeTable(file, content) {
         detail.setAttribute('role', 'status');
         sourceCell.appendChild(detail);
 
+        /**
+         * Làm gì: Đọc thông tin người sửa của dòng đang được xem.
+         * Cách làm:
+         * 1. Chỉ tải khi dòng chưa có dữ liệu để tránh gọi lặp.
+         * 2. Đọc người sửa và bản lưu tương ứng rồi cập nhật cạnh dòng.
+         * 3. Nếu không lấy được thì hiện ghi chú thay vì làm hỏng phần xem mã.
+         * Dùng đến:
+         * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+         * - backend/src/Http/Git/HistoryController.php: nhận yêu cầu xem lịch sử, so sánh thay đổi và tìm người sửa từng dòng.
+         */
         async function showLineBlame() {
             detail.textContent = 'Đang tải blame…';
             try {
@@ -129,6 +174,16 @@ function renderCodeTable(file, content) {
     });
 }
 
+/**
+ * Làm gì: Đọc tệp được chọn và mở phần xem nội dung.
+ * Cách làm:
+ * 1. Hỏi trước nếu chuyển tệp sẽ bỏ nội dung chưa lưu.
+ * 2. Đọc tệp trong kho và bỏ kết quả của lượt tải đã cũ.
+ * 3. Ghi nhớ nội dung hiện tại, vẽ bảng mã và cập nhật thao tác sửa hoặc khôi phục.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Git/FilesController.php: nhận yêu cầu xem, sửa, lưu hoặc khôi phục tệp trong kho Git đang mở.
+ */
 async function loadCode() {
     if (!repoCwd) return;
     const file = $('code-file').value.trim();
@@ -162,6 +217,14 @@ async function loadCode() {
     $('restore-file').value = file;
 }
 
+/**
+ * Làm gì: Chuyển tệp đang xem sang chế độ chỉnh sửa.
+ * Cách làm:
+ * 1. Chỉ tiếp tục khi đã có tệp và không đang lưu.
+ * 2. Đưa nội dung hiện tại vào ô sửa rồi đặt con trỏ để người dùng gõ.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function enterCodeEditMode() {
     if (!currentCodeFile || codeSaving) return;
     hideMsg($('code-error'));
@@ -173,6 +236,14 @@ function enterCodeEditMode() {
     if (editor) editor.focus();
 }
 
+/**
+ * Làm gì: Thoát chế độ sửa và lấy lại nội dung đã lưu.
+ * Cách làm:
+ * 1. Nếu đang có phần chưa lưu thì hỏi xác nhận bỏ phần đó.
+ * 2. Đóng vùng chỉnh sửa và cập nhật lại các nút xem tệp.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function cancelCodeEditMode() {
     if (!codeEditing || codeSaving) return;
     if (!confirmDiscardCodeChanges()) return;
@@ -183,6 +254,17 @@ function cancelCodeEditMode() {
     syncCodeEditorControls();
 }
 
+/**
+ * Làm gì: Lưu nội dung tệp đang chỉnh sửa xuống máy.
+ * Cách làm:
+ * 1. Kiểm tra có thay đổi cần lưu và chặn gửi lặp trong lúc chờ.
+ * 2. Gửi đúng tệp và nội dung mới để phần xử lý kiểm tra, ghi lại.
+ * 3. Khi thành công thì dựng lại bảng mã và làm mới thay đổi Git; khi lỗi thì giữ nội dung đang sửa.
+ * Dùng đến:
+ * - frontend/public/git/changes/manage-changes.js: hiển thị thay đổi, chọn tệp chuẩn bị lưu và tạo bản lưu Git theo nội dung người dùng nhập.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Git/FilesController.php: nhận yêu cầu xem, sửa, lưu hoặc khôi phục tệp trong kho Git đang mở.
+ */
 async function saveCodeFile() {
     if (!repoCwd || !currentCodeFile || !codeEditing || codeSaving) return;
     const editor = $('code-editor');
@@ -222,6 +304,15 @@ async function saveCodeFile() {
     }
 }
 
+/**
+ * Làm gì: Mở phần xem mã cho tệp vừa được chọn.
+ * Cách làm:
+ * 1. Xác nhận bỏ thay đổi chưa lưu nếu đang chuyển sang tệp khác.
+ * 2. Chọn vùng xem mã và yêu cầu đọc nội dung tệp, báo lỗi nếu không đọc được.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - frontend/public/shared/navigation.js: chuyển các vùng làm việc và tải đúng nội dung khi người dùng đổi mục đang xem.
+ */
 function openCodeView(path) {
     if (path !== currentCodeFile && !confirmDiscardCodeChanges()) return;
     selectedFile = path;

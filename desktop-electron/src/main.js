@@ -1,3 +1,12 @@
+/**
+ * Làm gì: Mở cửa sổ Electron, chạy phần xử lý PHP và dọn tiến trình khi ứng dụng kết thúc.
+ * Dùng đến:
+ * - desktop-electron/src/resolve_runtime_service.js: tìm mã nguồn và công cụ đi kèm cho bản Electron đang phát triển hoặc đã đóng gói.
+ * - desktop-electron/src/php_server_service.js: chạy PHP trên một cổng riêng của máy và dừng cả nhóm tiến trình khi ứng dụng thoát.
+ * - desktop-electron/src/open_device_login_service.js: chỉ mở đúng trang GitHub dùng để người dùng xác nhận đăng nhập.
+ * - desktop-electron/src/security_guard_service.js: giữ cửa sổ Electron ở đúng ứng dụng và chỉ gắn mã phiên vào yêu cầu nội bộ.
+ * - backend/src/Http/Git/EnvironmentController.php: nhận yêu cầu kiểm tra Git, tạo kho mới và đọc hoặc lưu tên người tạo bản lưu.
+ */
 'use strict';
 
 const fs = require('node:fs');
@@ -12,6 +21,13 @@ const { attachHeaderGuard, attachWindowGuards } = require('./security_guard_serv
 let phpServer = null;
 let mainWindow = null;
 
+/**
+ * Làm gì: Dừng phần xử lý PHP nếu ứng dụng còn đang giữ một phiên chạy.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Dừng phần xử lý PHP nếu ứng dụng còn đang giữ một phiên chạy.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
+ */
 function stopServerSafely() {
   if (phpServer) {
     const server = phpServer;
@@ -20,6 +36,12 @@ function stopServerSafely() {
   }
 }
 
+/**
+ * Làm gì: Tìm biểu tượng cửa sổ trong mã nguồn hoặc phần đi kèm bản đóng gói.
+ * Cách làm:
+ * 1. Chuẩn bị các vị trí có thể chứa biểu tượng.
+ * 2. Chọn tệp tồn tại đầu tiên nếu tìm được.
+ */
 function resolveWindowIcon() {
   const candidates = [
     path.join(__dirname, '..', '..', 'src-tauri', 'icons', 'icon.png'),
@@ -28,6 +50,14 @@ function resolveWindowIcon() {
   return candidates.find((file) => fs.existsSync(file));
 }
 
+/**
+ * Làm gì: Mở trang xác nhận đăng nhập GitHub bằng trình duyệt của máy.
+ * Cách làm:
+ * 1. Nhờ phần mở trang chỉ dùng đúng địa chỉ xác nhận được cho phép.
+ * 2. Nếu không mở được trình duyệt thì hiện hướng dẫn để người dùng tự mở trang.
+ * Dùng đến:
+ * - desktop-electron/src/open_device_login_service.js: chỉ mở đúng trang GitHub dùng để người dùng xác nhận đăng nhập.
+ */
 async function handleDeviceLoginRequest() {
   try {
     await openDeviceLogin((url) => shell.openExternal(url));
@@ -42,6 +72,15 @@ async function handleDeviceLoginRequest() {
   }
 }
 
+/**
+ * Làm gì: Kiểm tra nhanh cửa sổ Electron gọi được phần xử lý PHP.
+ * Cách làm:
+ * 1. Gọi địa chỉ kiểm tra từ chính cửa sổ ứng dụng.
+ * 2. Kiểm tra kết quả có thành công và nhận diện được Git.
+ * 3. Ghi kết quả kiểm tra hoặc báo lỗi để lượt kiểm thử thất bại rõ ràng.
+ * Dùng đến:
+ * - backend/src/Http/Git/EnvironmentController.php: nhận yêu cầu kiểm tra Git, tạo kho mới và đọc hoặc lưu tên người tạo bản lưu.
+ */
 async function runSmokeVerification(win) {
   const check = await win.webContents.executeJavaScript(`
     (async () => {
@@ -62,6 +101,17 @@ async function runSmokeVerification(win) {
   console.log('SMOKE_OK', JSON.stringify(check));
 }
 
+/**
+ * Làm gì: Chuẩn bị PHP và mở cửa sổ Electron của ứng dụng.
+ * Cách làm:
+ * 1. Tìm công cụ đi kèm, chạy PHP và gắn bộ bảo vệ mã phiên.
+ * 2. Tạo cửa sổ với giới hạn quyền và chặn mở trang ngoài ứng dụng.
+ * 3. Nạp giao diện; nếu đang kiểm thử nhanh thì kiểm tra kết nối rồi dừng phiên chạy.
+ * Dùng đến:
+ * - desktop-electron/src/resolve_runtime_service.js: tìm mã nguồn và công cụ đi kèm cho bản Electron đang phát triển hoặc đã đóng gói.
+ * - desktop-electron/src/php_server_service.js: chạy PHP trên một cổng riêng của máy và dừng cả nhóm tiến trình khi ứng dụng thoát.
+ * - desktop-electron/src/security_guard_service.js: giữ cửa sổ Electron ở đúng ứng dụng và chỉ gắn mã phiên vào yêu cầu nội bộ.
+ */
 async function createMainWindow() {
   const runtime = resolveRuntime({ isPackaged: app.isPackaged });
   phpServer = await startPhpServer(runtime);

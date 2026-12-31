@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Ghi nhớ tài khoản, danh sách kho và lượt mở kho GitHub đang có hiệu lực.
+ */
 'use strict';
 
 // Bộ hẹn giờ gọi lại /api/github/device/poll trong lúc chờ người dùng xác nhận đăng nhập trên trình duyệt.

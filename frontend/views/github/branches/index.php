@@ -1,23 +1,8 @@
 <?php
-/*
- * ============================================================================
- * FILE: frontend/views/github/branches/index.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Cung cấp giao diện quản lý các nhánh (Branches) trên một kho GitHub trực
- *   tuyến: xem danh sách nhánh, lọc tìm nhánh, tạo nhánh mới, gộp nhánh (merge),
- *   cùng hộp thoại xác nhận cho các thao tác quan trọng (đổi tên, xóa, đặt nhánh mặc định).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng vào `#view-github` trong `frontend/views/shared/workspace.php`.
- *   - Được điều khiển bởi `frontend/public/github/branches/manage-branches.js`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Mặc định panel `#gh-branches-panel` ở trạng thái ẩn (`hidden`). Khi người
- *   dùng bấm nút "Branch" từ chi tiết kho GitHub, panel hiện ra kèm 2 form ẩn/hiện
- *   (Tạo nhánh & Gộp nhánh), danh sách nhánh và hộp thoại xác nhận `#gh-branch-dialog`.
- * ============================================================================
+/**
+ * Làm gì: Hiển thị danh sách nhánh cùng biểu mẫu tạo, đổi tên, gộp hoặc xóa nhánh.
  */
+
 ?>
 <?php /* Khối chính quản lý nhánh GitHub: thanh nút Tạo/Gộp/Tải lại, form tạo/gộp, ô lọc và danh sách nhánh */ ?>
 <section id="gh-branches-panel" class="gh-branches" hidden aria-labelledby="gh-branches-title">

@@ -1,4 +1,15 @@
 <?php
+/**
+ * Làm gì: Nhận yêu cầu xem, sửa, lưu hoặc khôi phục tệp trong kho Git đang mở.
+ * Dùng đến:
+ * - backend/src/Git/RepositoryFiles/RestoreRepositoryFiles.php: khôi phục một tệp, nhiều tệp hoặc cả kho về bản lưu người dùng chọn.
+ * - backend/src/Git/RepositoryFiles/BrowseRepositoryFiles.php: liệt kê tệp trong kho Git và đọc nội dung tệp được chọn để hiển thị.
+ * - backend/src/Http/HttpException.php: giữ nội dung lỗi và mã kết quả để báo lại cho giao diện.
+ * - backend/src/Git/RepositoryFiles/SaveRepositoryFile.php: lưu nội dung người dùng chỉnh sửa vào tệp hợp lệ trong kho Git đang mở.
+ * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+ * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
+ */
+
 
 declare(strict_types=1);
 
@@ -18,6 +29,18 @@ final class FilesController extends EndpointController
         '/api/restore' => 'restore',
     ];
 
+    /**
+     * Làm gì: Nhận yêu cầu xem danh sách hoặc nội dung tệp trong kho Git.
+     * Cách làm:
+     * 1. Kiểm tra cách gửi yêu cầu và đọc thông tin người dùng cung cấp.
+     * 2. Nhờ phần xử lý tương ứng xem danh sách hoặc nội dung tệp trong kho Git.
+     * 3. Đưa kết quả cho phần gửi phản hồi, hoặc báo lỗi khi không làm được.
+     * Dùng đến:
+     * - backend/src/Git/RepositoryFiles/RestoreRepositoryFiles.php: khôi phục một tệp, nhiều tệp hoặc cả kho về bản lưu người dùng chọn.
+     * - backend/src/Git/RepositoryFiles/BrowseRepositoryFiles.php: liệt kê tệp trong kho Git và đọc nội dung tệp được chọn để hiển thị.
+     * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+     * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
+     */
     public function explorer(): array
     {
         $this->context->request->requireMethod('GET');
@@ -29,6 +52,18 @@ final class FilesController extends EndpointController
         return (new BrowseRepositoryFiles($this->context->repository()))->run($this->context->request->query('file'));
     }
 
+    /**
+     * Làm gì: Nhận yêu cầu lưu tệp đã chỉnh sửa.
+     * Cách làm:
+     * 1. Kiểm tra cách gửi yêu cầu và đọc thông tin người dùng cung cấp.
+     * 2. Nhờ phần xử lý tương ứng lưu tệp đã chỉnh sửa.
+     * 3. Đưa kết quả cho phần gửi phản hồi, hoặc báo lỗi khi không làm được.
+     * Dùng đến:
+     * - backend/src/Http/HttpException.php: giữ nội dung lỗi và mã kết quả để báo lại cho giao diện.
+     * - backend/src/Git/RepositoryFiles/SaveRepositoryFile.php: lưu nội dung người dùng chỉnh sửa vào tệp hợp lệ trong kho Git đang mở.
+     * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+     * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
+     */
     public function saveFile(): array
     {
         $this->context->request->requireMethod('POST');
@@ -47,6 +82,18 @@ final class FilesController extends EndpointController
         return (new SaveRepositoryFile($this->context->repository()))->run($file, $content);
     }
 
+    /**
+     * Làm gì: Nhận yêu cầu khôi phục tệp về bản lưu được chọn.
+     * Cách làm:
+     * 1. Kiểm tra cách gửi yêu cầu và đọc thông tin người dùng cung cấp.
+     * 2. Nhờ phần xử lý tương ứng khôi phục tệp về bản lưu được chọn.
+     * 3. Đưa kết quả cho phần gửi phản hồi, hoặc báo lỗi khi không làm được.
+     * Dùng đến:
+     * - backend/src/Http/HttpException.php: giữ nội dung lỗi và mã kết quả để báo lại cho giao diện.
+     * - backend/src/Git/RepositoryFiles/RestoreRepositoryFiles.php: khôi phục một tệp, nhiều tệp hoặc cả kho về bản lưu người dùng chọn.
+     * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+     * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
+     */
     public function restore(): array
     {
         $this->context->request->requireMethod('POST');

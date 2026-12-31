@@ -1,4 +1,13 @@
 <?php
+/**
+ * Làm gì: Tìm phần khác nhau giữa tệp đang sửa, tệp đã chọn và các bản lưu Git.
+ * Dùng đến:
+ * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
+ * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
+ * - backend/src/Git/Diff/DiffResult.php: gom danh sách tệp và nội dung thay đổi của một lần so sánh.
+ * - backend/src/Git/Diff/DiffFile.php: giữ tên tệp và loại thay đổi để dựng bảng so sánh.
+ */
+
 
 declare(strict_types=1);
 
@@ -7,83 +16,26 @@ namespace App\Git\Diff;
 use App\Git\GitException;
 use App\Git\GitRepository;
 
-/*
- * =============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Thực hiện chức năng "Diff" (`git diff` và `git show`) — so sánh sự khác biệt
- *   từng dòng code giữa hai phiên bản để người dùng thấy rõ dòng nào vừa được thêm,
- *   dòng nào bị xóa. Hỗ trợ đầy đủ 4 chế độ so sánh:
- *     - `worktree`: những chỉnh sửa trên đĩa nhưng CHƯA stage (add).
- *     - `staged`  : những thay đổi ĐÃ stage, chuẩn bị đưa vào commit.
- *     - `commit`  : toàn bộ thay đổi của một commit đơn lẻ (kể cả commit đầu tiên).
- *     - `commits` : so sánh sự khác nhau giữa hai mốc commit/nhánh bất kỳ.
- *   Ngoài văn bản diff gốc, file còn tự động thống kê số dòng thêm/xóa và vị trí
- *   các đoạn thay đổi (hunk) cho từng file.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được gọi từ tầng Router/API (endpoint `/api/diff`) khi người dùng bấm xem diff
- *     của một file hoặc một commit trên giao diện.
- *   - Gọi tới: `GitRepository::requireCommit()`, `GitRepository::assertRevision()`,
- *     `GitRepository::assertPath()`, và `GitRepository::runOrFail()` (chạy `git diff`
- *     hoặc `git show`).
- *   - Tạo và trả về `DiffResult` (chứa danh sách `DiffFile`); ném `GitException` khi tham số sai.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   1. Kiểm tra chế độ `$mode` hợp lệ (`worktree`, `staged`, `commit`, `commits`).
- *   2. Lắp ráp lệnh `git diff` hoặc `git show` với các cờ chuẩn hóa đầu ra (không màu,
- *      giữ nguyên tên file UTF-8 tiếng Việt, hiện 3 dòng ngữ cảnh xung quanh).
- *   3. Chạy lệnh Git để lấy toàn bộ văn bản diff thô.
- *   4. Quét từng dòng văn bản diff để tách theo từng file, đọc đường dẫn cũ/mới,
- *      nhận diện từng khối `@@ ... @@`, đếm số dòng `+` / `-`, rồi gom thành `DiffResult`.
- * =============================================================================
- */
+
 final class CompareChanges
 {
     /**
-     * Chức năng:
-     *   Khởi tạo dịch vụ so sánh thay đổi (Diff) gắn với một repo Git cụ thể.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: $repository (GitRepository) - Repo Git đang mở.
-     *   - Đầu ra: Đối tượng `CompareChanges` sẵn sàng chạy `run()`.
-     *
-     * Gọi đến đâu:
-     *   - Không gọi hàm ngoài nào; chỉ lưu `$repository` vào thuộc tính chỉ đọc.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Ghi nhớ `$repository` để thực thi các lệnh `git diff` / `git show`.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để tìm phần khác nhau giữa tệp đang sửa, tệp đã chọn và các bản lưu Git.
      */
     public function __construct(private readonly GitRepository $repository)
     {
     }
 
     /**
-     * Chức năng:
-     *   Chạy lệnh so sánh thay đổi theo một trong 4 chế độ (`worktree`, `staged`, `commit`, `commits`)
-     *   và trả về kết quả gồm văn bản diff nguyên gốc kèm bảng tóm tắt từng file.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào:
-     *       + $mode (string): Chế độ so sánh (`'worktree'`, `'staged'`, `'commit'`, hoặc `'commits'`).
-     *       + $from (string|null): Mốc lịch sử gốc (chỉ bắt buộc khi `$mode === 'commits'`).
-     *       + $to   (string|null): Mốc đích (bắt buộc khi `$mode === 'commit'` hoặc `'commits'`).
-     *       + $path (string|null): Giới hạn chỉ so sánh một file/thư mục cụ thể (null = toàn repo).
-     *   - Đầu ra: (DiffResult) Kết quả diff thô và danh sách đối tượng `DiffFile`.
-     *   - Ngoại lệ: Ném `GitException` nếu mode không hợp lệ, thiếu tham số from/to, hoặc lệnh Git lỗi.
-     *
-     * Gọi đến đâu:
-     *   - Gọi `$this->repository->requireCommit()` (khi mode = `'commit'`).
-     *   - Gọi `GitRepository::assertRevision()` và `GitRepository::assertPath()`.
-     *   - Gọi `$this->repository->runOrFail($args)` (chạy `git diff ...` hoặc `git show ...`).
-     *   - Gọi `$this->parse()` để phân tích văn bản diff thành `DiffResult`.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Chuẩn hóa `$mode` về chữ thường và kiểm tra có nằm trong 4 mode hợp lệ không.
-     *   - Bước 2: Bật `-c core.quotePath=false` để tên file tiếng Việt không bị mã hóa kiểu `\303\241`.
-     *   - Bước 3: Chọn lệnh `git show --root --diff-merges=first-parent` (cho mode `'commit'`) hoặc `git diff`
-     *     (thêm `--cached` cho mode `'staged'`), kèm bộ cờ cố định `--no-color --no-ext-diff --no-textconv --unified=3`.
-     *   - Bước 4: Đưa thêm tham số commit/revision và đường dẫn `$path` sau dấu phân cách `'--'`.
-     *   - Bước 5: Chạy lệnh và đưa toàn bộ stdout vào `$this->parse()`.
+     * Làm gì: Tìm phần khác nhau giữa tệp đang sửa, tệp đã chọn và các bản lưu Git.
+     * Cách làm:
+     * 1. Thống nhất cách viết mode về chữ thường và kiểm tra có nằm trong 4 mode hợp lệ không.
+     * 2. Bật -c core.thông tin cần dùng=sai để tên tệp tiếng Việt không bị mã hóa kiểu \303\241.
+     * 3. Chọn lệnh git show --thư mục gốc --diff-merges=first-parent (cho mode 'bản lưu') hoặc git diff (thêm --cached cho mode 'staged'), kèm bộ cờ cố định --no-color --no-ext-diff --no-textconv --unified=3.
+     * 4. Chạy lệnh và đưa toàn bộ nội dung kết quả vào phần hỗ trợ đang.
+     * Dùng đến:
+     * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
+     * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
      *
      * @param string      $mode Kiểu so sánh: 'worktree', 'staged', 'commit' hoặc 'commits'.
      * @param string|null $from Mốc bắt đầu (chỉ dùng khi mode = 'commits').
@@ -142,27 +94,13 @@ final class CompareChanges
     }
 
     /**
-     * Chức năng:
-     *   Phân tích văn bản diff chuẩn (unified diff) mà Git in ra để tạo bảng tóm tắt
-     *   từng file bị thay đổi (tên cũ/mới, số dòng thêm/xóa, danh sách các đoạn hunk).
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: $raw (string) - Toàn bộ văn bản diff thô từ stdout của Git.
-     *   - Đầu ra: (DiffResult) Chứa nguyên văn `$raw` và danh sách các đối tượng `DiffFile`.
-     *
-     * Gọi đến đâu:
-     *   - Gọi `$this->flush($current, $files)` khi kết thúc một file và bắt đầu file mới.
-     *   - Gọi `self::stripPrefix($line)` để tách tên file sạch từ dòng `--- ` và `+++ `.
-     *   - Tạo và trả về `new DiffResult($raw, $files)`.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Tách `$raw` theo ký tự xuống dòng và duyệt từng dòng.
-     *   - Bước 2: Khi gặp dòng mở đầu `diff --git ...`, chốt file đang đọc trước đó, tạo mảng `$current` mới
-     *     và lưu tên file dự phòng (`fallback`) cho trường hợp file nhị phân không có `---`/`+++`.
-     *   - Bước 3: Gặp `--- ` hoặc `+++ ` thì trích đường dẫn bản cũ (`old`) và bản mới (`new`).
-     *   - Bước 4: Gặp dòng tiêu đề đoạn `@@ -oldStart,oldLines +newStart,newLines @@` thì lưu vào mảng `hunks`.
-     *   - Bước 5: Gặp dòng bắt đầu bằng `+` (tăng `additions`) hoặc `-` (tăng `deletions`).
-     *   - Bước 6: Hết văn bản thì chốt nốt file cuối cùng và trả về `DiffResult`.
+     * Làm gì: Đọc kết quả so sánh Git thành từng tệp và đoạn thay đổi.
+     * Cách làm:
+     * 1. Tìm ranh giới bắt đầu một tệp trong kết quả so sánh.
+     * 2. Gom thông tin thêm, xóa, đổi tên và phần nội dung khác nhau.
+     * 3. Hoàn tất tệp cuối để không bỏ mất thay đổi ở cuối kết quả.
+     * Dùng đến:
+     * - backend/src/Git/Diff/DiffResult.php: gom danh sách tệp và nội dung thay đổi của một lần so sánh.
      */
     private function parse(string $raw): DiffResult
     {
@@ -233,23 +171,12 @@ final class CompareChanges
     }
 
     /**
-     * Chức năng:
-     *   "Chốt" dữ liệu của file đang phân tích dở thành một đối tượng `DiffFile`,
-     *   đưa vào danh sách `$files` rồi đặt lại `$current = null` để đọc file tiếp theo.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào (truyền tham chiếu `&`):
-     *       + $current (array|null): Thông tin tích lũy của file hiện tại.
-     *       + $files   (list<DiffFile>): Danh sách kết quả các file diff.
-     *   - Đầu ra: Không trả về giá trị (void); thêm `DiffFile` vào `$files` và xóa `$current`.
-     *
-     * Gọi đến đâu:
-     *   - Khởi tạo `new DiffFile(...)`.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Nếu `$current === null` thì bỏ qua ngay.
-     *   - Bước 2: Chọn tên hiển thị theo thứ tự ưu tiên: tên mới (`new`) -> tên cũ (`old`, khi file bị xóa) -> tên dự phòng (`fallback`).
-     *   - Bước 3: Tạo `DiffFile`, đẩy vào `$files` và gán `$current = null`.
+     * Làm gì: Hoàn tất thông tin của một tệp trong bảng so sánh.
+     * Cách làm:
+     * 1. Kiểm tra đã có một tệp đang được đọc hay chưa.
+     * 2. Gom tên tệp, loại thay đổi và nội dung so sánh rồi thêm vào danh sách.
+     * Dùng đến:
+     * - backend/src/Git/Diff/DiffFile.php: giữ tên tệp và loại thay đổi để dựng bảng so sánh.
      *
      * @param array{fallback: string, old: string|null, new: string|null, additions: int, deletions: int, hunks: list<array{header: string, oldStart: int, oldLines: int, newStart: int, newLines: int}>}|null $current
      * @param list<DiffFile> $files
@@ -273,22 +200,11 @@ final class CompareChanges
     }
 
     /**
-     * Chức năng:
-     *   Bóc tách đường dẫn file sạch từ các dòng tiêu đề `--- a/duong-dan` hoặc `+++ b/duong-dan`
-     *   của văn bản unified diff.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: $line (string) - Một dòng bắt đầu bằng `"--- "` hoặc `"+++ "`.
-     *   - Đầu ra: (string|null) Đường dẫn file sạch đã bỏ tiền tố `a/` hoặc `b/`; trả về `null`
-     *     nếu là `"/dev/null"` (nghĩa là file chưa tồn tại hoặc đã bị xóa hoàn toàn).
-     *
-     * Gọi đến đâu:
-     *   - Dùng các hàm chuỗi PHP: `substr()`, `str_starts_with()`.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Cắt bỏ 4 ký tự đầu (`"--- "` hoặc `"+++ "`).
-     *   - Bước 2: Nếu phần còn lại là `"/dev/null"` thì trả về `null`.
-     *   - Bước 3: Nếu bắt đầu bằng `"a/"` hoặc `"b/"` (tiền tố mặc định Git tự gắn) thì cắt bỏ 2 ký tự đó rồi trả về.
+     * Làm gì: Bóc tách đường dẫn tệp sạch từ các dòng tiêu đề --- a/duong-dan hoặc +++ b/duong-dan của văn bản unified diff.
+     * Cách làm:
+     * 1. Cắt bỏ 4 ký tự đầu ("--- " hoặc "+++ ").
+     * 2. Nếu phần còn lại là "/dev/null" thì đưa ra kết quả không có giá trị.
+     * 3. Nếu bắt đầu bằng "a/" hoặc "b/" (tiền tố mặc định Git tự gắn) thì cắt bỏ 2 ký tự đó rồi đưa ra kết quả.
      */
     private static function stripPrefix(string $line): ?string
     {

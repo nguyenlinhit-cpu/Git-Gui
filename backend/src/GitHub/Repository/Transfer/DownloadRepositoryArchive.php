@@ -1,4 +1,11 @@
 <?php
+/**
+ * Làm gì: Tải nhánh GitHub được chọn thành tệp nén ZIP.
+ * Dùng đến:
+ * - backend/src/GitHub/Repository/RepositoryInput.php: kiểm tra tên kho, nhánh, đường dẫn và tạo tên thư mục phù hợp trên máy.
+ * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+ */
+
 
 declare(strict_types=1);
 
@@ -10,10 +17,23 @@ use App\GitHub\Repository\DataAccess\RepositoryGateway;
 
 final class DownloadRepositoryArchive
 {
+    /**
+     * Làm gì: Chuẩn bị nơi đọc GitHub và giữ thông tin đăng nhập cần.
+     */
     public function __construct(private readonly RepositoryGateway $gateway)
     {
     }
 
+    /**
+     * Làm gì: Tải nhánh GitHub đã chọn thành tệp nén ZIP.
+     * Cách làm:
+     * 1. Kiểm tra kho và tài khoản, rồi xác định nhánh mặc định nếu chưa chọn.
+     * 2. Tải bằng kết nối trực tiếp; nếu dùng gh mà không đọc được mã truy cập thì nhờ gh tải.
+     * 3. Gom tên tệp, loại tệp và nội dung nén để người dùng tải xuống.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/RepositoryInput.php: kiểm tra tên kho, nhánh, đường dẫn và tạo tên thư mục phù hợp trên máy.
+     * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+     */
     public function run(string $owner, string $repo, ?string $ref = null): array
     {
         $owner = RepositoryInput::validateSegment($owner, 'owner');

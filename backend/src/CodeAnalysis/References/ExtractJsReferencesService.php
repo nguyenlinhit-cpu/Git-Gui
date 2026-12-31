@@ -1,39 +1,20 @@
 <?php
+/**
+ * Làm gì: Tìm các tệp và địa chỉ được mã JavaScript gọi đến.
+ * Dùng đến:
+ * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * File này là "thám tử soi code JavaScript / TypeScript".
- * Nhiệm vụ của nó là đọc văn bản mã nguồn JS/TS (đã xóa comment) để tìm mọi
- * liên kết mà file JS đó gọi đi nơi khác, bao gồm:
- *   - Nhập/xuất module (`import`, `export ... from`, `require`, `new Worker`).
- *   - Gọi API bằng `fetch(...)` hoặc các hàm bọc tự viết kiểu `api('/api/...')`.
- *   - Gọi mạng qua thư viện phổ biến (`axios`, jQuery `$.get`/`$.post`/`$.ajax`,
- *     `XMLHttpRequest.open`, `WebSocket`, `EventSource`).
- *   - Chuyển trang trình duyệt (`location.href = ...`, `location.replace(...)`, `.load(...)`).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: `ExtractReferencesService::extract()` khi gặp file JS/TS hoặc
- *   đoạn `<script>...</script>` nhúng trong HTML/PHP.
- * - Gọi tới:
- *   + Hàm callback `$push` do `ExtractReferencesService` truyền vào để ghi nhận từng liên kết tìm thấy.
- *   + `PathUtils::isExternalUrl()` và `PathUtils::cleanRef()` để phân biệt URL ngoài với file nội bộ.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * Bước 1: Quét các lệnh nạp file/module (`extractImports`).
- * Bước 2: Quét `fetch()` và hàm bọc gọi `/api/...`, tự đoán phương thức GET/POST/PUT/DELETE (`extractFetchAndWrappers`).
- * Bước 3: Quét thư viện gọi HTTP/Realtime như axios, jQuery, XHR, WebSocket, SSE (`extractClientLibraries`).
- * Bước 4: Quét các câu lệnh chuyển trang hoặc tải trang con (`extractNavigation`).
- * ============================================================================
- */
+
 
 namespace App\CodeAnalysis\References;
 
 use App\CodeAnalysis\Paths\PathUtils;
 
-// Extracts JS/TS module imports, fetch/API calls, WebSocket/SSE/Worker, and navigation references.
+
 final class ExtractJsReferencesService
 {
     /** @var array<string, true> */
@@ -43,15 +24,9 @@ final class ExtractJsReferencesService
     ];
 
     /**
-     * Chức năng: Điểm vào chính để trích xuất toàn bộ các tham chiếu có trong một đoạn mã JavaScript/TypeScript.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào:
-     *   + $text: Mã nguồn JS/TS đã được bỏ chú thích (comment).
-     *   + $push: Hàm callback nhận từng liên kết tìm được (đường dẫn, loại, kiểu cạnh, vị trí byte, thông tin phụ).
-     * - Đầu ra: Không trả về giá trị; kết quả được đẩy trực tiếp qua hàm `$push`.
-     * Gọi đến đâu: $this->extractImports(), $this->extractFetchAndWrappers(), $this->extractClientLibraries(), $this->extractNavigation().
-     * Cách hoạt động:
-     * - Bước 1: Lần lượt gọi 4 hàm con chuyên biệt để quét đủ 4 nhóm liên kết trong JS.
+     * Làm gì: Điểm vào chính để trích xuất toàn bộ các tham chiếu có trong một đoạn mã JavaScript/TypeScript.
+     * Cách làm:
+     * 1. Lần lượt gọi 4 hàm con chuyên biệt để quét đủ 4 nhóm liên kết trong JS.
      *
      * @param callable(string, string, string, int, bool=, array<string, mixed>=): void $push
      */
@@ -64,15 +39,11 @@ final class ExtractJsReferencesService
     }
 
     /**
-     * Chức năng: Tìm các câu lệnh nạp file/module JS khác (`import`, `export ... from`, `import()`, `require()`, `new Worker()`).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $text (mã JS), $push (hàm ghi nhận kết quả).
-     * - Đầu ra: Không trả về giá trị; đẩy từng đường dẫn tìm được với loại `'path'` và kiểu cạnh `'js-import'`.
-     * Gọi đến đâu: Hàm PHP `preg_match_all()` và callback `$push`.
-     * Cách hoạt động:
-     * - Bước 1: Quét cú pháp ES Module tĩnh (`import ... from '...'` hoặc `export ... from '...'`).
-     * - Bước 2: Quét cú pháp nạp động (`import('...')` và CommonJS `require('...')`).
-     * - Bước 3: Quét khởi tạo luồng nền `new Worker('...')`.
+     * Làm gì: Tìm các câu lệnh nạp tệp/module JS khác (import, export... from,,, new ).
+     * Cách làm:
+     * 1. Quét cú pháp ES Module tĩnh (import... from '...' hoặc export... from '...').
+     * 2. Quét cú pháp nạp động ( và CommonJS ).
+     * 3. Quét chuẩn bị luồng nền new.
      */
     private function extractImports(string $text, callable $push): void
     {
@@ -97,15 +68,11 @@ final class ExtractJsReferencesService
     }
 
     /**
-     * Chức năng: Tìm các lời gọi API bằng hàm chuẩn `fetch(...)` hoặc bằng các hàm bọc tự viết gọi đường dẫn bắt đầu bằng `/api/...` (ví dụ `api('/api/status', body)`).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $text (mã JS), $push (hàm ghi nhận kết quả).
-     * - Đầu ra: Không trả về giá trị; đẩy từng lời gọi API với loại `'api'`, kiểu cạnh `'api-call'`, kèm phương thức HTTP (`GET`, `POST`...) và URL đích.
-     * Gọi đến đâu: self::extractBalancedCall(), $this->inferWrapperMethod(), callback `$push`.
-     * Cách hoạt động:
-     * - Bước 1: Tìm mọi `fetch('url', ...)` -> cắt đúng cặp ngoặc `(...)` của lời gọi đó -> tìm thuộc tính `method: '...'` bên trong (mặc định là `GET`).
-     * - Bước 2: Tìm mọi lời gọi `tenHam('/api/...')` -> bỏ qua các hàm không phải gọi API trong danh sách `SKIP_WRAPPER_FNS` (như `console.log`, `Error`, `fetch`).
-     * - Bước 3: Cắt cặp ngoặc của hàm bọc và gọi `inferWrapperMethod()` để suy đoán phương thức HTTP rồi đẩy kết quả qua `$push`.
+     * Làm gì: Tìm các lời gọi API bằng hàm chuẩn hoặc bằng các hàm bọc tự viết gọi đường dẫn bắt đầu bằng /api/... (ví dụ ).
+     * Cách làm:
+     * 1. Tìm mọi -> cắt đúng cặp ngoặc (...) của lời gọi đó -> tìm thông tin được giữ method: '...' bên trong (mặc định là GET).
+     * 2. Tìm mọi lời gọi -> bỏ qua các hàm không phải gọi API trong danh sách SKIP_WRAPPER_FNS (như console.log, Error, fetch).
+     * 3. Cắt cặp ngoặc của hàm bọc và gọi để suy đoán phương thức HTTP rồi đẩy kết quả qua push.
      */
     private function extractFetchAndWrappers(string $text, callable $push): void
     {
@@ -139,16 +106,11 @@ final class ExtractJsReferencesService
     }
 
     /**
-     * Chức năng: Tìm các lời gọi mạng qua những thư viện/API trình duyệt phổ biến: Axios, jQuery AJAX, XMLHttpRequest, WebSocket và Server-Sent Events (EventSource).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $text (mã JS), $push (hàm ghi nhận kết quả).
-     * - Đầu ra: Không trả về giá trị; đẩy từng endpoint kèm giao thức/phương thức (`GET`, `POST`, `WS`, `SSE`...) qua `$push`.
-     * Gọi đến đâu: Hàm PHP `preg_match_all()`, `preg_match()`, và callback `$push`.
-     * Cách hoạt động:
-     * - Bước 1: Quét `axios.get/post/put/patch/delete/head('url')`.
-     * - Bước 2: Quét jQuery rút gọn `$.get`, `$.post`, `$.getJSON`.
-     * - Bước 3: Quét cấu hình object `ajax({ url: ..., method/type: ... })` hoặc `axios({ ... })` (giới hạn 420 ký tự trong khối cấu hình).
-     * - Bước 4: Quét `xhr.open('METHOD', 'url')`, `new WebSocket('url')` (gắn nhãn `WS`) và `new EventSource('url')` (gắn nhãn `SSE`).
+     * Làm gì: Tìm các kết nối mạng được mã JavaScript tạo ra.
+     * Cách làm:
+     * 1. Nhận biết những cách gọi mạng và thư viện thông dụng trong mã.
+     * 2. Đọc địa chỉ cùng cách gửi yêu cầu nếu xác định được.
+     * 3. Ghi loại kết nối và vị trí dòng để dựng liên kết.
      */
     private function extractClientLibraries(string $text, callable $push): void
     {
@@ -199,15 +161,12 @@ final class ExtractJsReferencesService
     }
 
     /**
-     * Chức năng: Tìm các lệnh chuyển hướng trang hoặc nạp tệp trực tiếp từ trình duyệt (`.load(...)`, `location.href = ...`, `location.replace(...)`, `location.assign(...)`).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $text (mã JS), $push (hàm ghi nhận kết quả).
-     * - Đầu ra: Không trả về giá trị; đẩy liên kết chuyển hướng với phương thức `'NAV'` qua `$push`.
-     * Gọi đến đâu: PathUtils::isExternalUrl(), PathUtils::cleanRef(), callback `$push`.
-     * Cách hoạt động:
-     * - Bước 1: Duyệt qua 3 mẫu regex bắt câu lệnh chuyển trang / load nội dung (bỏ qua chuỗi template có `${...}`).
-     * - Bước 2: Nếu đích đến là URL bên ngoài (`http://`, `https://`), ghi nhận là loại `'api'` (`php-redirect`).
-     * - Bước 3: Nếu đích đến có đuôi file web quen thuộc (`.php`, `.json`, `.html`, `.htm`, `.js`, `.css`), ghi nhận là loại `'path'` (`js-fetch`) để nối trực tiếp vào nút file trong dự án.
+     * Làm gì: Tìm các địa chỉ mà mã JavaScript dùng để mở hoặc chuyển trang.
+     * Cách làm:
+     * 1. Nhận biết những lệnh mở trang và gán địa chỉ mới.
+     * 2. Lấy địa chỉ cùng vị trí dòng để bổ sung vào danh sách liên kết.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      */
     private function extractNavigation(string $text, callable $push): void
     {
@@ -230,16 +189,10 @@ final class ExtractJsReferencesService
     }
 
     /**
-     * Chức năng: Suy đoán phương thức HTTP (GET/POST/PUT/DELETE/PATCH) của một hàm bọc gọi API tự viết dựa trên tham số truyền vào và tên hàm.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $fnName (tên hàm bọc, ví dụ `apiPost` hoặc `api`), $callSlice (chuỗi tham số nằm trong cặp ngoặc `(...)`).
-     * - Đầu ra: Chuỗi tên phương thức HTTP viết hoa (`GET`, `POST`, `PUT`, `DELETE`, `PATCH`).
-     * Gọi đến đâu: Hàm PHP `preg_match()`, `strtolower()`, `str_contains()`.
-     * Cách hoạt động:
-     * - Bước 1: Nếu bên trong cặp ngoặc có ghi rõ `method: '...'`, lấy luôn phương thức đó.
-     * - Bước 2: Nếu không, kiểm tra tên hàm có chứa chữ `post`, `put`, `delete`/`del`, `patch` hay không.
-     * - Bước 3: Nếu vẫn chưa rõ, duyệt từng ký tự trong `$callSlice` (đếm độ sâu ngoặc `()`, `[]`, `{}`) để xem có dấu phẩy `,` ở cấp ngoài cùng hay không (tức là có tham số thứ 2 gửi dữ liệu body).
-     * - Bước 4: Nếu có tham số thứ 2 và tên hàm không chứa chữ `get` thì suy ra là `POST`, ngược lại là `GET`.
+     * Làm gì: Nhận biết cách gửi dữ liệu của hàm gọi mạng được viết riêng.
+     * Cách làm:
+     * 1. Xem tên hàm và thông tin được truyền vào.
+     * 2. Ưu tiên cách gửi được ghi rõ, nếu không thì dùng dấu hiệu có nội dung gửi kèm.
      */
     private function inferWrapperMethod(string $fnName, string $callSlice): string
     {
@@ -283,15 +236,11 @@ final class ExtractJsReferencesService
     }
 
     /**
-     * Chức năng: Cắt lấy đúng đoạn văn bản từ dấu mở ngoặc `(` đến dấu đóng ngoặc `)` tương ứng của một lời gọi hàm (kể cả khi bên trong có ngoặc lồng nhau).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $text (toàn bộ mã nguồn), $startIdx (vị trí bắt đầu tên hàm), $maxLen (độ dài tối đa được phép quét, mặc định 320 ký tự).
-     * - Đầu ra: Chuỗi bắt đầu bằng `(` và kết thúc bằng `)` tương ứng (hoặc cắt tại giới hạn `$maxLen`, hoặc rỗng nếu không thấy `(`).
-     * Gọi đến đâu: Hàm PHP `strpos()`, `min()`, `strlen()`, `substr()`.
-     * Cách hoạt động:
-     * - Bước 1: Tìm vị trí dấu `(` đầu tiên kể từ `$startIdx`; nếu không có thì trả về chuỗi rỗng.
-     * - Bước 2: Duyệt từng ký tự tối đa `$maxLen` byte: gặp `(` thì tăng biến đếm `$depth`, gặp `)` thì giảm `$depth`.
-     * - Bước 3: Ngay khi `$depth` trở về 0 nghĩa là đã gặp đúng dấu ngoặc đóng khớp với ngoặc mở ban đầu -> cắt và trả về chuỗi.
+     * Làm gì: Lấy đúng phần nội dung nằm trong một cặp ngoặc của lời.
+     * Cách làm:
+     * 1. Bắt đầu tại dấu mở ngoặc và đếm các cấp ngoặc lồng nhau.
+     * 2. Bỏ qua ngoặc nằm trong chuỗi chữ hoặc chú thích.
+     * 3. Dừng khi đóng đúng cặp ngoặc ban đầu.
      */
     private static function extractBalancedCall(string $text, int $startIdx, int $maxLen = 320): string
     {

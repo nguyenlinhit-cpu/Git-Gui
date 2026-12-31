@@ -1,47 +1,18 @@
+/**
+ * Làm gì: Dựng bảng nội dung trước và sau khi thay đổi mà không tạo quá nhiều dòng cùng lúc.
+ * Dùng đến:
+ * - frontend/public/git/history/compare-changes.js: chọn những phiên bản cần so sánh và tải bảng thay đổi của Git.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 'use strict';
 
-/*
- * ============================================================================
- * FILE: frontend/public/git/history/render-diff.js
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Biến đổi văn bản so sánh thô (`git diff` patch) thành bảng so sánh 2 cột
- *   trực quan đặt cạnh nhau ("Trước" bên trái màu đỏ cho dòng bị xóa, "Sau" bên
- *   phải màu xanh cho dòng mới thêm), có số dòng rõ ràng và tô màu cú pháp code.
- *   Tưởng tượng giống như đặt 2 tờ giấy bản cũ và bản mới cạnh nhau, gạch màu
- *   những câu bị sửa để nhìn phát biết ngay chỗ nào thay đổi.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được gọi bởi `compare-changes.js` (`renderDiff`) cho kho Git cục bộ và
- *     có thể được các module GitHub tái sử dụng (`renderFileDiff`) khi xem diff
- *     commit trực tuyến.
- *   - Gọi `openCodeView()` (`read-file.js`) khi bấm nút "Xem mã nguồn" trên mỗi
- *     tệp, `highlightDiffCells()` (`files/syntax/highlight-code.js`) để tô màu
- *     cú pháp từng ô code, và `$` (`app.js`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Bước 1: `renderDiff(diff)` tính tổng số tệp, tổng số dòng thêm/xóa để hiện
- *           tóm tắt và tách chuỗi `diff.raw` theo từng khối `diff --git `.
- *   Bước 2: Với mỗi tệp, `renderFileDiff()` dựng một thẻ `<details>` có thể
- *           đóng/mở, tiêu đề tên tệp, nút "Xem mã nguồn" và bảng 4 cột (số dòng
- *           cũ, mã cũ, số dòng mới, mã mới).
- *   Bước 3: Đọc từng dòng patch (`@@`, `-`, `+`, ` `, `\`), gom các dòng xóa (`-`)
- *           và thêm (`+`) liên tiếp rồi ghép cặp song song thành từng hàng bằng
- *           `flushChanges()` và `appendDiffRow()`.
- *   Bước 4: Diff local lớn chỉ dựng khi mở và chia theo 200 hàng; diff nhỏ giữ tô cú pháp.
- * ============================================================================
- */
 
-/*
- * Chức năng: Chèn một hàng gồm 4 ô (số dòng cũ, nội dung cũ, số dòng mới, nội dung mới) vào thân bảng so sánh.
- * Đầu vào / Đầu ra: Nhận `body` (thẻ `<tbody>`), `before` (`{ number, text }` bên trái hoặc undefined),
- *                   `after` (`{ number, text }` bên phải hoặc undefined), `changed` (true nếu là dòng thay đổi để tô nền đỏ/xanh);
- *                   chèn trực tiếp 1 dòng `<tr>` vào `body`.
- * Gọi đến đâu: Thao tác trực tiếp DOM (`insertRow`, `insertCell`).
- * Cách hoạt động:
- *   Bước 1: Tạo 1 hàng mới trong `<tbody>`.
- *   Bước 2: Lặp qua 2 phía (`before` với kiểu `'del'`, `after` với kiểu `'add'`): tạo ô số dòng (gắn `data-line`, `data-side`)
- *           và ô nội dung code; nếu `changed && entry` thì gắn lớp màu nền đỏ (`diff-line-del`) hoặc xanh (`diff-line-add`).
+
+/**
+ * Làm gì: Chèn một hàng gồm 4 ô (số dòng cũ, nội dung cũ, số dòng mới, nội dung mới) vào thân bảng so sánh.
+ * Cách làm:
+ * 1. Tạo 1 hàng mới trong <tbody>.
+ * 2. Lặp qua 2 phía (before với kiểu 'del', after với kiểu 'add'): tạo ô số dòng (gắn dữ liệu-line, dữ liệu-side) và ô nội dung code; nếu changed && entry thì gắn lớp màu nền đỏ (diff-line-del) hoặc xanh (diff-line-add).
  */
 function appendDiffRow(body, before, after, changed = false) {
     const row = body.insertRow();
@@ -60,12 +31,11 @@ function appendDiffRow(body, before, after, changed = false) {
     }
 }
 
-/*
- * Chức năng: Chèn một dòng ghi chú toàn chiều rộng (4 cột) vào bảng diff (dùng cho tiêu đề đoạn `@@ ... @@` hoặc chú thích `\` của git).
- * Đầu vào / Đầu ra: Nhận `body` (`<tbody>`) và `text` (chuỗi ghi chú); chèn trực tiếp 1 hàng ghi chú vào bảng.
- * Gọi đến đâu: Thao tác trực tiếp DOM (`insertRow`, `insertCell`).
- * Cách hoạt động:
- *   Bước 1: Tạo một ô có `colSpan = 4`, gắn lớp `diff-note` và điền nội dung `text`.
+/**
+ * Làm gì: Thêm ghi chú về kết quả so sánh vào cả hai cột.
+ * Cách làm:
+ * 1. Tạo một hàng ghi chú cho mỗi bên.
+ * 2. Đặt cùng nội dung vào hai cột để các hàng vẫn thẳng nhau.
  */
 function appendDiffNote(body, text) {
     const cell = body.insertRow().insertCell();
@@ -74,23 +44,13 @@ function appendDiffNote(body, text) {
     cell.textContent = text;
 }
 
-/*
- * Chức năng: Dựng khung so sánh 2 cột (Trước / Sau) hoàn chỉnh cho một tệp duy nhất từ dữ liệu `file` và đoạn `patch`.
- * Đầu vào / Đầu ra: Nhận `file` (metadata: `oldPath`, `newPath`, `path`, `additions`, `deletions`, `hunks`),
- *                   `patch` (chuỗi diff thô của riêng tệp đó), và `openSource` (hàm mở xem mã nguồn, mặc định `openCodeView`);
- *                   `deferred` dùng cho diff local lớn: mở mới dựng và thêm tối đa 200 hàng mỗi lượt;
- *                   trả về phần tử `<details class="diff-file">` sẵn sàng gắn lên trang.
- * Gọi đến đâu: Gọi `appendDiffRow`, `appendDiffNote`, `openSource` (`openCodeView`), và `highlightDiffCells` (`highlight-code.js`).
- * Cách hoạt động:
- *   Bước 1: Tạo thẻ `<details>` kèm tiêu đề hiển thị tên tệp (hoặc `tên cũ → tên mới` nếu đổi tên), số dòng `+`/`−` và nút "Xem mã nguồn".
- *   Bước 2: Nếu tệp không có `hunks` (ví dụ tệp nhị phân hoặc chỉ đổi tên không sửa nội dung), hiện ghi chú văn bản thô rồi trả về luôn.
- *   Bước 3: Dựng bảng `<table class="diff-table">` gồm 2 nhóm cột "Trước" và "Sau".
- *   Bước 4: Duyệt từng dòng của `patch`:
- *           - Dòng `@@ `: xả nhóm thay đổi trước đó (`flushChanges`), lấy số dòng bắt đầu của hunk mới và ghi dòng tiêu đề hunk.
- *           - Dòng `-`: gom vào hàng đợi `removed`; dòng `+`: gom vào hàng đợi `added`.
- *           - Dòng ` ` (ngữ cảnh không đổi): xả các dòng xóa/thêm đã gom thành các hàng ghép đôi rồi vẽ dòng không đổi ở cả 2 cột.
- *           - Dòng `\` (ví dụ `\ No newline at end of file`): gom vào `notes` để in ngay sau khối thay đổi.
- *   Bước 5: Dựng từng trang khi deferred; diff nhỏ/GitHub giữ đầy đủ bảng và tô cú pháp.
+/**
+ * Làm gì: Dựng khung so sánh 2 cột (Trước / Sau) hoàn chỉnh cho một tệp duy nhất từ dữ liệu tệp và đoạn patch.
+ * Cách làm:
+ * 1. Tạo thẻ <details> kèm tiêu đề hiển thị tên tệp (hoặc tên cũ → tên mới nếu đổi tên), số dòng +/− và nút "Xem mã nguồn".
+ * 2. Nếu tệp không có hunks (ví dụ tệp nhị phân hoặc chỉ đổi tên không sửa nội dung), hiện ghi chú văn bản thô rồi đưa ra kết quả luôn.
+ * 3. Dựng bảng <table class="diff-table"> gồm 2 nhóm cột "Trước" và "Sau".
+ * 4. Dựng từng trang khi deferred; diff nhỏ/GitHub giữ đầy đủ bảng và tô cú pháp.
  */
 function renderFileDiff(file, patch, openSource = openCodeView, deferred = false) {
     const panel = document.createElement('details');
@@ -124,6 +84,13 @@ function renderFileDiff(file, patch, openSource = openCodeView, deferred = false
     }
 
     let rendered = false;
+    /**
+     * Làm gì: Dựng nội dung so sánh khi người dùng mở một tệp.
+     * Cách làm:
+     * 1. Bỏ qua nếu đã dựng hoặc tệp vẫn đang thu gọn.
+     * 2. Chuẩn bị bảng trước và sau, rồi đọc các đoạn thêm, xóa hoặc giữ nguyên.
+     * 3. Chia nội dung lớn thành các lượt hiển thị và thêm nút xem tiếp.
+     */
     function renderContent() {
         if (rendered || !panel.open) return;
         rendered = true;
@@ -156,14 +123,11 @@ function renderFileDiff(file, patch, openSource = openCodeView, deferred = false
         let oldLine;
         let newLine;
 
-        /*
-         * Chức năng: Ghép cặp song song các dòng bị xóa (`removed`) và dòng được thêm (`added`) đã tích lũy,
-         *            lưu các cặp hàng và ghi chú để dựng DOM theo trang; dọn sạch 3 mảng tạm.
-         * Đầu vào / Đầu ra: Đọc và làm rỗng `removed`, `added`, `notes`; chèn các hàng vào `body`.
-         * Gọi đến đâu: Gọi `appendDiffRow` và `appendDiffNote`.
-         * Cách hoạt động:
-         *   Bước 1: Lặp từ 0 đến số lượng lớn hơn giữa `removed.length` và `added.length`, ghép từng cặp vào `appendDiffRow(..., true)`.
-         *   Bước 2: Xóa rỗng `removed`, `added`, in toàn bộ `notes` qua `appendDiffNote()` rồi xóa rỗng `notes`.
+        /**
+         * Làm gì: Ghép cặp song song các dòng bị xóa (removed) và dòng được thêm (added) đã tích lũy, lưu các cặp hàng và ghi chú để dựng DOM theo trang; dọn sạch 3 mảng tạm.
+         * Cách làm:
+         * 1. Lặp từ 0 đến số lượng lớn hơn giữa removed.length và added.length, ghép từng cặp vào.
+         * 2. Xóa rỗng removed, added, in toàn bộ notes qua rồi xóa rỗng notes.
          */
         function flushChanges() {
             for (let index = 0; index < Math.max(removed.length, added.length); index++) {
@@ -203,6 +167,13 @@ function renderFileDiff(file, patch, openSource = openCodeView, deferred = false
         const more = document.createElement('button');
         more.type = 'button';
         more.className = 'row-act';
+        /**
+         * Làm gì: Hiển thị phần dòng tiếp theo của bảng so sánh.
+         * Cách làm:
+         * 1. Chọn số dòng được dựng trong lượt này, tối đa 200 dòng với nội dung lớn.
+         * 2. Thêm dòng và ghi chú tương ứng vào bảng.
+         * 3. Cập nhật số dòng còn lại hoặc ẩn nút xem tiếp khi đã hết.
+         */
         function appendRows() {
             const end = deferred ? Math.min(nextRow + 200, rows.length) : rows.length;
             for (; nextRow < end; nextRow++) {
@@ -225,14 +196,15 @@ function renderFileDiff(file, patch, openSource = openCodeView, deferred = false
     return panel;
 }
 
-/*
- * Chức năng: Hiển thị toàn bộ kết quả so sánh của nhiều tệp lên tab So sánh (`#diff-summary` và `#diff-output`).
- * Đầu vào / Đầu ra: Nhận đối tượng `diff` (`{ files, raw }`) từ `/api/diff`; cập nhật dòng tóm tắt và chèn toàn bộ bảng diff từng tệp.
- * Gọi đến đâu: Gọi `renderFileDiff` và `$` (`app.js`).
- * Cách hoạt động:
- *   Bước 1: Cộng dồn tổng số dòng thêm (`additions`) và dòng xóa (`deletions`) trên tất cả các tệp để điền vào `#diff-summary`.
- *   Bước 2: Tách chuỗi `diff.raw` theo ranh giới đầu dòng `^diff --git ` để lấy đúng phần patch tương ứng với từng tệp.
- *   Bước 3: Giới hạn tổng patch mở ban đầu; các tệp còn lại chỉ dựng khi người dùng mở.
+/**
+ * Làm gì: Hiển thị toàn bộ kết quả so sánh của nhiều tệp lên tab So sánh (#diff-summary và #diff-output).
+ * Cách làm:
+ * 1. Cộng dồn tổng số dòng thêm (additions) và dòng xóa (deletions) trên tất cả các tệp để điền vào #diff-summary.
+ * 2. Tách chuỗi diff.raw theo ranh giới đầu dòng ^diff --git để lấy đúng phần patch tương ứng với từng tệp.
+ * 3. Giới hạn tổng patch mở ban đầu; các tệp còn lại chỉ dựng khi người dùng mở.
+ * Dùng đến:
+ * - frontend/public/git/history/compare-changes.js: chọn những phiên bản cần so sánh và tải bảng thay đổi của Git.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function renderDiff(diff) {
     clearDiffView();

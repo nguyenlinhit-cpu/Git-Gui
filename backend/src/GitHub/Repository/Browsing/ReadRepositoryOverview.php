@@ -1,4 +1,14 @@
 <?php
+/**
+ * Làm gì: Gom thông tin kho, nhánh, tệp và phần giới thiệu cho trang xem kho GitHub.
+ * Dùng đến:
+ * - backend/src/GitHub/Repository/RepositoryInput.php: kiểm tra tên kho, nhánh, đường dẫn và tạo tên thư mục phù hợp trên máy.
+ * - backend/src/GitHub/Repository/DataAccess/ReadOverviewData.php: đọc danh sách tệp, nhánh và các thông tin phụ cho trang xem kho GitHub.
+ * - backend/src/GitHub/Repository/DataAccess/ReadLanguageStatistics.php: tính tỷ lệ ngôn ngữ của kho GitHub, theo đúng nhánh người dùng đang xem.
+ * - backend/src/GitHub/Repository/Browsing/ReadRepositoryFile.php: đọc một tệp GitHub và ngăn hiển thị tệp quá lớn hoặc nội dung không phải văn bản.
+ * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+ */
+
 
 declare(strict_types=1);
 
@@ -15,10 +25,25 @@ final class ReadRepositoryOverview
 {
     private const MAX_README_BYTES = 131_072;
 
+    /**
+     * Làm gì: Chuẩn bị nơi đọc GitHub và giữ thông tin đăng nhập cần.
+     */
     public function __construct(private readonly RepositoryGateway $gateway)
     {
     }
 
+    /**
+     * Làm gì: Gom thông tin cần hiển thị khi mở một kho GitHub.
+     * Cách làm:
+     * 1. Kiểm tra kho, nhánh, đường dẫn và quyền đăng nhập.
+     * 2. Đọc danh sách tệp, bản lưu gần nhất, nhánh và các thông tin bên cạnh.
+     * 3. Tính tỷ lệ ngôn ngữ, lấy bài giới thiệu ở thư mục gốc và gom quyền thao tác của người xem.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/RepositoryInput.php: kiểm tra tên kho, nhánh, đường dẫn và tạo tên thư mục phù hợp trên máy.
+     * - backend/src/GitHub/Repository/DataAccess/ReadOverviewData.php: đọc danh sách tệp, nhánh và các thông tin phụ cho trang xem kho GitHub.
+     * - backend/src/GitHub/Repository/DataAccess/ReadLanguageStatistics.php: tính tỷ lệ ngôn ngữ của kho GitHub, theo đúng nhánh người dùng đang xem.
+     * - backend/src/GitHub/Repository/DataAccess/RepositoryGateway.php: chọn cách đọc GitHub bằng chương trình gh hoặc bằng kết nối trực tiếp đã đăng nhập.
+     */
     public function run(string $owner, string $repo, ?string $ref = null, string $path = ''): array
     {
         $owner = RepositoryInput::validateSegment($owner, 'owner');
@@ -97,6 +122,15 @@ final class ReadRepositoryOverview
         ];
     }
 
+    /**
+     * Làm gì: Tìm và đọc bài giới thiệu ở thư mục gốc của kho GitHub.
+     * Cách làm:
+     * 1. Tìm tệp README đủ nhỏ trong danh sách tệp đang có.
+     * 2. Đọc tệp và bỏ qua nếu không đọc được hoặc không phải văn bản.
+     * 3. Lấy tên và nội dung bài giới thiệu để hiển thị.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/Browsing/ReadRepositoryFile.php: đọc một tệp GitHub và ngăn hiển thị tệp quá lớn hoặc nội dung không phải văn bản.
+     */
     private function fetchReadme(string $token, string $owner, string $repo, string $branch, array $entries): ?array
     {
         $readmeEntry = null;

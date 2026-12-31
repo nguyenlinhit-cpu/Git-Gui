@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị nội dung tệp, nút chỉnh sửa và thông tin người sửa từng dòng.
+ */
+?>
       <section id="view-code" class="view-pane">
         <form id="code-form" class="toolbar">
           <input id="code-file" type="text" aria-label="Đường dẫn tệp, nhấn Enter để mở" placeholder="Đường dẫn tệp..." style="min-width:220px;">

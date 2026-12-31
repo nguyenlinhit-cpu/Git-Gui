@@ -1,5 +1,23 @@
+/**
+ * Làm gì: Đọc và hiển thị nội dung một tệp ở đúng nhánh hoặc bản lưu GitHub được chọn.
+ * Dùng đến:
+ * - frontend/public/github/repository/render-files.js: vẽ đường dẫn, danh sách tệp và các thông tin ngắn trong trang xem kho GitHub.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Repository/RepositoryController.php: nhận yêu cầu xem kho GitHub và đọc một tệp trong kho đó.
+ */
 'use strict';
 
+/**
+ * Làm gì: Đọc và hiển thị một tệp ở đúng nhánh GitHub đang xem.
+ * Cách làm:
+ * 1. Dọn vùng xem cũ, ghi nhận lượt tải và yêu cầu đọc đúng đường dẫn.
+ * 2. Bỏ kết quả nếu người dùng đã chuyển nơi xem; với tệp không phải văn bản thì chỉ hiện ghi chú.
+ * 3. Dựng số dòng cùng nội dung an toàn và báo lỗi nếu không đọc được.
+ * Dùng đến:
+ * - frontend/public/github/repository/render-files.js: vẽ đường dẫn, danh sách tệp và các thông tin ngắn trong trang xem kho GitHub.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Repository/RepositoryController.php: nhận yêu cầu xem kho GitHub và đọc một tệp trong kho đó.
+ */
 async function openGitHubFile(owner, repo, branch, filePath) {
     const seq = ++ghDetailSeq;
     hideMsg($('gh-detail-error'));

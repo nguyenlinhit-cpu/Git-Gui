@@ -1,3 +1,10 @@
+/**
+ * Làm gì: Đóng gói ứng dụng Electron cùng mã nguồn và công cụ đi kèm thành bản Linux.
+ * Dùng đến:
+ * - desktop-electron/scripts/stage_runtime.cjs: chuẩn bị mã nguồn, PHP, Git và công cụ cần dùng trước khi đóng gói Electron.
+ * - desktop-electron/package.json: dùng phần hiển thị hoặc xử lý được tách riêng.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 'use strict';
 
 const fs = require('node:fs');
@@ -9,6 +16,12 @@ const electronRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(electronRoot, '..');
 const pkg = require('../package.json');
 
+/**
+ * Làm gì: Tìm bộ Electron có thể dùng để đóng gói trên NixOS.
+ * Cách làm:
+ * 1. Ưu tiên đường dẫn do người chạy cung cấp nếu có.
+ * 2. Nếu đang ở NixOS thì tìm bộ Electron đã cài đủ tệp cần thiết.
+ */
 function detectNixElectronDist() {
   if (process.env.ELECTRON_DIST && fs.existsSync(process.env.ELECTRON_DIST)) {
     return process.env.ELECTRON_DIST;
@@ -30,6 +43,12 @@ function detectNixElectronDist() {
   return null;
 }
 
+/**
+ * Làm gì: Tìm lệnh mở Electron có sẵn cấu hình thư viện của NixOS.
+ * Cách làm:
+ * 1. Chỉ tìm khi đang dùng NixOS và có nơi chứa phần mềm Nix.
+ * 2. Chọn tệp chạy Electron đã cài để lấy cấu hình môi trường phù hợp.
+ */
 function detectNixElectronWrapper() {
   if (!fs.existsSync('/etc/NIXOS') || !fs.existsSync('/nix/store')) {
     return null;
@@ -47,6 +66,15 @@ function detectNixElectronWrapper() {
   return null;
 }
 
+/**
+ * Làm gì: Tạo lệnh mở bản Electron đã đóng gói.
+ * Cách làm:
+ * 1. Xác định thư mục chứa bản đóng gói để lệnh chạy được sau khi giải nén.
+ * 2. Nếu có cấu hình thư viện Nix thì giữ phần cần.
+ * 3. Ghi lệnh mở chương trình và cấp quyền chạy.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function createLauncher(unpackedDir, nixWrapperPath) {
   const launcherPath = path.join(unpackedDir, 'git-gui');
   const scriptDirExpr = 'case "$0" in */*) SCRIPT_DIR=$(cd -- "${0%/*}" && pwd) ;; *) SCRIPT_DIR=$(pwd) ;; esac';
@@ -77,6 +105,17 @@ function createLauncher(unpackedDir, nixWrapperPath) {
   return launcherPath;
 }
 
+/**
+ * Làm gì: Tạo thư mục chạy và tệp nén phát hành Electron cho Linux.
+ * Cách làm:
+ * 1. Chuẩn bị mã nguồn cùng công cụ đi kèm.
+ * 2. Chạy công cụ đóng gói, dùng bộ Electron có sẵn nếu tìm được.
+ * 3. Tạo lệnh mở chương trình rồi nén thư mục phát hành.
+ * 4. Thông báo vị trí bản chạy và tệp nén vừa tạo.
+ * Dùng đến:
+ * - desktop-electron/scripts/stage_runtime.cjs: chuẩn bị mã nguồn, PHP, Git và công cụ cần dùng trước khi đóng gói Electron.
+ * - desktop-electron/package.json: dùng phần hiển thị hoặc xử lý được tách riêng.
+ */
 function run() {
   stageRuntime();
 
