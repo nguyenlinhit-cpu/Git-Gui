@@ -3,9 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const app = fs.readFileSync('frontend/public/app.js', 'utf8');
+const app = fs.readFileSync('frontend/public/code-analysis/host.js', 'utf8');
 const start = app.indexOf('let analysisFrameLoaded = false;');
-const end = app.indexOf('function switchSideTab(', start);
+const end = app.length;
 const ids = {'analysis-empty': {hidden: true}, 'analysis-frame': null};
 const listeners = {};
 const messages = [];

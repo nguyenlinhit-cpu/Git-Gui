@@ -1,13 +1,40 @@
+/*
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE (discovery/discovery.css)
+ * ============================================================================
+ * - Định kiểu giao diện cho thanh tìm kiếm GitHub mở rộng, bảng gợi ý thả xuống
+ *   (tài khoản, tổ chức, repository), thẻ thông tin hồ sơ người dùng và nút
+ *   "Xem thêm" ở cuối danh sách repository công khai.
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được nạp cùng giao diện GitHub và tạo kiểu cho các phần tử do
+ *   `discovery/find-github.js` điều khiển (`#gh-discovery-form`,
+ *   `#gh-discovery-popup`, `#gh-profile`, `#gh-profile-more`).
+ * - Dùng biến chủ đề chung: `--border`, `--panel`, `--panel-2`, `--text`,
+ *   `--muted`, `--accent`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * - Gồm 4 nhóm kiểu dáng: (1) Thanh form tìm kiếm gắn ở đầu danh sách repo,
+ *   (2) Popup gợi ý nổi với hiệu ứng hover/chọn bằng bàn phím, (3) Khung hồ sơ
+ *   người dùng với ảnh đại diện tròn + nút tải thêm, và (4) Responsive dưới 600px.
+ * ============================================================================
+ */
+
+/* --- 1. Thanh nhập liệu và nút tìm kiếm GitHub --- */
 .gh-repos-header { position:relative; }
 .gh-discovery-form { display:flex; align-items:center; gap:6px; margin:0; max-width:100%; }
 .gh-discovery-field { flex:1; min-width:0; width:250px; max-width:100%; }
 .gh-discovery-field input { width:100%; height:30px; margin:0; font-size:12px; }
 .gh-discovery-hint { margin:0 0 22px; font-size:12px; }
+
+/* --- 2. Bảng gợi ý nổi (dropdown autocomplete) --- */
 .gh-discovery-popup { position:absolute; top:100%; left:0; right:0; z-index:30; margin-top:6px; padding:6px; border:1px solid var(--border); border-radius:8px; background:var(--panel); box-shadow:0 12px 28px #0005; max-height:380px; overflow:auto; }
 #gh-discovery-status { padding:8px; font-size:12px; overflow-wrap:anywhere; }
 .gh-discovery-option { width:100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px; border:0; border-radius:4px; background:transparent; color:var(--text); cursor:pointer; text-align:left; overflow-wrap:anywhere; }
 .gh-discovery-option:hover, .gh-discovery-option[aria-selected="true"] { background:var(--panel-2); outline:1px solid var(--accent); outline-offset:-1px; }
 .gh-discovery-option small { flex-basis:100%; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* --- 3. Thẻ hồ sơ người dùng/tổ chức và nút tải thêm --- */
 .gh-profile { display:flex; align-items:flex-start; gap:18px; padding:20px 0; margin-bottom:18px; border-bottom:1px solid var(--border); }
 .gh-profile-avatar { width:88px; height:88px; border-radius:50%; flex-shrink:0; }
 .gh-profile > div { min-width:0; overflow-wrap:anywhere; }
@@ -16,4 +43,6 @@
 #gh-profile-more { display:block; margin:18px auto; }
 #gh-profile-more[hidden], .gh-profile[hidden], .gh-discovery-popup[hidden] { display:none; }
 .gh-repos-controls { flex-wrap:wrap; }
+
+/* --- 4. Thu gọn ảnh đại diện và chuyển lưới thành 1 cột trên màn hình nhỏ (<= 600px) --- */
 @media(max-width:600px) { .gh-profile-avatar { width:56px; height:56px; } .gh-discovery-form { align-items:flex-end; } .gh-repos-grid { grid-template-columns:minmax(0,1fr); } .gh-repos-controls { width:100%; } }

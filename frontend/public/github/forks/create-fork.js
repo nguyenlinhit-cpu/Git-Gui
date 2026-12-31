@@ -1,54 +1,27 @@
+/**
+ * Làm gì: Hướng dẫn tạo bản sao kho GitHub của người khác và mở kho mới khi đã sẵn sàng.
+ * Dùng đến:
+ * - frontend/public/github/collaborators/manage-collaborators.js: hiển thị người cộng tác, lời mời và các thao tác quản lý quyền trong kho GitHub.
+ * - frontend/public/github/discovery/find-github.js: gợi ý kho và tài khoản GitHub khi tìm kiếm, đồng thời mở đúng kết quả được chọn.
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Forks/ForksController.php: nhận yêu cầu tạo bản sao kho của người khác trên GitHub và theo dõi lúc tạo xong.
+ */
 'use strict';
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (forks/create-fork.js)
- * ============================================================================
- * - Điều khiển tính năng "Fork repository" (tạo bản sao độc lập của một dự án
- *   người khác về tài khoản hoặc tổ chức của bạn) và đồng bộ trạng thái hiển
- *   thị của các nút thao tác cấp repository (Push, Nhánh, Quản lý, Issues, Fork)
- *   dựa theo quyền sở hữu/quyền ghi của tài khoản hiện tại.
- * - Hình dung đơn giản: Khi xem dự án của người khác, nút "Fork" sẽ hiện ra;
- *   bấm vào sẽ chọn nơi lưu bản sao, đặt tên, chọn chỉ sao chép nhánh mặc định
- *   rồi gửi yêu cầu. Vì GitHub tạo fork bất đồng bộ (mất vài giây), file này
- *   tự động kiểm tra tiến độ mỗi 2 giây cho đến khi fork sẵn sàng và tự mở ra.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `manage-github.js`: `syncGitHubRepoActions(repo)` và
- *   `resetGitHubFork()`.
- * - Gọi API backend:
- *   + `GET /api/github/fork-options?owner=...&repo=...` để lấy danh sách chủ sở hữu đích và thông tin repo nguồn.
- *   + `POST /api/github/forks/create` để gửi yêu cầu tạo fork.
- *   + `GET /api/github/forks/status?...` để kiểm tra xem GitHub đã khởi tạo xong fork hay chưa.
- * - Gọi hàm từ các module khác: `openGitHubRepo()`, `closeGitHubManageMenu()`,
- *   `closeGitHubSuggestions()`, `resetGitHubHistory()`, `resetGitHubIssues()`,
- *   `resetGitHubBranches()`, `resetGitHubPush()`, `resetGitHubCollaborators()`,
- *   `api()`, `$()`, `showMsg()`, `hideMsg()`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. `syncGitHubRepoActions(repo)` ẩn/hiện đúng các nút thao tác phù hợp với repo
- *    (chủ repo thấy Quản lý/Nhánh; người ngoài thấy nút Fork).
- * 2. Người dùng bấm Fork -> mở `#gh-fork-panel`, gọi `loadForkOptions()` để điền
- *    sẵn chủ sở hữu đích, tên và mô tả repo.
- * 3. Khi gửi form -> gọi `/api/github/forks/create`, sau đó lặp `checkGitHubFork()`
- *    tối đa 20 lần (mỗi 2 giây) để kiểm tra tiến độ; xong sẽ tự mở repo fork mới.
- * ============================================================================
- */
+
 
 // Ngữ cảnh của phiên tạo fork hiện tại ({ owner, repo, loading, busy, options, accepted, checking, attempts, timer, ready }).
 let ghForkContext = null;
 
 /**
- * Chức năng: Ẩn/hiện và khóa/mở các nút hành động của repository (Push, Quản lý nhánh, Quản lý Collaborators, Issues, Fork) tùy theo quyền của người dùng đối với repo đang mở.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `repo` (đối tượng `ghActiveRepo` hoặc `null` nếu đã rời màn hình chi tiết).
- *   - Đầu ra: Cập nhật trạng thái `hidden`, `disabled`, `title` cho các nút trong `#github-repo-actions`.
- * Gọi đến đâu: Đọc `ghAuthenticated`, gọi `closeGitHubManageMenu()` (nếu có) và `$()`.
- * Cách hoạt động:
- *   - Bước 1: Xác định 3 quyền chính: `ready` (đã đăng nhập và có repo), `owned` (là chủ repo) và `canPush` (có quyền ghi).
- *   - Bước 2: Nút Push chỉ hiện khi `canPush`; nút Nhánh và menu Quản lý chỉ hiện khi `owned`; nút Issues bật khi `ready`.
- *   - Bước 3: Nút Fork chỉ hiện khi đang xem repo của người khác (`ready && !owned`), và tự khóa kèm tooltip nếu repo cấm fork (`canFork === false`).
- *   - Bước 4: Nếu không phải chủ repo thì đóng menu Quản lý (nếu đang mở).
+ * Làm gì: Cập nhật các nút thao tác kho theo trạng thái hiện tại.
+ * Cách làm:
+ * 1. Xét kho đang xem, quyền và thao tác đang chạy.
+ * 2. Bật hoặc khóa các nút liên quan.
+ * Dùng đến:
+ * - frontend/public/github/collaborators/manage-collaborators.js: hiển thị người cộng tác, lời mời và các thao tác quản lý quyền trong kho GitHub.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function syncGitHubRepoActions(repo) {
     const ready = Boolean(ghAuthenticated && repo);
@@ -69,12 +42,12 @@ function syncGitHubRepoActions(repo) {
 }
 
 /**
- * Chức năng: Hủy bỏ phiên tạo fork đang mở, dừng hẹn giờ kiểm tra tiến độ và ẩn màn hình Fork.
- * Đầu vào / Đầu ra: Không nhận tham số; hủy `ghForkContext.timer`, đặt `ghForkContext = null` và ẩn `#gh-fork-panel`.
- * Gọi đến đâu: Dùng `clearTimeout()` và `$()`.
- * Cách hoạt động:
- *   - Bước 1: Nếu còn bộ hẹn giờ kiểm tra trạng thái fork, hủy ngay để tránh gọi API thừa sau khi rời màn hình.
- *   - Bước 2: Xóa ngữ cảnh và ẩn `#gh-fork-panel`.
+ * Làm gì: Hủy bỏ phiên tạo fork đang mở, dừng hẹn giờ kiểm tra tiến độ và ẩn màn hình Fork.
+ * Cách làm:
+ * 1. Nếu còn bộ hẹn giờ kiểm tra trạng thái fork, hủy ngay để tránh gọi API thừa sau khi rời màn hình.
+ * 2. Xóa ngữ cảnh và ẩn #gh-fork-panel.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function resetGitHubFork() {
     if (ghForkContext) clearTimeout(ghForkContext.timer);
@@ -83,14 +56,12 @@ function resetGitHubFork() {
 }
 
 /**
- * Chức năng: Đồng bộ trạng thái khóa/mở và nhãn của tất cả các điều khiển trong màn hình Fork theo trạng thái hiện tại của `context`.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `context` (ngữ cảnh fork cần đồng bộ).
- *   - Đầu ra: Cập nhật `disabled`, `hidden`, `textContent` cho fieldset, nút Create fork, Quay lại, Thử lại và Kiểm tra lại.
- * Gọi đến đâu: Thao tác DOM qua `$()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu `context` không còn là ngữ cảnh hiện hành (`ghForkContext`).
- *   - Bước 2: Khóa các ô nhập và ẩn nút gửi khi đang tải, đang gửi, chưa có tùy chọn hoặc yêu cầu fork đã được GitHub tiếp nhận (`accepted`).
+ * Làm gì: Cập nhật biểu mẫu tạo bản sao kho theo trạng thái hiện tại.
+ * Cách làm:
+ * 1. Kiểm tra dữ liệu lựa chọn và trạng thái đang gửi.
+ * 2. Điều chỉnh ô nhập và nút xác nhận để tránh gửi lặp hoặc thiếu thông tin.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function syncForkControls(context) {
     if (context !== ghForkContext) return;
@@ -104,16 +75,15 @@ function syncForkControls(context) {
 }
 
 /**
- * Chức năng: Tải thông tin cấu hình fork từ GitHub (danh sách tài khoản/tổ chức đích có thể lưu fork, tên mặc định, mô tả, nhánh mặc định và quyền hiển thị).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `context` (ngữ cảnh fork của repo nguồn).
- *   - Đầu ra: Promise hoàn tất sau khi điền sẵn dữ liệu vào biểu mẫu `#gh-fork-form` (hoặc hiện lỗi kèm nút thử lại).
- * Gọi đến đâu: Gọi API `GET /api/github/fork-options` qua `api()`, gọi `syncForkControls()`, `hideMsg()`, `showMsg()`.
- * Cách hoạt động:
- *   - Bước 1: Kiểm tra đúng ngữ cảnh, chưa đang tải và chưa gửi yêu cầu fork.
- *   - Bước 2: Bật `context.loading`, hiện thông báo đang tải và khóa tạm form.
- *   - Bước 3: Gọi `/api/github/fork-options`; điền danh sách `owners`, tên repo, mô tả, nhãn nhánh mặc định, ghi chú Public/Private và cảnh báo (nếu có).
- *   - Bước 4: Nếu lỗi thì hiện thông báo lỗi và nút "Thử lại"; cuối cùng tắt `loading` và đồng bộ nút.
+ * Làm gì: Tải thông tin cấu hình fork từ GitHub (danh sách tài khoản/tổ chức đích có thể lưu fork, tên mặc định, mô tả, nhánh mặc định và quyền hiển thị).
+ * Cách làm:
+ * 1. Kiểm tra đúng ngữ cảnh, chưa đang tải và chưa gửi yêu cầu fork.
+ * 2. Bật context.loading, hiện thông báo đang tải và khóa tạm form.
+ * 3. Gọi /api/github/fork-options; điền danh sách owners, tên kho, mô tả, nhãn nhánh mặc định, ghi chú Public/Private và cảnh báo (nếu có).
+ * 4. Nếu lỗi thì hiện thông báo lỗi và nút "Thử lại"; cuối cùng tắt loading và đồng bộ nút.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Forks/ForksController.php: nhận yêu cầu tạo bản sao kho của người khác trên GitHub và theo dõi lúc tạo xong.
  */
 async function loadForkOptions(context) {
     if (context !== ghForkContext || context.loading || context.accepted) return;
@@ -146,16 +116,16 @@ async function loadForkOptions(context) {
 }
 
 /**
- * Chức năng: Định kỳ hỏi server xem bản fork vừa tạo đã sẵn sàng trên GitHub hay chưa (tối đa 20 lần, cách nhau 2 giây), khi sẵn sàng sẽ mở thẳng repo fork đó.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `context` (ngữ cảnh fork đã có `context.accepted`).
- *   - Đầu ra: Promise hoàn tất sau khi cập nhật tiến trình, tự mở repo (nếu không có cảnh báo) hoặc hiện nút mở/kiểm tra lại.
- * Gọi đến đâu: Gọi API `GET /api/github/forks/status` qua `api()`, gọi `syncForkControls()`, `openGitHubRepo()`, `showMsg()`, `hideMsg()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu sai ngữ cảnh, chưa gửi yêu cầu, đang kiểm tra hoặc đã đăng xuất.
- *   - Bước 2: Gọi `/api/github/forks/status` kèm `owner`, `repo`, `destination`, `name`, `id`.
- *   - Bước 3: Nếu `data.ready === true`, đánh dấu sẵn sàng; nếu không có cảnh báo thì tự mở ngay bằng `openGitHubRepo()`, ngược lại hiện nút "Mở fork" để người dùng đọc xong cảnh báo rồi bấm.
- *   - Bước 4: Nếu chưa sẵn sàng và số lần thử dưới 20 (`++context.attempts < 20`), hẹn 2 giây sau kiểm tra tiếp; quá 20 lần thì hiện nút "Kiểm tra lại" để người dùng chủ động kiểm tra sau.
+ * Làm gì: Định kỳ hỏi server xem bản fork vừa tạo đã sẵn sàng trên GitHub hay chưa (tối đa 20 lần, cách nhau 2 giây), khi sẵn sàng sẽ mở thẳng kho fork đó.
+ * Cách làm:
+ * 1. Bỏ qua nếu sai ngữ cảnh, chưa gửi yêu cầu, đang kiểm tra hoặc đã đăng xuất.
+ * 2. Gọi /api/github/forks/status kèm chủ kho, kho, destination, tên, id.
+ * 3. Nếu data.ready === đúng, đánh dấu sẵn sàng; nếu không có cảnh báo thì tự mở ngay bằng, ngược lại hiện nút "Mở fork" để người dùng đọc xong cảnh báo rồi bấm.
+ * 4. Nếu chưa sẵn sàng và số lần thử dưới 20 (++context.attempts < 20), hẹn 2 giây sau kiểm tra tiếp; quá 20 lần thì hiện nút "Kiểm tra lại" để người dùng chủ động kiểm tra sau.
+ * Dùng đến:
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Forks/ForksController.php: nhận yêu cầu tạo bản sao kho của người khác trên GitHub và theo dõi lúc tạo xong.
  */
 async function checkGitHubFork(context) {
     if (context !== ghForkContext || !context.accepted || context.checking || !ghAuthenticated) return;

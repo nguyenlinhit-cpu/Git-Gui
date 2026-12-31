@@ -1,28 +1,8 @@
 <?php
-/*
- * ============================================================================
- * FILE: frontend/views/github/history/index.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Cung cấp giao diện xem lịch sử commit trực tuyến của một kho GitHub gồm 3 phần:
- *   1. Màn hình danh sách commit (`#gh-history-list-pane`): lọc theo nhánh, tác giả,
- *      khoảng thời gian và phân trang "Load more".
- *   2. Màn hình chi tiết 1 commit (`#gh-history-detail-pane`): xem thông điệp đầy
- *      đủ, mã SHA, commit cha, chữ ký Verified, cây tệp thay đổi bên trái và bảng
- *      diff có thanh tìm kiếm văn bản bên phải.
- *   3. Hộp thoại Checks (`#gh-history-checks-dialog`): xem trạng thái kiểm tra CI/CD.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng vào `#gh-repo-detail` trong `frontend/views/workspace.php`.
- *   - Được điều khiển bởi các script trong `frontend/public/github/history/`:
- *     `read-history.js`, `commit-checks.js`, `commit-detail.js`, `commit-files.js`
- *     và trang trí bởi `frontend/public/github/history/history.css`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Khi người dùng bấm nút "◷ History" trong chi tiết kho GitHub, `#gh-history-page`
- *   hiện ra ở chế độ danh sách; bấm vào 1 commit sẽ chuyển sang `#gh-history-detail-pane`.
- * ============================================================================
+/**
+ * Làm gì: Hiển thị lịch sử trên GitHub, bộ lọc và chi tiết bản lưu được chọn.
  */
+
 ?>
 <?php /* Trang lịch sử commit GitHub (chứa cả chế độ danh sách commit và chế độ xem chi tiết từng commit) */ ?>
 <section id="gh-history-page" class="gh-history-page" aria-labelledby="gh-history-title" hidden>

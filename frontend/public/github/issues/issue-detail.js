@@ -1,49 +1,18 @@
+/**
+ * Làm gì: Hiển thị trao đổi, bình luận và thao tác đóng hoặc mở lại công việc GitHub.
+ * Dùng đến:
+ * - frontend/public/github/issues/issue-editor.js: chuẩn bị biểu mẫu tạo hoặc sửa công việc, gồm nội dung, nhãn và người được giao.
+ * - frontend/public/github/issues/issue-view.js: quản lý danh sách công việc GitHub và chuyển giữa màn hình danh sách, chỉnh sửa và chi tiết.
+ * - frontend/public/github/issues/markdown.js: dựng nội dung bài viết và nhãn để xem an toàn trong giao diện công việc.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Issues/DiscussionController.php: nhận yêu cầu xem trao đổi, đăng bình luận và xem trước bài viết trên GitHub.
+ */
 'use strict';
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (issues/issue-detail.js)
- * ============================================================================
- * - Phụ trách phần thảo luận và thao tác tương tác bên trong màn hình "Chi tiết
- *   Issue": hiển thị dòng thời gian sự kiện + bình luận Markdown, danh sách
- *   người tham gia, khung viết bình luận mới (kèm tab Write/Preview và thanh
- *   công cụ định dạng), nút chỉnh sửa nhanh Assignees/Labels/Type ở cột bên
- *   phải và menu tách Đóng / Mở lại Issue kèm chọn trạng thái chi tiết (Done,
- *   Not planned, Duplicate kèm số issue gốc, Draft/Backlog/Todo/In progress/In review).
- * - Hình dung đơn giản: Nếu `issue-view.js` dựng phần "vỏ" và tiêu đề của một
- *   Issue, thì `issue-detail.js` thổi sự sống vào cuộc trò chuyện — tải từng
- *   bình luận/sự kiện, cho phép viết phản hồi mới và đổi trạng thái đóng/mở.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `issues/issue-view.js`: `renderIssueDiscussion(issue)` và
- *   `syncIssueCommentControls()`.
- * - Gọi lại `issues/issue-view.js`: `openIssueDetail()`, `updateCurrentIssueState()`,
- *   biến toàn cục `ghIssueContext`.
- * - Gọi `issues/issue-editor.js`: `openIssueEditor()`.
- * - Gọi `issues/markdown.js`: `loadIssueMarkdown()`, `formatIssueText()`.
- * - Gọi API backend:
- *   + `GET /api/github/issues/activity?owner=...&repo=...&number=...&page=...`
- *   + `POST /api/github/issues/comment`
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Khi mở 1 issue, `renderIssueDiscussion()` vẽ thông tin người mở, danh sách
- *    người được giao, dọn khung bình luận (nếu sang issue khác) rồi gọi
- *    `loadIssueActivity(true)` để tải dòng sự kiện + bình luận.
- * 2. Mỗi mục hoạt động được `appendIssueActivity()` vẽ thành hộp bình luận
- *    (render Markdown trong `iframe` sandbox) hoặc dòng sự kiện (gán nhãn, đóng, mở…).
- * 3. Người dùng gửi bình luận qua `#gh-issue-comment-form` hoặc chọn trạng thái
- *    đóng/mở mới qua menu `#gh-issue-close-menu`.
- * ============================================================================
- */
+
 
 /**
- * Chức năng: Định dạng chuỗi thời gian ISO sang ngày giờ dễ đọc theo chuẩn tiếng Việt.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `value` (chuỗi thời gian từ GitHub API).
- *   - Đầu ra: Chuỗi ngày giờ `vi-VN`, hoặc chuỗi rỗng nếu không hợp lệ.
- * Gọi đến đâu: Dùng `Date.prototype.toLocaleString('vi-VN')`.
- * Cách hoạt động:
- *   - Bước 1: Tạo đối tượng `Date`, kiểm tra `Number.isNaN(date.getTime())` và trả chuỗi định dạng tương ứng.
+ * Làm gì: Định dạng chuỗi thời gian ISO sang ngày giờ dễ đọc theo chuẩn tiếng Việt.
  */
 function issueDisplayDate(value) {
     const date=new Date(value);
@@ -51,14 +20,10 @@ function issueDisplayDate(value) {
 }
 
 /**
- * Chức năng: Tạo phần tử ảnh đại diện nhỏ hình tròn cho tài khoản GitHub theo `login` (hiển thị chữ cái đầu làm nền dự phòng nếu ảnh không tải được).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `login` (tên tài khoản GitHub, có thể có đuôi `[bot]`).
- *   - Đầu ra: Phần tử `<span class="gh-issue-avatar">` chứa chữ cái đầu và thẻ `<img>` tải từ `https://github.com/<login>.png?size=40`.
- * Gọi đến đâu: Dùng `document.createElement()` và `encodeURIComponent()`.
- * Cách hoạt động:
- *   - Bước 1: Tạo `<span>` đặt `title = login` và chữ cái đầu viết hoa.
- *   - Bước 2: Chỉ gắn ảnh `<img>` nếu `login` khớp đúng định dạng username GitHub hợp lệ (`^[a-z0-9-]+(?:\[bot\])?$`); nếu lỗi ảnh thì ẩn `<img>`.
+ * Làm gì: Tạo phần tử ảnh đại diện nhỏ hình tròn cho tài khoản GitHub theo login (hiển thị chữ cái đầu làm nền dự phòng nếu ảnh không tải được).
+ * Cách làm:
+ * 1. Tạo <span> đặt title = login và chữ cái đầu viết hoa.
+ * 2. Chỉ gắn ảnh <img> nếu login khớp đúng định dạng username GitHub hợp lệ (^[a-z0-9-]+(?:\[bot\])?$); nếu lỗi ảnh thì ẩn <img>.
  */
 function issueUserAvatar(login) {
     const avatar=document.createElement('span');
@@ -74,13 +39,12 @@ function issueUserAvatar(login) {
 }
 
 /**
- * Chức năng: Đồng bộ trạng thái bật/tắt của khung viết bình luận, thanh công cụ Markdown, nút tạo issue mới, các nút chỉnh sửa metadata (Assignees/Labels/Type) và menu đóng/mở issue.
- * Đầu vào / Đầu ra: Không nhận tham số; cập nhật thuộc tính `disabled`, `title` và văn bản lý do quyền hạn trên giao diện chi tiết issue.
- * Gọi đến đâu: Gọi `renderIssueCloseMenu()` và thao tác DOM qua `$()`.
- * Cách hoạt động:
- *   - Bước 1: Vẽ lại menu đóng/mở issue.
- *   - Bước 2: Kiểm tra `issue?.canComment && !context.busy` để bật/tắt ô nhập bình luận, nút gửi (chỉ bật khi đã có chữ) và các nút định dạng.
- *   - Bước 3: Xác định lý do nếu không được sửa metadata (đang bận, không phải chủ repo hoặc không có quyền sửa) và khóa 3 nút chỉnh Assignees/Labels/Type kèm tooltip giải thích.
+ * Làm gì: Cập nhật khả năng bình luận và đổi trạng thái công việc.
+ * Cách làm:
+ * 1. Kiểm tra công việc đang xem, quyền và trạng thái đang gửi.
+ * 2. Điều chỉnh ô nhập, nút gửi và các nút thay đổi tương ứng.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function syncIssueCommentControls() {
     const context=ghIssueContext;
@@ -102,14 +66,13 @@ function syncIssueCommentControls() {
 }
 
 /**
- * Chức năng: Chuyển đổi giữa tab "Write" (soạn bình luận) và "Preview" (xem trước Markdown) cho khung nhập bình luận mới.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `preview` (boolean — `true` để xem trước, `false` để quay về viết).
- *   - Đầu ra: Cập nhật trạng thái ARIA, ẩn/hiện panel và tải bản xem trước Markdown nếu đang ở tab Preview.
- * Gọi đến đâu: Gọi `loadIssueMarkdown()` (từ `issues/markdown.js`) và `$()`.
- * Cách hoạt động:
- *   - Bước 1: Cập nhật `aria-selected`, `tabIndex` và `hidden` cho cả hai tab `write` và `preview`.
- *   - Bước 2: Ẩn thanh công cụ định dạng khi xem trước; nếu `preview = true` thì gọi `loadIssueMarkdown()`, ngược lại xóa mã yêu cầu trên iframe để hủy bản preview đang bay.
+ * Làm gì: Chuyển phần bình luận giữa soạn thảo và xem trước.
+ * Cách làm:
+ * 1. Ghi nhận mục đang chọn và hiện đúng vùng nội dung.
+ * 2. Nếu chọn xem trước thì gửi nội dung để tạo bản xem trước.
+ * Dùng đến:
+ * - frontend/public/github/issues/markdown.js: dựng nội dung bài viết và nhãn để xem an toàn trong giao diện công việc.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function setIssueCommentTab(preview) {
     for(const name of ['write','preview']) {
@@ -124,16 +87,12 @@ function setIssueCommentTab(preview) {
 }
 
 /**
- * Chức năng: Hiển thị phần thảo luận của một issue (cột bên phải chỉ hiện cho chủ repo, tác giả mở issue, danh sách assignees có avatar, reset khung bình luận khi chuyển sang issue khác và tải lại dòng hoạt động).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `issue` (đối tượng chi tiết issue do backend trả về).
- *   - Đầu ra: Cập nhật giao diện phần thảo luận và kích hoạt `loadIssueActivity(true)`.
- * Gọi đến đâu: Gọi `issueDisplayDate()`, `issueUserAvatar()`, `hideMsg()`, `setIssueCommentTab()`, `syncIssueCommentControls()`, `loadIssueActivity()`.
- * Cách hoạt động:
- *   - Bước 1: Ẩn/hiện cột sidebar metadata tùy theo `issue.isOwner === true`, điền tên tác giả, ngày tạo, avatar và huy hiệu Owner.
- *   - Bước 2: Vẽ danh sách người được giao (assignees) kèm avatar hoặc chữ "No one".
- *   - Bước 3: Nếu vừa mở sang một số issue khác (`context.commentNumber !== issue.number`), đặt lại trạng thái đóng mặc định `'Done'`, xóa nội dung bình luận cũ và quay về tab Write.
- *   - Bước 4: Đồng bộ các nút điều khiển và gọi `loadIssueActivity(true)` để tải danh sách bình luận + sự kiện.
+ * Làm gì: Hiển thị các bình luận và sự kiện của công việc.
+ * Cách làm:
+ * 1. Dọn nội dung cũ và dựng từng mục hoạt động theo dữ liệu.
+ * 2. Hiện thông tin người gửi, nội dung và trạng thái tải thêm.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function renderIssueDiscussion(issue) {
     const context=ghIssueContext;
@@ -163,13 +122,9 @@ function renderIssueDiscussion(issue) {
 }
 
 /**
- * Chức năng: Chuyển mã sự kiện trên dòng thời gian của GitHub (như `assigned`, `labeled`, `closed`, `renamed`, `cross-referenced`…) sang câu mô tả dễ đọc.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `item` (đối tượng 1 sự kiện từ `/api/github/issues/activity`).
- *   - Đầu ra: Chuỗi tiếng Anh ngắn mô tả hành động vừa diễn ra trên issue.
- * Gọi đến đâu: Chỉ dùng `switch` và xử lý chuỗi thuần.
- * Cách hoạt động:
- *   - Bước 1: Kiểm tra `item.event` qua từng nhánh `case` (phân biệt tự gán `self-assigned` với gán cho người khác); các sự kiện ít gặp sẽ thay `_`/`-` thành khoảng trắng.
+ * Làm gì: Chuyển mã sự kiện trên dòng thời gian của GitHub (như assigned, labeled, closed, renamed, cross-referenced…) sang câu mô tả dễ đọc.
+ * Cách làm:
+ * 1. Kiểm tra item.event qua từng nhánh case (phân biệt tự gán self-assigned với gán cho người khác); các sự kiện ít gặp sẽ thay _/- thành khoảng trắng.
  */
 function issueEventDescription(item) {
     switch(item.event) {
@@ -188,14 +143,13 @@ function issueEventDescription(item) {
 }
 
 /**
- * Chức năng: Thêm một mục bình luận hoặc một dòng sự kiện (gán nhãn, đóng/mở, đổi tiêu đề…) vào danh sách dòng thời gian `#gh-issue-activity`.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `item` (một mục hoạt động từ `/api/github/issues/activity`).
- *   - Đầu ra: Chèn thẻ `<li>` mới vào `#gh-issue-activity`, tải Markdown (nếu là bình luận) và ghi nhận tác giả vào tập `context.participants`.
- * Gọi đến đâu: Gọi `issueUserAvatar()`, `issueDisplayDate()`, `loadIssueMarkdown()`, `issueEventDescription()`.
- * Cách hoạt động:
- *   - Bước 1: Nếu `item.event === 'commented'`, tạo khung bình luận gồm header (avatar, tác giả, thời gian) và `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox">` rồi gọi `loadIssueMarkdown()` để render an toàn.
- *   - Bước 2: Nếu là sự kiện hệ thống, tạo dòng timeline có biểu tượng tròn tương ứng (`✓`, `⟳`, `♙`, `◇`, `•`), avatar tác giả, câu mô tả và mốc thời gian.
+ * Làm gì: Thêm một mục bình luận hoặc một dòng sự kiện (gán nhãn, đóng/mở, đổi tiêu đề…) vào danh sách dòng thời gian #gh-issue-activity.
+ * Cách làm:
+ * 1. Nếu item.event === 'commented', tạo khung bình luận gồm header (avatar, tác giả, thời gian) và <iframe sandbox="allow-popups allow-popups-to-escape-sandbox"> rồi gọi để render an toàn.
+ * 2. Nếu là sự kiện hệ thống, tạo dòng timeline có biểu tượng tròn tương ứng (✓, ⟳, ♙, ◇, •), avatar tác giả, câu mô tả và mốc thời gian.
+ * Dùng đến:
+ * - frontend/public/github/issues/markdown.js: dựng nội dung bài viết và nhãn để xem an toàn trong giao diện công việc.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function appendIssueActivity(item) {
     const context=ghIssueContext;
@@ -227,16 +181,13 @@ function appendIssueActivity(item) {
 }
 
 /**
- * Chức năng: Tải lịch sử hoạt động (bình luận và sự kiện) của issue theo từng trang, cập nhật danh sách ảnh đại diện người tham gia (`participants`) và nút "Tải thêm".
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `reset` (boolean, mặc định `false`; `true` để xóa sạch và tải lại từ trang 1).
- *   - Đầu ra: Promise hoàn tất sau khi chèn các mục mới vào `#gh-issue-activity` và cập nhật `#gh-issue-detail-participants`.
- * Gọi đến đâu: Gọi API `GET /api/github/issues/activity` qua `api()`, gọi `issueUserAvatar()` và `appendIssueActivity()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu không ở trang chi tiết hoặc đang tải trang kế (`!reset && context.activityBusy`).
- *   - Bước 2: Nếu `reset = true`, tăng `context.activitySeq`, đặt `activityPage = 0`, khởi tạo `participants` với tác giả issue và xóa danh sách cũ.
- *   - Bước 3: Gọi `/api/github/issues/activity` cho trang kế tiếp; kiểm tra mọi chỉ số phiên (`context`, `pane`, `detailSeq`, `activitySeq`, `issue.number`) vẫn khớp.
- *   - Bước 4: Đưa từng mục vào giao diện qua `appendIssueActivity()`, bật/tắt nút "Tải thêm" theo `data.hasNext` và vẽ lại hàng avatar người tham gia.
+ * Làm gì: Tải các trao đổi và sự kiện của công việc đang xem.
+ * Cách làm:
+ * 1. Ghi nhận lần tải và yêu cầu trang hoạt động cần đọc.
+ * 2. Bỏ phản hồi cũ rồi bổ sung danh sách hoặc hiện lỗi và lựa chọn thử lại.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Issues/DiscussionController.php: nhận yêu cầu xem trao đổi, đăng bình luận và xem trước bài viết trên GitHub.
  */
 async function loadIssueActivity(reset=false) {
     const context=ghIssueContext;
@@ -344,13 +295,13 @@ $('gh-issue-comment-form').addEventListener('submit',async event=>{
 });
 
 /**
- * Chức năng: Vẽ menu thả xuống bên cạnh nút "Close issue / Reopen issue" cho phép chủ repo chọn trạng thái mở chi tiết (Draft, Backlog, Todo, In progress, In review) hoặc lý do đóng (Done, Not planned, Duplicate).
- * Đầu vào / Đầu ra: Không nhận tham số; cập nhật nhãn nút `#gh-issue-state-toggle` và dựng hai nhóm nút trong `#gh-issue-close-open-choices`, `#gh-issue-close-closed-choices`.
- * Gọi đến đâu: Gọi `updateCurrentIssueState()` (từ `issues/issue-view.js`), `hideMsg()` và tự gọi đệ quy `renderIssueCloseMenu()`.
- * Cách hoạt động:
- *   - Bước 1: Chỉ hiện menu khi người dùng là chủ repo (`issue.isOwner === true`); đóng menu nếu đang bận hoặc không có quyền chỉnh sửa.
- *   - Bước 2: Cập nhật nhãn nút chính theo trạng thái hiện tại và lý do đóng đang chọn (`Close issue`, `Close as not planned` hoặc `Reopen issue`).
- *   - Bước 3: Dựng 2 nhóm lựa chọn `open` và `closed`: nếu bấm `'Duplicate'` thì mở ô nhập số issue gốc; nếu đổi sang trạng thái `open` hoặc issue đang đóng thì gọi `updateCurrentIssueState()` ngay; nếu chọn lý do đóng khác khi issue đang mở thì lưu vào `context.closeStatus` để nút chính thực hiện.
+ * Làm gì: Hiển thị các cách đóng hoặc mở lại công việc.
+ * Cách làm:
+ * 1. Đọc trạng thái và quyền của công việc hiện tại.
+ * 2. Dựng các lựa chọn phù hợp và đánh dấu lựa chọn hiện có.
+ * Dùng đến:
+ * - frontend/public/github/issues/issue-view.js: quản lý danh sách công việc GitHub và chuyển giữa màn hình danh sách, chỉnh sửa và chi tiết.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function renderIssueCloseMenu() {
     const context=ghIssueContext;

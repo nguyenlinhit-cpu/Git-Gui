@@ -1,3 +1,33 @@
+/*
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE (issues/issues.css)
+ * ============================================================================
+ * - Định kiểu giao diện trọn gói cho khu vực GitHub Issues và Labels:
+ *   + Màn hình danh sách Issue (thanh điều hướng Issues/Labels, thanh lọc tìm
+ *     kiếm, danh sách dòng issue, nhãn màu dạng viên thuốc, phân trang).
+ *   + Màn hình tạo / chỉnh sửa Issue (bố cục 2 cột, trình soạn thảo Markdown
+ *     kèm tab Write/Preview, menu chọn trạng thái/người phụ trách/nhãn/loại).
+ *   + Màn hình quản lý Labels (danh sách nhãn, menu thao tác 3 chấm, hộp thoại
+ *     tạo/sửa màu và hộp thoại xác nhận xóa).
+ *   + Màn hình chi tiết Issue (dòng thời gian bình luận + sự kiện, khung viết
+ *     bình luận, cột thông tin bên phải và nút tách đóng/mở kèm lý do đóng).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được nạp bởi giao diện chính và áp dụng cho các phần tử do
+ *   `issues/issue-view.js`, `issues/issue-editor.js`, `issues/issue-detail.js`,
+ *   `issues/markdown.js` và `labels/manage-labels.js` điều khiển.
+ * - Dùng biến màu chủ đề chung (`--bg`, `--panel`, `--panel-2`, `--border`,
+ *   `--text`, `--muted`, `--accent`, `--ok`, `--sans`).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * - Gồm 6 nhóm kiểu dáng chính: (1) Danh sách Issue & thanh lọc, (2) Trình soạn
+ *   thảo Issue & popup chọn metadata, (3) Bảng quản lý Labels, (4) Bộ chọn
+ *   trạng thái gắn đầu ô tiêu đề, (5) Trang chi tiết Issue & dòng hoạt động,
+ *   và (6) Nút tách đóng/mở Issue kèm menu trạng thái.
+ * ============================================================================
+ */
+
+/* --- 1. Bao ngoài khu vực Issues, thanh lọc và danh sách Issue --- */
 .gh-issues { max-width: 1220px; margin: 0 auto; padding: 22px 24px 40px; }
 .gh-issues-heading, .gh-issue-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 14px 0; }
 .gh-issues-heading h2, .gh-issue-list-heading h3 { margin: 0; }
@@ -25,6 +55,8 @@
 .gh-issue-labels { display: inline-flex; flex-wrap: wrap; gap: 5px; margin: 0 6px; }
 .gh-label-pill { display: inline-block; font-size: 11px; line-height: 1.4; font-weight: 600; padding: 2px 8px; border-radius: 12px; max-width: 100%; overflow-wrap: anywhere; }
 .gh-issue-pagination { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 20px; }
+
+/* --- 2. Bố cục 2 cột, trình soạn thảo Markdown và popup chọn Assignees/Labels/Type --- */
 .gh-issue-columns { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 28px; }
 .gh-issue-content { min-width: 0; }
 .gh-issues input:not([type="checkbox"]):not([type="color"]), .gh-issues select, .gh-issues textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 7px 9px; }
@@ -78,6 +110,8 @@
 #gh-issue-options-status { white-space: pre-wrap; line-height: 1.5; }
 .gh-issue-state { display: inline-block; border-radius: 20px; padding: 6px 12px; color: #fff; }
 .gh-issue-state.open { background: #238636; }.gh-issue-state.closed { background: #8250df; }
+
+/* --- 3. Danh sách quản lý Labels và hộp thoại tạo/sửa/xóa Label --- */
 .gh-label-row { display: flex; gap: 20px; align-items: center; padding: 17px 14px; }
 .gh-label-name { width: 30%; min-width: 120px; }.gh-label-description { flex: 1; font-size: 12px; overflow-wrap: anywhere; }
 .gh-label-menu { position: relative; }.gh-label-menu summary { list-style: none; padding: 4px 8px; cursor: pointer; font-size: 20px; }.gh-label-menu summary::-webkit-details-marker { display: none; }
@@ -86,6 +120,7 @@
 #gh-label-name, #gh-label-description { width: 100%; }.gh-label-color-row { display: flex; gap: 8px; }.gh-label-color-row input[type="color"] { height: 34px; width: 44px; }
 @media (max-width: 800px) { .gh-issues { padding: 16px 10px; }.gh-issue-columns { grid-template-columns: 1fr; }.gh-issue-search { flex-wrap: wrap; }.gh-label-row { gap: 10px; flex-wrap: wrap; }.gh-label-name { width: auto; }.gh-label-description { min-width: 40%; }.gh-issue-sidebar { padding-top: 0; } }
 
+/* --- 4. Menu chọn trạng thái ban đầu (Draft/Backlog/Todo/...) gắn liền ô tiêu đề --- */
 .gh-issue-title-row { display: flex; margin-bottom: 20px; }
 .gh-issue-title-row #gh-issue-title-input { flex: 1; min-width: 0; width: 0; margin: 0; border-radius: 0 5px 5px 0; }
 .gh-issue-title-row:has(.gh-issue-status-menu[hidden]) #gh-issue-title-input { border-radius: 5px; }
@@ -103,6 +138,7 @@
 #gh-issue-status-help { margin: 6px; font-size: 12px; }
 #gh-issue-status-help:empty { display: none; }
 
+/* --- 5. Màn hình chi tiết Issue, dòng sự kiện/bình luận và cột thông tin bên phải --- */
 #gh-issue-detail-pane { --bg: #0d1117; --border: #30363d; --panel-2: #151b23; }
 .gh-issue-detail-heading { display: flex; gap: 12px; align-items: center; margin-top: 22px; }
 #gh-issue-detail-title { font-size: 24px; font-weight: 500; line-height: 1.3; margin: 0; overflow-wrap: anywhere; }
@@ -151,6 +187,7 @@
 #gh-issue-detail-pane :focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
 @media (max-width: 600px) { .gh-issue-detail-heading { flex-wrap: wrap; }#gh-issue-detail-title { font-size: 21px; }.gh-issue-activity { margin-left: 10px; padding-left: 18px; }.gh-issue-event-icon { left: -33px; }.gh-issue-conversation-header { font-size: 11px; } }
 
+/* --- 6. Nút tách Đóng/Mở lại Issue kèm menu chọn lý do đóng & số issue trùng --- */
 .gh-issue-close-control { display: inline-flex; align-items: stretch; }
 .gh-issue-close-control:has(details:not([hidden])) > .btn { border-radius: 5px 0 0 5px; }
 #gh-issue-close-menu { position: relative; }

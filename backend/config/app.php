@@ -1,38 +1,12 @@
 <?php
+/**
+ * Làm gì: Đọc cấu hình Git, nơi được phép mở và địa chỉ máy được phép gọi ứng dụng.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * TỔNG QUAN FILE: backend/config/app.php
- * ============================================================================
- *
- * CHỨC NĂNG CỦA FILE:
- *   Đây là "bảng công tắc cấu hình" của phần máy chủ (backend) ứng dụng Git GUI.
- *   Thay vì phải đi lục lọi sửa mã nguồn mỗi khi muốn thay đổi cài đặt, toàn bộ
- *   các thông số quan trọng đều được gom vào một chỗ tại đây, ví dụ:
- *     - Chương trình `git` nằm ở đâu trên máy.
- *     - Mỗi lệnh `git` được phép chạy tối đa bao nhiêu giây trước khi bị ngắt.
- *     - Ứng dụng được phép mở những thư mục gốc nào (hàng rào bảo vệ dữ liệu).
- *     - Chỉ những địa chỉ máy chủ (host) nào mới được phép gọi vào backend.
- *     - Mã ứng dụng GitHub OAuth (Client ID) để đăng nhập qua trình duyệt.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được gọi bởi: `backend/router.php` (nạp bằng lệnh `require` mỗi khi có yêu cầu API),
- *     và các bộ kiểm thử (test) khi cần cấu hình mẫu.
- *   - Gọi tới: Các hàm dựng sẵn của PHP như `getenv()` (đọc biến môi trường hệ điều hành),
- *     `explode()`, `array_filter()`, `array_values()`, `dirname()`.
- *   - Dữ liệu trả về của file này sẽ được truyền cho `RequestGuard`, `PathGuard::fromConfig()`,
- *     `GitLocator`, `GitRunner`, và `AuthenticateGitHub`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   1. Đọc biến môi trường `GIT_GUI_ALLOWED_ROOTS` (nếu người dùng/script khởi động có đặt),
- *      tách chuỗi thành danh sách các thư mục bổ sung và loại bỏ phần rỗng.
- *   2. Tạo và trả về (return) một mảng kết hợp (`tên cài đặt => giá trị`) gồm đầy đủ
- *      6 khóa cấu hình: `git_path`, `bundled_git_path`, `git_timeout`, `allowed_roots`,
- *      `allowed_hosts`, và `github_client_id`.
- * ============================================================================
- */
+
 
 // Bước 1: Đọc danh sách thư mục được phép bổ sung từ biến môi trường GIT_GUI_ALLOWED_ROOTS.
 // Nhiều thư mục được ngăn cách bằng dấu ':' (Linux/macOS) hoặc ';' (Windows) theo hằng số PATH_SEPARATOR.

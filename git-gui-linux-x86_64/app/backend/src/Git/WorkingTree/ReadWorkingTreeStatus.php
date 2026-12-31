@@ -7,25 +7,69 @@ namespace App\Git\WorkingTree;
 use App\Git\GitRepository;
 
 /*
- * CHỨC NĂNG "STATUS" (`git status`): xem tình trạng hiện tại của repo.
+ * =============================================================================
+ * CHỨC NĂNG CỦA FILE:
+ *   Thực hiện chức năng "Status" (`git status`) — đọc toàn bộ tình trạng hiện tại
+ *   của thư mục làm việc trong repo: đang đứng ở nhánh nào, có liên kết nhánh remote
+ *   (upstream) nào không, đang đi trước/sau remote bao nhiêu commit (`ahead`/`behind`),
+ *   và chi tiết từng file đang thay đổi (đã stage, chưa stage, file mới tạo, đổi tên,
+ *   hay đang xung đột merge).
  *
- * Cho biết: đang ở nhánh nào, file nào đã sửa, file nào đã add, file nào mới tạo, file nào xung đột...
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ *   - Được gọi từ tầng Router/API (endpoint `/api/status`) và từ `InitializeRepository::runWithAddAll()`.
+ *   - Gọi tới `GitRepository::runOrFail()` để thực thi lệnh
+ *     `git status --porcelain=v1 -z --branch --untracked-files=all`.
+ *   - Khởi tạo và trả về `StatusResult` (bên trong chứa danh sách `StatusEntry`).
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ *   1. Chạy `git status` ở định dạng máy đọc chuẩn (`--porcelain=v1`) kết hợp cờ `-z`
+ *      (ngăn cách bằng byte NUL `\0` để không bao giờ bị lỗi với tên file chứa dấu cách
+ *      hay tiếng Việt).
+ *   2. Tách đầu ra thành từng token theo `\0`:
+ *        - Token bắt đầu bằng `"## "` -> phân tích tên nhánh, upstream, ahead/behind.
+ *        - Các token còn lại -> tách 2 ký tự trạng thái (`index`, `worktree`) và đường dẫn file
+ *          (nếu là đổi tên `R` hoặc sao chép `C` thì đọc thêm token tiếp theo làm `$oldPath`).
+ *   3. Đóng gói tất cả vào một đối tượng `StatusResult` gọn gàng.
+ * =============================================================================
  */
 final class ReadWorkingTreeStatus
 {
-    // Nhận repo cần làm việc.
+    /**
+     * Chức năng:
+     *   Khởi tạo dịch vụ đọc trạng thái thư mục làm việc gắn với một repo Git cụ thể.
+     *
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: $repository (GitRepository) - Repo Git đang mở.
+     *   - Đầu ra: Đối tượng `ReadWorkingTreeStatus` sẵn sàng chạy `run()`.
+     *
+     * Gọi đến đâu:
+     *   - Không gọi hàm ngoài nào; chỉ lưu `$repository` vào thuộc tính chỉ đọc.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Ghi nhớ `$repository` để dùng cho lệnh `git status`.
+     */
     public function __construct(private readonly GitRepository $repository)
     {
     }
 
     /**
-     * Hỏi git tình trạng repo rồi sắp xếp lại thành StatusResult.
+     * Chức năng:
+     *   Chạy lệnh `git status` với định dạng chuẩn hóa dành cho máy và trả về đối tượng
+     *   `StatusResult` chứa đầy đủ thông tin nhánh cùng danh sách trạng thái từng file.
      *
-     * Các tùy chọn gửi cho git:
-     *   --porcelain=v1        : in theo định dạng cố định dành cho máy đọc (không đổi giữa các phiên bản git).
-     *   -z                    : ngăn cách các mục bằng ký tự NUL, để tên file chứa dấu cách/xuống dòng vẫn đọc đúng.
-     *   --branch              : in thêm dòng thông tin nhánh ở đầu.
-     *   --untracked-files=all : liệt kê từng file mới, kể cả trong thư mục con mới.
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: Không có tham số.
+     *   - Đầu ra: (StatusResult) Tình trạng tổng thể của repo (nhánh, upstream, ahead/behind, danh sách file).
+     *   - Ngoại lệ: Ném `GitException` nếu lệnh `git status` thất bại.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `$this->repository->runOrFail(['status', '--porcelain=v1', '-z', '--branch', '--untracked-files=all'])`.
+     *   - Gọi `$this->parse($raw)` để chuyển chuỗi thô thành `StatusResult`.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Thực thi `git status` với 4 cờ cố định: `--porcelain=v1` (ổn định giữa các phiên bản Git),
+     *     `-z` (tách bằng NUL), `--branch` (in dòng tiêu đề nhánh), `--untracked-files=all` (liệt kê rõ từng file mới trong thư mục con).
+     *   - Bước 2: Chuyển stdout sang `$this->parse()` và trả về `StatusResult`.
      */
     public function run(): StatusResult
     {
@@ -41,13 +85,25 @@ final class ReadWorkingTreeStatus
     }
 
     /**
-     * Đọc kết quả git status.
+     * Chức năng:
+     *   Phân tích chuỗi đầu ra định dạng `--porcelain=v1 -z` của `git status` thành đối tượng `StatusResult`.
      *
-     * Kết quả là chuỗi các mục cách nhau bởi ký tự NUL:
-     *   "## main...origin/main [ahead 1]"   <- mục đầu: thông tin nhánh (bắt đầu bằng "## ")
-     *   " M src/a.php"                      <- 2 chữ tình trạng + dấu cách + tên file
-     *   "?? moi.txt"
-     *   "R  ten-moi.txt" "ten-cu.txt"       <- đổi tên: có thêm một mục tên cũ ngay sau
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: $raw (string) - Chuỗi stdout chứa các mục ngăn cách nhau bởi ký tự NUL `"\0"`.
+     *   - Đầu ra: (StatusResult) Chứa thông tin nhánh và mảng các đối tượng `StatusEntry`.
+     *
+     * Gọi đến đâu:
+     *   - Gọi `$this->parseBranchHeader()` khi gặp mục tiêu đề nhánh `"## ..."`.
+     *   - Khởi tạo `new StatusEntry(...)` cho từng file và `new StatusResult(...)` ở cuối hàm.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Cắt `$raw` theo `"\0"` và bỏ phần tử rỗng cuối mảng (do chuỗi luôn kết thúc bằng `"\0"`).
+     *   - Bước 2: Duyệt qua từng token bằng chỉ số `$i`:
+     *       + Nếu bắt đầu bằng `"## "`: bóc thông tin nhánh/upstream/ahead/behind qua `parseBranchHeader()`.
+     *       + Nếu ngắn hơn 4 ký tự (không đủ dạng `"XY path"`): bỏ qua.
+     *       + Lấy ký tự vị trí 0 làm `$index` (staged), vị trí 1 làm `$worktree` (unstaged), từ vị trí 3 trở đi làm `$path`.
+     *       + Nếu là đổi tên (`R`) hoặc sao chép (`C`), tăng `$i` thêm 1 để đọc luôn token kế tiếp làm `$oldPath`.
+     *   - Bước 3: Trả về `new StatusResult($branch, $upstream, $ahead, $behind, $entries)`.
      */
     private function parse(string $raw): StatusResult
     {
@@ -98,13 +154,25 @@ final class ReadWorkingTreeStatus
     }
 
     /**
-     * Đọc dòng thông tin nhánh, trả về: [tên nhánh, nhánh từ xa, số commit đi trước, số commit đi sau].
+     * Chức năng:
+     *   Giải mã dòng tiêu đề nhánh (phần nằm sau `"## "`) để trích ra 4 thông tin:
+     *   tên nhánh cục bộ, tên nhánh upstream, số commit đi trước (`ahead`) và số commit đi sau (`behind`).
      *
-     * Dòng này (phần sau "## ") có các dạng:
-     *   main                              nhánh chưa có upstream
-     *   main...origin/main [ahead 1, behind 2]
-     *   No commits yet on main            repo mới, chưa có commit (git cũ: "Initial commit on main")
-     *   HEAD (no branch)                  detached HEAD -> branch = null
+     * Đầu vào / Đầu ra:
+     *   - Đầu vào: $info (string) - Chuỗi thông tin nhánh đã cắt bỏ `"## "`, ví dụ:
+     *       + `"main"`
+     *       + `"main...origin/main [ahead 1, behind 2]"`
+     *       + `"No commits yet on main"` (repo mới chưa có commit)
+     *       + `"HEAD (no branch)"` (detached HEAD)
+     *   - Đầu ra: (array{0: ?string, 1: ?string, 2: int, 3: int}) Bộ 4 giá trị `[$branch, $upstream, $ahead, $behind]`.
+     *
+     * Gọi đến đâu:
+     *   - Dùng `preg_match()` và `explode()` của PHP.
+     *
+     * Cách hoạt động:
+     *   - Bước 1: Nhận diện 2 trường hợp đặc biệt: repo mới chưa có commit (`No commits yet on ...` / `Initial commit on ...`) và trạng thái detached HEAD (`HEAD (no branch)`).
+     *   - Bước 2: Nếu cuối chuỗi có cụm `[...]` (ví dụ `[ahead 1, behind 2]`), dùng regex trích số `ahead` và `behind` rồi cắt cụm ngoặc vuông đi.
+     *   - Bước 3: Tách phần còn lại theo `"..."` (vì tên nhánh Git không bao giờ chứa `".."`) để lấy nhánh cục bộ và nhánh upstream (nếu có).
      *
      * @return array{0: ?string, 1: ?string, 2: int, 3: int}
      */
@@ -113,13 +181,16 @@ final class ReadWorkingTreeStatus
         $ahead = 0;
         $behind = 0;
 
+        // Repo mới tạo chưa có commit nào: trích tên nhánh dự kiến sau chữ "on ".
         if (preg_match('/^(?:No commits yet|Initial commit) on (.+)$/', $info, $m) === 1) {
             return [$m[1], null, 0, 0];
         }
+        // Đang đứng trực tiếp trên một commit rời rạc (detached HEAD), không thuộc nhánh nào.
         if ($info === 'HEAD (no branch)') {
             return [null, null, 0, 0];
         }
 
+        // Trích phần thống kê "[ahead X, behind Y]" ở cuối dòng tiêu đề nếu có.
         if (preg_match('/^(.*) \[([^\]]*)\]$/', $info, $m) === 1) {
             $info = $m[1];
             if (preg_match('/ahead (\d+)/', $m[2], $n) === 1) {

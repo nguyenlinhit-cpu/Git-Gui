@@ -3,8 +3,8 @@
 declare(strict_types=1);
 namespace Tests\GitHubForks;
 use App\GitHub\Forks\ForkRepository;
-use App\GitHub\GitHubApiClient;
-use App\GitHub\GitHubSessionStore;
+use App\GitHub\Api\GitHubApiClient;
+use App\GitHub\Auth\GitHubSessionStore;
 use App\GitHub\Repository\RepositoryAccess;
 
 trait ForkFixture

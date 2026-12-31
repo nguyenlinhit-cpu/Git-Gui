@@ -1,0 +1,101 @@
+/**
+ * Làm gì: Định dạng bảng chú giải, chọn kiểu bố trí và các lớp thông báo trên sơ đồ.
+ */
+
+/* Export dropdown, minimap, drag-drop overlay, and toast notifications */
+
+/* --- Menu thả xuống chọn định dạng Xuất sơ đồ (HTML / Web 3 file / PNG) --- */
+.export-menu { position: relative; }
+.export-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 215px;
+  background: rgba(8, 13, 25, 0.96);
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  padding: 5px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(12px);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 30;
+}
+.export-menu.open .export-dropdown { display: flex; }
+
+.export-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--sans);
+  font-size: 12px;
+}
+.export-opt small { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.export-opt:hover { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.28); }
+
+/* --- Khung bản đồ thu nhỏ (Minimap) cố định ở góc dưới bên phải --- */
+.minimap-wrap {
+  position: fixed;
+  right: 14px;
+  bottom: 16px;
+  z-index: 15;
+  width: 182px;
+  height: 126px;
+  background: rgba(7, 11, 22, 0.86);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+#minimapCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+/* --- Màn phủ toàn màn hình hiện lên khi người dùng kéo thư mục vào cửa sổ --- */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(5, 9, 20, 0.85);
+  border: 2px dashed var(--cyan);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-family: var(--mono);
+  color: var(--cyan);
+  pointer-events: none;
+}
+.drop-overlay.active { display: flex; }
+
+/* --- Thanh thông báo nhanh (Toast) căn giữa phía dưới màn hình --- */
+.toast {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  background: rgba(12, 20, 38, 0.92);
+  border: 1px solid var(--panel-border-strong);
+  color: var(--text);
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.toast.show { opacity: 1; }
+
+/* Thu nhỏ khung Minimap trên màn hình hẹp */
+@media (max-width: 768px) { .minimap-wrap { width: 136px; height: 96px; } }

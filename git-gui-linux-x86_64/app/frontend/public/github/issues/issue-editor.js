@@ -1,9 +1,60 @@
 'use strict';
 
+/**
+ * ============================================================================
+ * CHỨC NĂNG CỦA FILE (issues/issue-editor.js)
+ * ============================================================================
+ * - Điều khiển màn hình "Tạo Issue mới" và "Chỉnh sửa Issue" trên GitHub: nhập
+ *   tiêu đề, soạn mô tả Markdown (có thanh định dạng + tab Write/Preview),
+ *   chọn trạng thái ban đầu (Draft/Backlog/Todo/In progress/In review), gán
+ *   người phụ trách (Assignees — kèm nút tự gán bản thân), gắn nhãn (Labels)
+ *   và chọn loại Issue (Type), hỗ trợ chế độ "Create more" để tạo liên tiếp.
+ * - Hình dung đơn giản: Giống trang soạn Issue của GitHub với 2 cột (bên trái
+ *   viết tiêu đề + nội dung, bên phải là các menu thả xuống có ô tìm kiếm để
+ *   chọn người phụ trách, nhãn màu và phân loại).
+ *
+ * LIÊN KẾT / GỌI ĐẾN ĐÂU:
+ * - Được gọi từ `issues/issue-view.js` và `issues/issue-detail.js`:
+ *   `openIssueEditor(issue)` và `renderIssueEditorChoices()`.
+ * - Gọi lại `issues/issue-view.js`: `showIssuePane()`, `loadIssueOptions()`,
+ *   `loadIssueList()`, `renderIssueDetail()`, biến toàn cục `ghIssueContext`.
+ * - Gọi `issues/markdown.js`: `issueLabelPill()`, `loadIssueMarkdown()`,
+ *   `formatIssueText()`.
+ * - Gọi `branchSearchText()` (từ `branch-picker.js`).
+ * - Gọi API backend: `POST /api/github/issues/create` hoặc
+ *   `POST /api/github/issues/update`.
+ *
+ * CÁCH HOẠT ĐỘNG TỔNG QUAN:
+ * 1. `openIssueEditor(issue)` tạo bản nháp `context.draft` (rỗng nếu tạo mới,
+ *    hoặc chép từ `issue` nếu đang chỉnh sửa) và mở khung `#gh-issue-editor-pane`.
+ * 2. `renderIssueEditorChoices()` vẽ lại toàn bộ danh sách lựa chọn trong các
+ *    menu Status / Type / Labels / Assignees có lọc tìm kiếm và kiểm tra quyền.
+ * 3. Khi gửi form, `issueEditorPayload()` chỉ đóng gói những trường metadata
+ *    thực sự thay đổi rồi gửi tới `/api/github/issues/{create|update}`.
+ * ============================================================================
+ */
+
+/**
+ * Chức năng: So sánh hai tập hợp chuỗi (ví dụ danh sách labels hoặc assignees trước và sau khi sửa) xem có giống nhau hoàn toàn hay không, không phụ thuộc thứ tự.
+ * Đầu vào / Đầu ra:
+ *   - Đầu vào: `left`, `right` (hai mảng hoặc `Set` chứa chuỗi tên).
+ *   - Đầu ra: `true` nếu hai tập có cùng phần tử, ngược lại `false`.
+ * Gọi đến đâu: Dùng `Array.prototype.sort()` và `JSON.stringify()`.
+ * Cách hoạt động:
+ *   - Bước 1: Chuyển cả hai sang mảng mới, sắp xếp tăng dần rồi so sánh chuỗi JSON.
+ */
 function sameIssueSelections(left,right) {
     return JSON.stringify([...left].sort())===JSON.stringify([...right].sort());
 }
 
+/**
+ * Chức năng: Cập nhật phần tóm tắt các giá trị đang được chọn ở cột bên phải trình soạn thảo (người được giao, loại issue và các viên nhãn màu).
+ * Đầu vào / Đầu ra: Không nhận tham số; cập nhật `#gh-issue-assignee-selected`, `#gh-issue-type-selected`, `#gh-issue-label-selected`.
+ * Gọi đến đâu: Gọi `issueLabelPill()` (từ `issues/markdown.js`) và `$()`.
+ * Cách hoạt động:
+ *   - Bước 1: Nối tên các assignees bằng dấu phẩy (hoặc `"No one"`), điền loại issue (hoặc `"No type"`).
+ *   - Bước 2: Tra màu từng label trong `context.options.labels` và vẽ lại các viên nhãn bằng `issueLabelPill()`.
+ */
 function syncIssueSelections() {
     const context=ghIssueContext;
     const draft=context?.draft;
@@ -14,6 +65,16 @@ function syncIssueSelections() {
     $('gh-issue-label-selected').replaceChildren(...[...draft.labels].map(name=>issueLabelPill(labels.find(label=>label.name===name)||{name,color:'6e7681'})));
 }
 
+/**
+ * Chức năng: Vẽ toàn bộ các lựa chọn metadata (Status, Issue Type, Labels, Assignees) trong trình soạn thảo, áp dụng ô tìm kiếm từng menu và tự khóa nút Gửi nếu lựa chọn không còn khả dụng hoặc thiếu quyền.
+ * Đầu vào / Đầu ra: Không nhận tham số; cập nhật toàn bộ menu popup, checkbox, thông báo trạng thái và nút `#gh-issue-submit`.
+ * Gọi đến đâu: Gọi `branchSearchText()`, `syncIssueSelections()` và tự gọi đệ quy khi người dùng chọn Status/Type.
+ * Cách hoạt động:
+ *   - Bước 1: Đồng bộ khóa các ô tiêu đề/nội dung khi bận; vẽ menu chọn Status (chỉ hiển thị khi tạo issue mới).
+ *   - Bước 2: Vẽ danh sách Issue Type (kèm nút "No type" để gỡ loại) lọc theo ô `#gh-issue-type-search`.
+ *   - Bước 3: Dựng danh sách checkbox cho cả Labels (kèm chấm màu và mô tả; ẩn label đã lưu trữ trừ khi đang gắn sẵn) và Assignees, lọc theo ô tìm kiếm tương ứng.
+ *   - Bước 4: So sánh `draft` với bản gốc `original` để kiểm tra quyền thay đổi metadata (`metadataUnavailable`); khóa nút Gửi và hiện cảnh báo nếu có lựa chọn không hợp lệ.
+ */
 function renderIssueEditorChoices() {
     const context=ghIssueContext;
     if(!context)return;
@@ -76,6 +137,7 @@ function renderIssueEditorChoices() {
         const list=$('gh-issue-'+kind+'-choices');
         list.replaceChildren();
         const query=branchSearchText($('gh-issue-'+kind+'-search').value.trim());
+        // Ẩn các label đã lưu trữ (archived), ngoại trừ trường hợp issue cũ đang gắn sẵn label đó.
         const items=kind==='label' ? (options?.labels||[]).filter(label=>!label.archived||context.draft?.labels.has(label.name)) : (options?.assignees||[]).map(name=>({name}));
         for(const item of items) {
             if(!branchSearchText(item.name+' '+(item.description||'')).includes(query))continue;
@@ -105,6 +167,7 @@ function renderIssueEditorChoices() {
     $('gh-issue-assign-self').disabled=context.busy||!options?.canConfigure||!options.assignees.includes(options.viewer);
     const original=context.editorOriginal;
     const draft=context.draft;
+    // Kiểm tra người dùng có thay đổi trường metadata nào mà tài khoản/repo hiện không còn hỗ trợ ghi hay không.
     const labelsChanged=draft&&!sameIssueSelections(draft.labels,(original?.labels||[]).map(label=>label.name));
     const assigneesChanged=draft&&!sameIssueSelections(draft.assignees,original?.assignees||[]);
     const typeChanged=draft&&draft.type!==(original?.type||'');
@@ -116,6 +179,16 @@ function renderIssueEditorChoices() {
     syncIssueSelections();
 }
 
+/**
+ * Chức năng: Chuyển đổi giữa tab "Write" (soạn mô tả) và tab "Preview" (xem trước Markdown) trong trình soạn thảo Issue.
+ * Đầu vào / Đầu ra:
+ *   - Đầu vào: `preview` (boolean — `true` để xem trước, `false` để viết).
+ *   - Đầu ra: Cập nhật trạng thái ARIA, ẩn/hiện ô nhập/khung iframe và tải bản preview khi cần.
+ * Gọi đến đâu: Gọi `loadIssueMarkdown()` (từ `issues/markdown.js`) và `$()`.
+ * Cách hoạt động:
+ *   - Bước 1: Đồng bộ `aria-selected`, `tabIndex` và `hidden` giữa 2 tab cùng thanh công cụ định dạng.
+ *   - Bước 2: Khi chuyển sang Preview, gọi `loadIssueMarkdown()` để render nội dung hiện có trong `#gh-issue-body-input`.
+ */
 function setIssueEditorTab(preview) {
     $('gh-issue-write-tab').setAttribute('aria-selected',String(!preview));
     $('gh-issue-preview-tab').setAttribute('aria-selected',String(preview));
@@ -130,6 +203,17 @@ function setIssueEditorTab(preview) {
     if(preview&&ghIssueContext)loadIssueMarkdown(ghIssueContext,$('gh-issue-body-input').value||'_Nothing to preview._',$('gh-issue-preview-frame'),$('gh-issue-preview-status'));
 }
 
+/**
+ * Chức năng: Mở màn hình soạn thảo ở chế độ "Tạo Issue mới" (`issue = null`) hoặc "Chỉnh sửa Issue" (`issue` có dữ liệu).
+ * Đầu vào / Đầu ra:
+ *   - Đầu vào: `issue` (tùy chọn — đối tượng issue hiện có nếu đang sửa, mặc định `null` để tạo mới).
+ *   - Đầu ra: Khởi tạo `context.editorOriginal` và `context.draft`, chuyển sang pane `'editor'`, vẽ các lựa chọn và focus ô tiêu đề.
+ * Gọi đến đâu: Gọi `setIssueEditorTab()`, `showIssuePane()`, `renderIssueEditorChoices()`, `loadIssueOptions()`.
+ * Cách hoạt động:
+ *   - Bước 1: Bỏ qua nếu chưa có ngữ cảnh hoặc đang bận.
+ *   - Bước 2: Lưu `editorOriginal`, tạo bản nháp `draft` với `Set` cho `labels` và `assignees`, điền sẵn tiêu đề/nội dung và nhãn nút "Save changes" / "Create".
+ *   - Bước 3: Đóng tất cả menu dropdown cũ, chuyển về tab Write, hiển thị pane `'editor'`, vẽ các lựa chọn và tải `loadIssueOptions()` nếu chưa có.
+ */
 function openIssueEditor(issue=null) {
     const context=ghIssueContext;
     if(!context||context.busy)return;
@@ -149,6 +233,16 @@ function openIssueEditor(issue=null) {
     $('gh-issue-title-input').focus();
 }
 
+/**
+ * Chức năng: Gom dữ liệu biểu mẫu thành đối tượng JSON (`payload`) để gửi lên API tạo hoặc cập nhật issue, chỉ đính kèm những trường metadata thực sự thay đổi khi chỉnh sửa.
+ * Đầu vào / Đầu ra:
+ *   - Đầu vào: `context` (`ghIssueContext`).
+ *   - Đầu ra: Đối tượng payload gồm `owner`, `repo`, `title`, `body` và tùy chọn `number`, `status`, `labels`, `assignees`, `type`.
+ * Gọi đến đâu: Gọi `sameIssueSelections()` và đọc DOM qua `$()`.
+ * Cách hoạt động:
+ *   - Bước 1: Tạo payload cơ bản gồm `owner`, `repo`, `title`, `body` (thêm `number` nếu đang sửa, thêm `status` nếu tạo mới và repo hỗ trợ).
+ *   - Bước 2: Nếu tài khoản có quyền cấu hình (`canConfigure`), chỉ đưa `labels`, `assignees`, `type` vào payload khi là issue mới hoặc giá trị đã thay đổi so với bản gốc (tránh ghi đè ngoài ý muốn).
+ */
 function issueEditorPayload(context) {
     const original=context.editorOriginal;
     const payload={owner:context.owner,repo:context.repo,title:$('gh-issue-title-input').value.trim(),body:$('gh-issue-body-input').value};
@@ -163,6 +257,7 @@ function issueEditorPayload(context) {
     return payload;
 }
 
+// Gắn hành vi đóng/mở độc quyền (chỉ mở 1 popup cùng lúc), focus ô tìm kiếm và nhấn Escape đóng cho cả 4 menu Status / Assignees / Labels / Types.
 for(const name of ['status','assignees','labels','types']) {
     const menu=$('gh-issue-'+name+'-menu');
     const kind={assignees:'assignee',labels:'label',types:'type'}[name];
@@ -173,6 +268,7 @@ for(const name of ['status','assignees','labels','types']) {
     });
     menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}});
 }
+// Bấm chuột ra ngoài sẽ đóng mọi menu lựa chọn đang mở trong trình soạn thảo.
 document.addEventListener('click',event=>{
     for(const name of ['status','assignees','labels','types']) {
         const menu=$('gh-issue-'+name+'-menu');
@@ -180,28 +276,48 @@ document.addEventListener('click',event=>{
     }
 });
 
+// Nút "New issue" ở màn hình danh sách: mở trình soạn thảo tạo issue mới.
 $('gh-issue-new').addEventListener('click',()=>openIssueEditor());
+// Nút thử lại tải danh sách tùy chọn (labels/assignees/types/statuses).
 $('gh-issue-options-retry').addEventListener('click',loadIssueOptions);
+// Lọc danh sách lựa chọn ngay khi gõ vào các ô tìm kiếm Label / Assignee / Type.
 for(const kind of ['label','assignee','type'])$('gh-issue-'+kind+'-search').addEventListener('input',renderIssueEditorChoices);
+// Đồng bộ thẻ <select> loại issue dự phòng vào `draft.type`.
 $('gh-issue-type').addEventListener('change',()=>{if(ghIssueContext?.draft)ghIssueContext.draft.type=$('gh-issue-type').value;});
+// Nút "Assign yourself": tự thêm tài khoản đang đăng nhập vào danh sách người phụ trách.
 $('gh-issue-assign-self').addEventListener('click',()=>{
     const context=ghIssueContext;
     if(context?.draft&&context.options?.canConfigure&&context.options.assignees.includes(context.options.viewer)) {context.draft.assignees.add(context.options.viewer);renderIssueEditorChoices();}
 });
+// Chuyển tab Write / Preview bằng click chuột hoặc phím mũi tên trái/phải.
 $('gh-issue-write-tab').addEventListener('click',()=>setIssueEditorTab(false));
 $('gh-issue-preview-tab').addEventListener('click',()=>setIssueEditorTab(true));
 for(const id of ['gh-issue-write-tab','gh-issue-preview-tab'])$(id).addEventListener('keydown',event=>{
     if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
     event.preventDefault();const preview=id==='gh-issue-write-tab';setIssueEditorTab(preview);$(preview?'gh-issue-preview-tab':'gh-issue-write-tab').focus();
 });
+// Các nút định dạng Markdown nhanh cho ô nội dung issue.
 $('gh-issue-format-tools').querySelectorAll('[data-issue-format]').forEach(button=>button.addEventListener('click',()=>{
     formatIssueText($('gh-issue-body-input'),button.dataset.issueFormat);
 }));
+// Phím tắt Ctrl+Enter / Cmd+Enter để gửi form tạo/lưu issue ngay.
 $('gh-issue-body-input').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();if(!$('gh-issue-submit').disabled)$('gh-issue-editor-form').requestSubmit();}});
+// Nút "Cancel": nếu đang sửa issue thì quay lại chi tiết issue đó, nếu đang tạo mới thì quay về danh sách issue.
 $('gh-issue-cancel').addEventListener('click',()=>{
     if(ghIssueContext?.busy)return;
     if(ghIssueContext?.editorOriginal)renderIssueDetail(ghIssueContext.editorOriginal);else{showIssuePane('list');loadIssueList();}
 });
+
+/**
+ * Chức năng: Gửi biểu mẫu tạo issue mới hoặc lưu chỉnh sửa issue hiện có lên GitHub, rồi mở chi tiết issue (hoặc mở form trống mới nếu tích "Create more").
+ * Đầu vào / Đầu ra: Lắng nghe `submit` trên `#gh-issue-editor-form`.
+ * Gọi đến đâu: Gọi `issueEditorPayload()`, API `POST /api/github/issues/create` hoặc `POST /api/github/issues/update`, `renderIssueEditorChoices()`, `openIssueEditor()`, `renderIssueDetail()`, `showMsg()`, `hideMsg()`, `setStatus()`.
+ * Cách hoạt động:
+ *   - Bước 1: Chặn submit mặc định; kiểm tra ngữ cảnh hợp lệ, không bận và tiêu đề không rỗng.
+ *   - Bước 2: Bật `context.busy = true`, khóa nút Gửi/Hủy và gọi đúng endpoint `create` hoặc `update`.
+ *   - Bước 3: Khi thành công, báo thông báo OK; nếu người dùng tích "Create more" thì mở ngay form tạo mới trống, ngược lại chuyển sang trang chi tiết issue vừa tạo/sửa.
+ *   - Bước 4: Nếu lỗi thì báo lỗi; khối `finally` luôn tắt `busy` và đồng bộ lại trạng thái nút.
+ */
 $('gh-issue-editor-form').addEventListener('submit',async event=>{
     event.preventDefault();const context=ghIssueContext;
     if(!context||context.busy||$('gh-issue-submit').disabled)return;

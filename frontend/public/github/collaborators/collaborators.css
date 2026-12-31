@@ -1,25 +1,7 @@
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (collaborators/collaborators.css)
- * ============================================================================
- * - Quy định giao diện (bố cục, khoảng cách, viền, ảnh đại diện tròn, hộp thoại
- *   xác nhận và đáp ứng màn hình nhỏ) cho menu "Quản lý" và màn hình quản lý
- *   cộng tác viên (Collaborators & Invitations) trên GitHub.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được nạp bởi giao diện chính của ứng dụng và dùng cho các phần tử HTML/DOM
- *   do `collaborators/manage-collaborators.js` điều khiển (`#github-manage-wrap`,
- *   `#gh-collaborators-panel`, `#gh-collaborators-confirm`).
- * - Sử dụng các biến màu chủ đề chung (`--border`, `--panel`, `--panel-2`,
- *   `--text`, `--bg`, `--hover`, `--accent`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * - Gồm 5 nhóm kiểu dáng chính: (1) Menu thả xuống nút Quản lý, (2) Khung tiêu
- *   đề + biểu mẫu mời cộng tác viên + thanh lọc, (3) Danh sách thành viên/lời
- *   mời kèm ảnh đại diện, (4) Hộp thoại xác nhận & viền focus tiếp cận, và
- *   (5) Responsive cho màn hình hẹp dưới 650px.
- * ============================================================================
+/**
+ * Làm gì: Định dạng danh sách người cộng tác và lời mời vào kho GitHub.
  */
+
 
 /* --- 1. Menu thả xuống của nút "Quản lý" ở thanh thao tác bên trái --- */
 .gh-manage-wrap { position: relative; }.gh-manage-wrap > .btn { width: 100%; }.gh-manage-menu { position: absolute; top: calc(100% + 5px); left: 0; right: 0; padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); z-index: 30; box-shadow: 0 8px 24px #0004; }.gh-manage-menu button { display: block; width: 100%; text-align: left; padding: 9px; border: 0; border-radius: 4px; color: var(--text); background: transparent; cursor: pointer; }.gh-manage-menu button:hover { background: var(--hover); }

@@ -1,3 +1,0 @@
-#! /nix/store/0pyz2yqh3dicxn8sgiqgbvp052rxm42h-bash-5.3p20/bin/bash -e
-export GH_TELEMETRY=${GH_TELEMETRY-'false'}
-exec -a "$0" "/nix/store/7c9ippv2ib1g4x3lyznbgqb8xbg7yznf-gh-2.108.0/bin/.gh-wrapped"  "$@" 

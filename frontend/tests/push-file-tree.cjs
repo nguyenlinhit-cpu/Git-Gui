@@ -20,9 +20,9 @@ class Element {
     }
 }
 const context = vm.createContext({ document:{createElement:tag=>new Element(tag)} });
-const browse=fs.readFileSync('frontend/public/files/browse-files.js','utf8');
+const browse=fs.readFileSync('frontend/public/git/files/browse-files.js','utf8');
 vm.runInContext(browse.slice(browse.indexOf('function buildFileTree('),browse.indexOf('function hasDirtyInNode(')),context);
-const restore=fs.readFileSync('frontend/public/files/restore-files.js','utf8');
+const restore=fs.readFileSync('frontend/public/git/files/restore-files.js','utf8');
 vm.runInContext(restore.slice(restore.indexOf('function appendRestoreChoice('),restore.indexOf('async function syncRestoreScope(')),context);
 const tree=vm.runInContext("renderRestoreTree(buildFileTree(['src/a.txt','src/nested/b.txt','src/nested/c.txt','other.txt']))",context);
 const inputs=tree.querySelectorAll('input');

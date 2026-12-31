@@ -1,29 +1,7 @@
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (history/history.css)
- * ============================================================================
- * - Quy định toàn bộ giao diện trực quan cho khu vực Lịch sử Commit GitHub:
- *   + Màn hình danh sách commit theo dòng thời gian từng ngày (kèm đường nối
- *     dọc timeline, thanh lọc nhánh/tác giả/thời gian, nhãn Verified, màu
- *     trạng thái CI checks và hộp thoại Checks).
- *   + Màn hình chi tiết một commit (bố cục 2 cột gồm cây thư mục tệp cố định
- *     bên trái và vùng diff bên phải, thanh tìm kiếm code, tô sáng kết quả
- *     khớp, chế độ diff unified và thanh tỷ lệ thêm/xóa 8 ô).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được nạp bởi giao diện chính và áp dụng cho các phần tử do
- *   `history/read-history.js`, `history/commit-detail.js`,
- *   `history/commit-files.js` và `history/commit-checks.js` điều khiển.
- * - Dùng biến màu chủ đề chung (`--text`, `--muted`, `--bg`, `--panel`,
- *   `--panel-2`, `--border`, `--hover`, `--accent`, `--sans`, `--mono`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * - Phần 1: Ẩn nội dung repo detail khi bật lịch sử + thanh công cụ lọc.
- * - Phần 2: Trục thời gian commit theo ngày, dòng commit, trạng thái checks và modal.
- * - Phần 3: Màn hình chi tiết commit, bảng thống kê và bố cục 2 cột cây tệp + diff.
- * - Phần 4: Vùng diff unified, tô sáng kết quả tìm kiếm và responsive dưới 1000px/800px.
- * ============================================================================
+/**
+ * Làm gì: Định dạng lịch sử GitHub, bộ lọc và chi tiết bản lưu.
  */
+
 
 /* --- 1. Bao ngoài trang lịch sử, tiêu đề và thanh công cụ lọc --- */
 #gh-repo-detail.gh-history-active > :not(#gh-history-page):not(dialog) { display: none !important; }

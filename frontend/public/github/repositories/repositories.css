@@ -1,0 +1,49 @@
+/**
+ * Làm gì: Định dạng danh sách kho GitHub và các nút lọc danh sách.
+ */
+/* --- 12. Lưới danh sách kho GitHub (Repositories Grid) --- */
+    .gh-repos-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .gh-repos-title { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
+    .gh-repos-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 10px;
+    }
+    .gh-repo-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      cursor: pointer;
+    }
+    .gh-repo-card:hover { border-color: var(--accent); background: var(--panel-2); }
+    .gh-repo-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .gh-repo-name { color: var(--accent); font-weight: 600; font-size: 14px; text-decoration: none; overflow-wrap: anywhere; background: transparent; border: 0; padding: 0; cursor: pointer; text-align: left; }
+    .gh-repo-name:hover { text-decoration: underline; }
+    .gh-repo-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--panel-2);
+    }
+    .gh-repo-badge.is-private { color: var(--warn); border-color: rgba(234, 179, 8, .45); background: rgba(234, 179, 8, .12); }
+    .gh-repo-desc { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+    .gh-repo-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--muted); font-family: var(--mono); }

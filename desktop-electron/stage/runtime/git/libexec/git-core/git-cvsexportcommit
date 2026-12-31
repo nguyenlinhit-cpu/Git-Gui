@@ -1,3 +1,0 @@
-#! /nix/store/0pyz2yqh3dicxn8sgiqgbvp052rxm42h-bash-5.3p20/bin/bash -e
-export GITPERLLIB='/nix/store/b532kbnryf5cnyzrvbwvrzw0qp14vq5y-git-2.56.1/lib/perl5/site_perl:/nix/store/b45qi57iawrs7w5ms13gba7776n03msc-perl5.42.3-libwww-perl-6.83/lib/perl5/site_perl:/nix/store/r38kbdw81r0slq4sj8y2lh7yn6g5x7gh-perl5.42.3-URI-5.36/lib/perl5/site_perl:/nix/store/75j3gdvpi3rcipmvnjqfnima7b0ilcnm-perl5.42.3-TermReadKey-2.38/lib/perl5/site_perl'
-exec -a "$0" "/nix/store/b532kbnryf5cnyzrvbwvrzw0qp14vq5y-git-2.56.1/libexec/git-core/.git-cvsexportcommit-wrapped"  "$@" 

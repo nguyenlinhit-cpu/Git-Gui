@@ -3,9 +3,9 @@
 declare(strict_types=1);
 namespace Tests\GitHubBranches;
 
-use App\GitHub\GitHubApiClient;
-use App\GitHub\GitHubSessionStore;
-use App\GitHub\GitHubCliClient;
+use App\GitHub\Api\GitHubApiClient;
+use App\GitHub\Auth\GitHubSessionStore;
+use App\GitHub\Api\GitHubCliClient;
 use App\GitHub\Branches\BranchRepository;
 
 trait BranchFixture

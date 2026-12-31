@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const code=fs.readFileSync('frontend/public/github/branch-picker.js','utf8');
+const code=fs.readFileSync('frontend/public/github/branches/branch-picker.js','utf8');
 const context=vm.createContext({});
 vm.runInContext(code.slice(code.indexOf('function branchSearchText('),code.indexOf('function createGitHubBranchPicker(')),context);
 function normalize(text) { context.text=text; return vm.runInContext('branchSearchText(text)',context); }

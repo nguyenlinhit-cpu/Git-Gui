@@ -34,7 +34,7 @@ const context = vm.createContext({
     requestAnimationFrame: callback => frames.push(callback),
     setTimeout: callback => timers.push(callback),
 });
-const source = fs.readFileSync('frontend/public/analysis/render_code_viewer_ui.js', 'utf8')
+const source = fs.readFileSync('frontend/public/code-analysis/inspector/render_code_viewer_ui.js', 'utf8')
     .replace(/^import .*;\n/gm, '').replaceAll('export function ', 'function ');
 vm.runInContext(source + '\nthis.renderCodeViewer = renderCodeViewer;', context);
 function viewer(focusLine) {

@@ -1,0 +1,162 @@
+/**
+ * Làm gì: Đặt màu, phông chữ, nền và bố cục nền tảng của màn hình sơ đồ.
+ */
+
+
+/* --- Biến màu sắc và phông chữ dùng chung toàn bộ công cụ Phân tích Mã nguồn --- */
+:root {
+  --void: #050914;
+  --panel-bg: rgba(9, 14, 27, 0.84);
+  --panel-border: rgba(118, 152, 202, 0.16);
+  --panel-border-strong: rgba(56, 189, 248, 0.38);
+  --text: #dce7f7;
+  --muted: #768aa8;
+  --cyan: #38bdf8;
+  --emerald: #34d399;
+  --amber: #fbbf24;
+  --rose: #fb7185;
+  --violet: #a78bfa;
+  --mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+/* --- Đặt lại lề mặc định và khóa khung trang toàn màn hình --- */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--void);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --- Tấm Canvas chính phủ kín 100% cửa sổ (tắt chạm cuộn mặc định để tự xử lý kéo/zoom) --- */
+#graphCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+
+/* --- Thanh công cụ nổi ở giữa phía trên cùng (logo, tìm kiếm, nút thao tác) --- */
+.topbar {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  max-width: calc(100vw - 28px);
+}
+
+/* Biểu tượng hình thoi xanh phát sáng và tên công cụ Constellation */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-right: 8px;
+  border-right: 1px solid var(--panel-border);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.brand-diamond {
+  width: 9px;
+  height: 9px;
+  background: var(--emerald);
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px var(--emerald);
+  flex-shrink: 0;
+}
+
+/* Ô nhập từ khóa tìm kiếm file/thư mục trên thanh công cụ */
+.search-input {
+  background: rgba(5, 9, 20, 0.72);
+  border: 1px solid rgba(118, 152, 202, 0.2);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  width: 195px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.search-input:focus { border-color: var(--panel-border-strong); }
+.search-input::placeholder { color: var(--muted); }
+
+/* --- Hệ thống nút bấm dùng chung (thường, nổi bật primary, trong suốt ghost, cỡ siêu nhỏ xs) --- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(18, 28, 50, 0.75);
+  border: 1px solid var(--panel-border);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-family: var(--sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.btn:hover { border-color: var(--panel-border-strong); background: rgba(24, 38, 66, 0.9); }
+.btn-primary { background: rgba(14, 116, 144, 0.35); border-color: rgba(56, 189, 248, 0.45); color: #e0f2fe; }
+.btn-primary:hover { background: rgba(14, 116, 144, 0.55); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 3px 7px; }
+.btn-ghost:hover { color: var(--text); background: rgba(118, 152, 202, 0.1); }
+.btn-xs { padding: 2px 7px; font-size: 10.5px; border-radius: 5px; }
+
+/* --- Tiêu đề mục nhỏ và lưới 3 ô số liệu thống kê (dùng ở cả Sidebar lẫn Inspector) --- */
+.section-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.stat-cell {
+  background: rgba(5, 9, 20, 0.55);
+  border: 1px solid rgba(118, 152, 202, 0.12);
+  border-radius: 7px;
+  padding: 6px 7px;
+  text-align: center;
+}
+.stat-val { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text); }
+.stat-key { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+
+/* --- Dải ánh sáng trang trí mỏng 2px chạy dọc cạnh dưới cùng màn hình --- */
+.horizon-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  z-index: 25;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.15), rgba(56, 189, 248, 0.75) 35%, rgba(129, 140, 248, 0.65) 70%, rgba(56, 189, 248, 0.15));
+  pointer-events: none;
+}
+
+/* --- Tự động thu gọn thanh công cụ trên màn hình nhỏ (< 768px) --- */
+@media (max-width: 768px) {
+  .search-input { width: 120px; }
+  .brand span { display: none; }
+}

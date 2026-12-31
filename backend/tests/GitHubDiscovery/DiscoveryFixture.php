@@ -3,8 +3,8 @@
 declare(strict_types=1);
 namespace Tests\GitHubDiscovery;
 use App\GitHub\Discovery\DiscoveryRepository;
-use App\GitHub\GitHubApiClient;
-use App\GitHub\GitHubSessionStore;
+use App\GitHub\Api\GitHubApiClient;
+use App\GitHub\Auth\GitHubSessionStore;
 
 trait DiscoveryFixture
 {

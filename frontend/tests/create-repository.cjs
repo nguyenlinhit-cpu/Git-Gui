@@ -34,7 +34,7 @@ const context = vm.createContext({ $, Option: function(text, value) { this.text 
         return {repository: {owner: 'owner', name: 'demo'}};
     },
 });
-vm.runInContext(fs.readFileSync('frontend/public/github/create-repository.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('frontend/public/github/repositories/create-repository.js', 'utf8'), context);
 (async () => {
     $('github-login').textContent = '@owner';
     $('github-avatar').hidden = true;
