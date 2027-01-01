@@ -1,40 +1,19 @@
+/**
+ * Làm gì: Hiển thị thay đổi, chọn tệp chuẩn bị lưu và tạo bản lưu Git theo nội dung người dùng nhập.
+ * Dùng đến:
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/git/files/read-file.js: hiển thị, chỉnh sửa và lưu nội dung tệp, kèm thông tin người sửa từng dòng.
+ * - frontend/public/git/history/compare-changes.js: chọn những phiên bản cần so sánh và tải bảng thay đổi của Git.
+ * - frontend/public/git/history/read-history.js: hiển thị lịch sử bản lưu Git và tải thêm khi người dùng yêu cầu.
+ * - frontend/public/git/repository/open-repository.js: mở kho Git trên máy và đồng bộ thông tin, danh tính cùng các vùng làm việc.
+ * - frontend/public/github/push/push-commits.js: cho người dùng xem trước, chọn tệp và theo dõi việc gửi bản lưu lên GitHub.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Git/WorkingTreeController.php: nhận yêu cầu xem thay đổi, chọn tệp và tạo bản lưu bằng Git.
+ * - backend/src/Http/Git/EnvironmentController.php: nhận yêu cầu kiểm tra Git, tạo kho mới và đọc hoặc lưu tên người tạo bản lưu.
+ */
 'use strict';
 
-/*
- * ============================================================================
- * FILE: frontend/public/git/changes/manage-changes.js
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Quản lý toàn bộ màn hình "Thay đổi (Changes / Commit)" ở cột bên trái.
- *   Hãy tưởng tượng khu vực này giống như giỏ hàng trước khi thanh toán:
- *   nó liệt kê những tệp bạn vừa sửa, tệp mới tạo, tệp bị xung đột (conflict)
- *   và những tệp đã sẵn sàng đóng gói (staged), cho phép bạn đưa từng tệp hoặc
- *   tất cả tệp vào khu vực chờ (`git add`), rồi viết mô tả và bấm `Commit`.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nạp bởi `frontend/public/index.php` và điều khiển khung `#side-changes`
- *     trong `frontend/views/shared/workspace.php`.
- *   - Gọi các API backend: `/api/status` (xem trạng thái tệp thay đổi),
- *     `/api/identity` (kiểm tra tên/email), `/api/add` (stage tệp),
- *     `/api/commit` (tạo commit mới).
- *   - Gọi các hàm ở file khác: `showIdentity` (`open-repository.js`),
- *     `openCodeView` (`read-file.js`), `openDiff` (`compare-changes.js`),
- *     `renderExplorer` (`browse-files.js`), `loadLog` (`read-history.js`),
- *     `refreshGitHubPushStatus` (`github/push-commits.js`), và các hàm dùng
- *     chung từ `app.js` (`$`, `api`, `setStatus`, `showMsg`, `hideMsg`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Bước 1: `loadCommitState()` gọi `/api/status` và `/api/identity` cùng lúc
- *           để lấy danh sách tệp thay đổi, tên nhánh hiện tại và danh tính Git.
- *   Bước 2: Cập nhật bản đồ `dirtyMap` (dùng chung cho cây Explorer), huy hiệu
- *           đếm số lượng trên thanh biểu tượng, thanh trạng thái dưới cùng và
- *           4 nhóm tệp (Xung đột, Đã stage, Chưa stage, Mới chưa theo dõi).
- *   Bước 3: Cho phép lọc hiển thị (Tất cả / Chưa stage / Đã stage), bấm vào tệp
- *           để xem diff hoặc xem mã nguồn, bấm `+` để stage từng tệp hoặc "Stage tất cả".
- *   Bước 4: Kiểm tra điều kiện bật nút Commit (đã có danh tính, có tệp staged,
- *           có nhập nội dung) và gửi `/api/commit` khi bấm Commit hoặc Ctrl+Enter.
- * ============================================================================
- */
+
 
 const ADD_PATHS_FIELD = 'paths'; // Tên trường JSON gửi danh sách đường dẫn tệp lên `/api/add`
 
@@ -56,13 +35,13 @@ document.querySelectorAll('[data-changes-scope]').forEach((btn) => {
     });
 });
 
-/*
- * Chức năng: Ẩn hoặc hiện 3 nhóm danh sách tệp (Đã stage, Chưa stage, Mới) theo bộ lọc `changesScope` đang chọn.
- * Đầu vào / Đầu ra: Không nhận tham số (đọc biến toàn cục `changesScope`); bật/tắt lớp `is-hidden` trên các nhóm DOM.
- * Gọi đến đâu: Gọi `$` (`app.js`) để lấy `#group-staged`, `#group-unstaged`, `#group-untracked`.
- * Cách hoạt động:
- *   Bước 1: Nếu chọn `'all'` hoặc `'staged'` thì hiện nhóm Đã stage.
- *   Bước 2: Nếu chọn `'all'` hoặc `'unstaged'` thì hiện nhóm Chưa stage và nhóm Tệp mới chưa theo dõi.
+/**
+ * Làm gì: Hiện nhóm tệp thay đổi mà người dùng đang chọn xem.
+ * Cách làm:
+ * 1. Đọc phạm vi lọc hiện tại.
+ * 2. Ẩn hoặc hiện các nhóm và cập nhật trạng thái nút lọc.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function applyChangesScope() {
     const showStaged = changesScope === 'all' || changesScope === 'staged';
@@ -72,19 +51,15 @@ function applyChangesScope() {
     $('group-untracked').classList.toggle('is-hidden', !showUnstaged);
 }
 
-/*
- * Chức năng: Vẽ danh sách các tệp thuộc một nhóm trạng thái (Xung đột, Đã stage, Chưa stage, hoặc Mới) lên giao diện.
- * Đầu vào / Đầu ra: Nhận `listId` (ID thẻ `<ul>`), `countId` (ID thẻ hiện số lượng), `files` (mảng đường dẫn tệp),
- *                   `kind` ('conflicted' | 'staged' | 'unstaged' | 'untracked'), `emptyText` (chữ hiện khi rỗng);
- *                   vẽ trực tiếp các dòng `<li>` vào `<ul>`.
- * Gọi đến đâu: Gọi `openCodeView` (`read-file.js`), `openDiff` (`compare-changes.js`), `stageFile`, `$`.
- * Cách hoạt động:
- *   Bước 1: Xóa danh sách cũ, cập nhật số lượng tệp lên `countId` và gắn lớp `has-count` nếu có ít nhất 1 tệp.
- *   Bước 2: Nếu mảng `files` rỗng thì chèn một dòng thông báo `emptyText` rồi dừng.
- *   Bước 3: Tra ký hiệu và màu thẻ trạng thái (`!`, `S`, `M`, `U`), rồi duyệt tối đa `STATUS_LIST_CAP` (100) tệp để tạo từng dòng:
- *           - Bấm vào tên tệp: nếu là tệp mới (`untracked`) thì mở xem mã nguồn, ngược lại mở bảng so sánh Diff.
- *           - Nếu tệp thuộc nhóm `unstaged` hoặc `untracked`, gắn thêm nút `+` để gọi `stageFile()`.
- *   Bước 4: Nếu còn nhiều hơn 100 tệp, hiển thị dòng tóm tắt số tệp còn lại.
+/**
+ * Làm gì: Dựng danh sách một nhóm tệp thay đổi.
+ * Cách làm:
+ * 1. Xóa danh sách cũ và cập nhật số tệp.
+ * 2. Tạo hàng cho từng tệp với trạng thái và các thao tác phù hợp.
+ * Dùng đến:
+ * - frontend/public/git/files/read-file.js: hiển thị, chỉnh sửa và lưu nội dung tệp, kèm thông tin người sửa từng dòng.
+ * - frontend/public/git/history/compare-changes.js: chọn những phiên bản cần so sánh và tải bảng thay đổi của Git.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function renderStatusGroup(listId, countId, files, kind, emptyText) {
     const ul = $(listId);
@@ -141,18 +116,18 @@ function renderStatusGroup(listId, countId, files, kind, emptyText) {
     }
 }
 
-/*
- * Chức năng: Tải trạng thái thay đổi mới nhất (`git status`) và danh tính Git của kho hiện tại,
- *            sau đó đồng bộ toàn bộ giao diện (huy hiệu, thanh dưới, 4 nhóm tệp, nút Commit và cây Explorer).
- * Đầu vào / Đầu ra: Không nhận tham số (dùng `repoCwd`); cập nhật `dirtyMap`, `stagedCount` và toàn bộ bảng Changes.
- * Gọi đến đâu: Gọi `api('/api/status')`, `api('/api/identity')`, `refreshGitHubPushStatus`, `showIdentity`,
- *              `renderStatusGroup`, `applyChangesScope`, `updateCommitButton`, `renderExplorer`.
- * Cách hoạt động:
- *   Bước 1: Nếu chưa mở kho (`repoCwd === null`) thì dừng; tăng `statusSeq` và gọi song song `/api/status` và `/api/identity`.
- *   Bước 2: Kiểm tra `seq === statusSeq` để bỏ qua phản hồi cũ; đồng bộ trạng thái Push GitHub và danh tính Git.
- *   Bước 3: Xây lại `dirtyMap` theo thứ tự ưu tiên (mới < staged < sửa < xung đột để trạng thái nghiêm trọng nhất hiện lên cây tệp).
- *   Bước 4: Cập nhật màu sắc và hiệu ứng nảy (`badge-pop`) cho huy hiệu đếm thay đổi `#badge-changes`, tên nhánh và các chip thống kê.
- *   Bước 5: Vẽ 4 nhóm tệp bằng `renderStatusGroup()`, áp bộ lọc `applyChangesScope()`, cập nhật nút `Stage tất cả`/`Commit` và vẽ lại Explorer nếu đã mở.
+/**
+ * Làm gì: Tải trạng thái các tệp thay đổi của kho đang mở.
+ * Cách làm:
+ * 1. Gửi yêu cầu đọc trạng thái và bỏ kết quả của lần tải đã cũ.
+ * 2. Cập nhật các nhóm tệp, số đếm và khả năng tạo bản lưu.
+ * Dùng đến:
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/git/repository/open-repository.js: mở kho Git trên máy và đồng bộ thông tin, danh tính cùng các vùng làm việc.
+ * - frontend/public/github/push/push-commits.js: cho người dùng xem trước, chọn tệp và theo dõi việc gửi bản lưu lên GitHub.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Git/WorkingTreeController.php: nhận yêu cầu xem thay đổi, chọn tệp và tạo bản lưu bằng Git.
+ * - backend/src/Http/Git/EnvironmentController.php: nhận yêu cầu kiểm tra Git, tạo kho mới và đọc hoặc lưu tên người tạo bản lưu.
  */
 async function loadCommitState() {
     if (repoCwd === null) return;
@@ -233,14 +208,13 @@ async function loadCommitState() {
     if (explorerLoadedOnce) renderExplorer();
 }
 
-/*
- * Chức năng: Kiểm tra đủ 3 điều kiện để bật nút Commit (đã có tên/email, có tệp đã stage, đã nhập nội dung commit)
- *            và hiển thị lời nhắc rõ ràng nếu còn thiếu điều kiện nào.
- * Đầu vào / Đầu ra: Không nhận tham số; bật/tắt nút `#commit` và cập nhật dòng gợi ý `#commit-hint`.
- * Gọi đến đâu: Gọi `$` (`app.js`) để đọc `#commit-message` và cập nhật `#commit`, `#commit-hint`.
- * Cách hoạt động:
- *   Bước 1: Kiểm tra lần lượt `identityReady`, `stagedCount === 0`, và ô `#commit-message` có bị bỏ trống không.
- *   Bước 2: Nếu có lý do thiếu (`hint !== ''`), khóa nút `#commit` và hiện lý do ra `#commit-hint`; ngược lại mở khóa nút.
+/**
+ * Làm gì: Bật nút tạo bản lưu khi các điều kiện cần đã đủ.
+ * Cách làm:
+ * 1. Kiểm tra nội dung ghi chú, tệp được chọn và thao tác đang chạy.
+ * 2. Cập nhật trạng thái nút để tránh gửi thiếu thông tin hoặc gửi lặp.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function updateCommitButton() {
     let hint = '';
@@ -251,15 +225,15 @@ function updateCommitButton() {
     $('commit-hint').textContent = hint;
 }
 
-/*
- * Chức năng: Đưa một tệp đơn lẻ vào khu vực chờ commit (`git add <path>`).
- * Đầu vào / Đầu ra: Nhận `path` (đường dẫn tệp) và `triggerBtn` (nút `+` vừa bấm để tạm khóa tránh bấm đúp);
- *                   gửi lệnh lên backend và làm mới danh sách thay đổi.
- * Gọi đến đâu: Gọi `api('/api/add', ...)`, `loadCommitState()`, `setStatus`.
- * Cách hoạt động:
- *   Bước 1: Khóa tạm nút `+` và báo trạng thái "Đang stage <path>…".
- *   Bước 2: Gửi POST tới `/api/add` kèm đường dẫn kho và mảng chứa `path`.
- *   Bước 3: Gọi `loadCommitState()` để tệp nhảy sang nhóm "Đã stage" và báo thành công; nếu lỗi thì mở khóa lại nút.
+/**
+ * Làm gì: Đưa một tệp đơn lẻ vào khu vực chờ bản lưu (git add <đường dẫn>).
+ * Cách làm:
+ * 1. Khóa tạm nút + và báo trạng thái "Đang stage <đường dẫn>…".
+ * 2. Gửi POST tới /api/add kèm đường dẫn kho và mảng chứa đường dẫn.
+ * 3. Gọi để tệp nhảy sang nhóm "Đã stage" và báo thành công; nếu lỗi thì mở khóa lại nút.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Git/WorkingTreeController.php: nhận yêu cầu xem thay đổi, chọn tệp và tạo bản lưu bằng Git.
  */
 async function stageFile(path, triggerBtn) {
     if (!repoCwd || !path) return;

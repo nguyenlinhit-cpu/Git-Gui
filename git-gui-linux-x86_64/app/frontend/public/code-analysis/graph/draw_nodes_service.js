@@ -1,37 +1,19 @@
 /**
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Dịch vụ vẽ hình khối của từng "ngôi sao" (nút) trên nền Canvas:
- *   + Nút thư mục: hình thoi màu xanh ngọc phát sáng.
- *   + Nút file / API / bảng CSDL: vẽ hình học riêng theo từng ngôn ngữ (hình vuông
- *     cho PHP/SQL, tam giác cho JS, hình thoi cho HTML, vòng tròn cho CSS, hình trụ
- *     cho bảng DB, lục giác cho API, chấm tròn cho file khác).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `./render_canvas_service.js` trong mỗi khung hình vẽ Canvas.
- * - Đọc bảng màu và quy ước hình dạng từ `./node_styles.js` (`LANG_STYLE`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Mọi kích thước đều chia cho `Math.sqrt(zoom)` để khi phóng to/thu nhỏ, biểu tượng
- *    giữ kích cỡ dễ nhìn trên màn hình (không quá khổng lồ khi zoom gần và không mất hút khi zoom xa).
- * 2. Vẽ vầng hào quang mờ (`createRadialGradient`) bên dưới, sau đó vẽ khối hình học đặc/viền bên trên.
- * ==============================================================================
+ * Làm gì: Vẽ hình đại diện của thư mục, tệp và các phần dữ liệu trên sơ đồ.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
  */
+
 // Draws glowing folder diamond hubs and geometric language/API/DB table markers on Canvas.
 
 import { LANG_STYLE } from './node_styles.js';
 
 /**
- * Chức năng: Vẽ nút trung tâm đại diện cho một thư mục dưới dạng hình thoi màu xanh ngọc phát sáng.
- * Đầu vào / Đầu ra:
- * - Nhận: `ctx` (bút vẽ Canvas 2D), `n` (nút thư mục có tọa độ `x, y`), `zoom` (độ phóng đại camera),
- *   `highlight` (`true` nếu đang rê chuột hoặc đang chọn).
- * - Trả về: không trả về giá trị; vẽ trực tiếp lên `ctx`.
- * Gọi đến đâu: gọi các hàm vẽ chuẩn của CanvasRenderingContext2D.
- * Cách hoạt động:
- * - Bước 1: Tính kích cỡ `s` (lớn hơn khi đang nổi bật) bù trừ theo căn bậc hai của `zoom`.
- * - Bước 2: Vẽ quầng sáng tròn tỏa dần ra ngoài bằng `createRadialGradient`.
- * - Bước 3: Vẽ 4 đỉnh hình thoi, tô nền xanh ngọc `#34d399` và kẻ viền sáng `#a7f3d0`.
+ * Làm gì: Vẽ nút trung tâm đại diện cho một thư mục dưới dạng hình thoi màu xanh ngọc phát sáng.
+ * Cách làm:
+ * 1. Tính kích cỡ s (lớn hơn khi đang nổi bật) bù trừ theo căn bậc hai của zoom.
+ * 2. Vẽ quầng sáng tròn tỏa dần ra ngoài bằng thông tin cần.
+ * 3. Vẽ 4 đỉnh hình thoi, tô nền xanh ngọc #34d399 và kẻ viền sáng #a7f3d0.
  */
 export function drawFolderDiamond(ctx, n, zoom, highlight) {
   const s = (highlight ? 7.2 : 5.4) / Math.sqrt(zoom);
@@ -61,17 +43,12 @@ export function drawFolderDiamond(ctx, n, zoom, highlight) {
 }
 
 /**
- * Chức năng: Vẽ nút lá (file mã nguồn, endpoint API hoặc bảng cơ sở dữ liệu) với màu sắc và hình dáng
- *   đặc trưng theo ngôn ngữ; nút nào có nhiều liên kết sẽ to hơn một chút để dễ nhận ra điểm nóng.
- * Đầu vào / Đầu ra:
- * - Nhận: `ctx` (Canvas 2D), `n` (nút có `x, y, lang, inDegree, outDegree`), `zoom`, `highlight`.
- * - Trả về: không trả về giá trị; vẽ trực tiếp lên `ctx`.
- * Gọi đến đâu: tra cứu `LANG_STYLE` (`node_styles.js`) và dùng các API vẽ Canvas 2D.
- * Cách hoạt động:
- * - Bước 1: Tính bán kính `r` tăng nhẹ theo tổng số liên kết ra/vào (`inDegree + outDegree`) và bù trừ theo `zoom`.
- * - Bước 2: Vẽ quầng phát sáng mềm quanh nút theo màu `style.glow`.
- * - Bước 3: Rẽ nhánh theo `style.shape` để vẽ đúng biểu tượng: `triangle` (JS), `square` (PHP/SQL),
- *   `diamond-ring` (HTML), `ring` (CSS), `cylinder` (hình trụ 3D cho DB), `hexagon` (lục giác cho API) hoặc chấm tròn mặc định.
+ * Làm gì: Vẽ một nút tệp, dữ liệu hoặc địa chỉ gọi trên sơ đồ.
+ * Cách làm:
+ * 1. Tính kích thước, màu và độ nổi bật theo trạng thái của nút.
+ * 2. Vẽ hình, biểu tượng và tên khi mức phóng hoặc lựa chọn cho phép.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
  */
 export function drawLeafNode(ctx, n, zoom, highlight) {
   const style = LANG_STYLE[n.lang] || LANG_STYLE.other;

@@ -1,51 +1,20 @@
 <?php
+/**
+ * Làm gì: Dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+ * Dùng đến:
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * TỔNG QUAN FILE: GitHubCliClient.php
- * ============================================================================
- *
- * 1. CHỨC NĂNG CỦA FILE:
- *    - Đóng vai trò "người điều khiển công cụ dòng lệnh GitHub CLI (`gh`)" cho ứng dụng.
- *    - Nhờ tích hợp trực tiếp `gh`, người dùng có thể bấm 1 nút để đăng nhập trình duyệt
- *      (`gh auth login --web`) mà KHÔNG cần tự tạo GitHub OAuth App hay cấu hình Client ID.
- *    - Giữ toàn bộ cấu hình đăng nhập của `gh` trong thư mục riêng của ứng dụng
- *      (`GH_CONFIG_DIR=<stateDir>/gh`) để KHÔNG đụng chạm hay ghi đè tài khoản `gh` cá nhân
- *      mà người dùng đang dùng ở terminal.
- *    - Cung cấp các hàm gọi API qua `gh api ...`, đọc OAuth token nội bộ (`gh auth token`),
- *      tải dữ liệu nhị phân ZIP, và quản lý tiến trình đăng nhập chạy nền trên cả Linux/macOS và Windows.
- *
- * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *    - Được sử dụng bởi: `AuthenticateGitHub`, `CreateGitHubRepository`,
- *      `GetGitHubRepositoryOptions`, `ListGitHubRepositories`, `ReadGitHubRepository`,
- *      `ResolveGitHubPushTarget`, `Repository\RepositoryAccess`, và nhóm `Repositories\*`.
- *    - Gọi tới:
- *      + Chương trình thực thi `gh` (tìm trong biến `PATH` hoặc biến `GIT_GUI_BUNDLED_GH`)
- *        thông qua `proc_open` / `exec`.
- *      + Hệ điều hành: `posix_kill` / `kill` / `/proc/<pid>` (Unix) hoặc `cmd` / `tasklist` / `taskkill` (Windows).
- *      + `GitHubException`: báo lỗi khi thiếu `gh` (501), bị từ chối (403), hết hạn (410), lỗi gọi API (502)...
- *
- * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *    - Khi `startWebLogin()` chạy: khởi tạo `gh auth login --web` ở chế độ chạy nền (chặn `gh` tự mở
- *      trình duyệt bằng `GH_BROWSER=true` để giao diện web tự hiển thị mã), lưu PID và log ra tệp tạm,
- *      rồi chờ tối đa 8 giây để đọc mã 1 lần dạng `XXXX-XXXX`.
- *    - Khi `pollWebLogin()` chạy: kiểm tra tệp `gh/hosts.yml` đã có `oauth_token:` chưa; có rồi thì
- *      lấy hồ sơ user qua `gh api user` và dọn tệp tạm; chưa có mà tiến trình vẫn sống thì trả `pending`.
- *    - Mọi lệnh gọi sau đó (`fetchUserRepos`, `apiGetJson`, `apiGetRaw`, `readAuthToken`, `logout`)
- *      đều chạy `gh` với `GH_CONFIG_DIR` cô lập hoàn toàn.
- * ============================================================================
- */
+
 
 namespace App\GitHub\Api;
 
 use App\GitHub\GitHubException;
 
-/**
- * Tích hợp trực tiếp GitHub CLI (`gh`) để đăng nhập bằng trình duyệt (`gh auth login --web`)
- * mà không cần người dùng tự tạo OAuth App / Client ID.
- */
+
 final class GitHubCliClient
 {
     private readonly ?string $binary;
@@ -54,14 +23,10 @@ final class GitHubCliClient
     private readonly string $pidFile;
 
     /**
-     * Chức năng: Khởi tạo trình điều khiển GitHub CLI, tự tìm đường dẫn tệp thực thi `gh` và chuẩn bị các đường dẫn thư mục/tệp trạng thái riêng.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$binary` (đường dẫn `gh` chỉ định sẵn hoặc `null` để tự tìm), `$stateDir` (thư mục lưu trạng thái riêng hoặc `null` để dùng mặc định).
-     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `GitHubCliClient`).
-     * Gọi đến đâu: `self::locateBinary()`, `self::defaultStateDir()`.
-     * Cách hoạt động:
-     *   - Bước 1: Xác định đường dẫn tệp chạy `gh` (ưu tiên tham số truyền vào, không thì tự quét `PATH` và `GIT_GUI_BUNDLED_GH`).
-     *   - Bước 2: Thiết lập thư mục cấu hình cô lập `<base>/gh`, tệp log tạm `<base>/gh-login.log`, và tệp lưu PID `<base>/gh-login.pid`.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+     * Cách làm:
+     * 1. Nhận và giữ những thông tin hoặc phần hỗ trợ được nơi gọi cung cấp.
+     * 2. Chuẩn bị trạng thái ban đầu để các lần xử lý sau dùng chung.
      */
     public function __construct(?string $binary = null, ?string $stateDir = null)
     {
@@ -73,13 +38,7 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Cho biết máy hiện tại có sẵn công cụ GitHub CLI (`gh`) để sử dụng hay không.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: `true` nếu đã tìm thấy tệp thực thi `gh`, ngược lại `false`.
-     * Gọi đến đâu: Không gọi hàm ngoài.
-     * Cách hoạt động:
-     *   - Kiểm tra thuộc tính `$this->binary !== null`.
+     * Làm gì: Cho biết máy hiện tại có sẵn công cụ GitHub CLI (gh) để sử dụng hay không.
      */
     public function isAvailable(): bool
     {
@@ -87,13 +46,7 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Trả về đường dẫn đầy đủ của tệp thực thi `gh` đã tìm thấy (nếu có).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Chuỗi đường dẫn tuyệt đối tới `gh`, hoặc `null` nếu không tìm thấy.
-     * Gọi đến đâu: Không gọi hàm ngoài.
-     * Cách hoạt động:
-     *   - Trả thẳng thuộc tính `$this->binary`.
+     * Làm gì: Đưa ra kết quả đường dẫn đầy đủ của tệp thực thi gh đã tìm thấy (nếu có).
      */
     public function binaryPath(): ?string
     {
@@ -101,17 +54,13 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Khởi chạy `gh auth login --web` ở chế độ chạy nền và đọc mã xác nhận 1 lần (`XXXX-XXXX`) để hiển thị lên giao diện web.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Mảng gồm `userCode` (mã 8 ký tự có gạch nối), `verificationUri`, `expiresIn` (900 giây), `interval` (5 giây).
-     * Gọi đến đâu: `$this->cancelPending()`, `$this->clearAuthConfig()`, `$this->ensureDirs()`,
-     *   `$this->spawnWindows()` / `$this->spawnUnix()`, `$this->isLoginProcessRunning()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Kiểm tra máy có `gh` không (không thì báo lỗi 501), dừng phiên đăng nhập cũ, xóa `hosts.yml` cũ và đảm bảo thư mục cấu hình tồn tại.
-     *   - Bước 2: Khởi chạy tiến trình `gh auth login --web` chạy nền theo đúng hệ điều hành (Windows hay Unix).
-     *   - Bước 3: Lặp tối đa 8 giây (mỗi 0.1 giây đọc tệp log một lần) để bắt mã dạng `XXXX-XXXX` và đường dẫn `https://github.com/login/device`.
-     *   - Bước 4: Nếu quá 8 giây hoặc tiến trình tắt sớm mà không có mã -> hủy tiến trình và ném lỗi 502 kèm nội dung log; ngược lại trả mã cho giao diện.
+     * Làm gì: Bắt đầu đăng nhập GitHub bằng chương trình gh và lấy mã xác nhận.
+     * Cách làm:
+     * 1. Kiểm tra có gh, chuẩn bị nơi lưu riêng và dọn lần đăng nhập cũ.
+     * 2. Chạy đăng nhập ở nền theo hệ điều hành đang.
+     * 3. Đọc mã xác nhận để giao diện hướng dẫn người dùng mở trình duyệt.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @return array{userCode: string, verificationUri: string, expiresIn: int, interval: int}
      */
@@ -169,16 +118,13 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Kiểm tra quá trình `gh auth login --web` đang chạy nền đã hoàn tất xác nhận trên trình duyệt hay chưa.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: `['status' => 'pending']` nếu vẫn đang chờ, hoặc `['status' => 'authorized', 'user' => ...]` nếu đã đăng nhập xong.
-     * Gọi đến đâu: `$this->hasHostsToken()`, `$this->fetchAuthenticatedUser()`, `$this->cleanupLoginArtifacts()`, `$this->isLoginProcessRunning()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Kiểm tra tệp `hosts.yml` đã chứa `oauth_token:` chưa; nếu có rồi thì gọi `fetchAuthenticatedUser()`, dọn tệp log/pid và báo `authorized`.
-     *   - Bước 2: Nếu chưa có token nhưng tiến trình `gh` vẫn đang chạy -> trả về `pending`.
-     *   - Bước 3: Nếu tiến trình đã dừng, kiểm tra lại `hasHostsToken()` lần cuối (tránh tình huống vừa ghi xong tệp ngay khoảnh khắc tiến trình thoát).
-     *   - Bước 4: Nếu vẫn chưa có token, đọc log tạm để phân biệt lỗi người dùng từ chối (403), mã hết hạn (410), hoặc dừng bất thường (400).
+     * Làm gì: Kiểm tra lần đăng nhập bằng gh đã hoàn tất chưa.
+     * Cách làm:
+     * 1. Kiểm tra chương trình gh và thông tin của lần đăng nhập đang chờ.
+     * 2. Đọc dấu hiệu đăng nhập xong hoặc xem tiến trình còn chạy không.
+     * 3. Báo đang chờ, thành công hoặc lỗi phù hợp với trạng thái tìm được.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @return array{status: 'pending'}|array{status: 'authorized', user: array{login: string, name: string, email: ?string, avatarUrl: string, profileUrl: string}}
      */
@@ -221,14 +167,11 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Dừng cưỡng bức tiến trình `gh auth login --web` đang chạy nền (nếu có) và dọn sạch tệp log/PID tạm.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Không trả về giá trị (dừng tiến trình và xóa tệp tạm).
-     * Gọi đến đâu: `$this->readPid()`, `taskkill` (Windows) / `posix_kill` hoặc `kill -TERM` (Unix), `$this->cleanupLoginArtifacts()`.
-     * Cách hoạt động:
-     *   - Bước 1: Đọc mã tiến trình (PID) từ tệp tạm; nếu hợp lệ thì gửi tín hiệu dừng tương ứng với hệ điều hành (Windows dùng `taskkill /T /F`, Unix dùng `SIGTERM`).
-     *   - Bước 2: Xóa tệp log và tệp PID tạm.
+     * Làm gì: Dừng lần đăng nhập bằng gh đang chờ.
+     * Cách làm:
+     * 1. Đọc số hiệu tiến trình đăng nhập đã ghi nhớ.
+     * 2. Dừng tiến trình còn tồn tại theo cách của hệ điều hành.
+     * 3. Dọn các tệp tạm của lần đăng nhập.
      */
     public function cancelPending(): void
     {
@@ -248,15 +191,11 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Đăng xuất hoàn toàn khỏi phiên GitHub CLI cô lập của ứng dụng và xóa tệp cấu hình `hosts.yml`.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Không trả về giá trị.
-     * Gọi đến đâu: `$this->cancelPending()`, `$this->hasHostsToken()`, `$this->runGh(['auth', 'logout', ...])`, `$this->clearAuthConfig()`.
-     * Cách hoạt động:
-     *   - Bước 1: Dừng tiến trình đăng nhập nền nếu còn.
-     *   - Bước 2: Nếu máy có `gh` và đang có token trong `hosts.yml` thì chạy `gh auth logout --hostname github.com`.
-     *   - Bước 3: Xóa hẳn tệp `hosts.yml` trong thư mục cấu hình riêng của ứng dụng.
+     * Làm gì: Xóa lần đăng nhập gh riêng của ứng dụng.
+     * Cách làm:
+     * 1. Hủy quá trình đăng nhập còn đang chờ.
+     * 2. Nếu đã có tài khoản thì nhờ gh đăng xuất.
+     * 3. Xóa thông tin đăng nhập còn giữ trong thư mục riêng.
      */
     public function logout(): void
     {
@@ -268,15 +207,13 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Lấy thông tin hồ sơ người dùng đang đăng nhập qua `gh api user` (và tự thử lấy thêm email chính nếu email công khai trống).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Mảng hồ sơ gồm `login`, `name`, `email`, `avatarUrl`, `profileUrl` (không chứa token).
-     * Gọi đến đâu: `$this->runGh(['api', 'user'])`, `$this->tryFetchPrimaryEmail()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Chạy lệnh `gh api user` và kiểm tra mã thoát (khác 0 -> lỗi 502).
-     *   - Bước 2: Giải mã JSON, kiểm tra có `login`; nếu `email` trống thì gọi thêm `tryFetchPrimaryEmail()`.
-     *   - Bước 3: Chuẩn hóa và trả về mảng thông tin tài khoản.
+     * Làm gì: Đọc hồ sơ tài khoản đang đăng nhập bằng gh.
+     * Cách làm:
+     * 1. Nhờ gh đọc thông tin tài khoản và kiểm tra kết quả.
+     * 2. Lấy các thông tin cần hiển thị.
+     * 3. Thử bổ sung email chính nếu email công khai đang để trống.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @return array{login: string, name: string, email: ?string, avatarUrl: string, profileUrl: string}
      */
@@ -308,14 +245,13 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Lấy danh sách repository của tài khoản và repository cộng tác/tổ chức thông qua `gh api`.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$perPage` (số repo tối đa, tự kẹp trong `[1, 100]`, mặc định 100).
-     *   - Đầu ra: Danh sách các mảng bản ghi repo thô từ GitHub API.
-     * Gọi đến đâu: `$this->runGh(['api', 'user/repos?...'])`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Chạy `gh api user/repos?affiliation=...&sort=updated&direction=desc&per_page=<limit>`.
-     *   - Bước 2: Nếu thất bại hoặc JSON trả về không phải danh sách hợp lệ thì ném lỗi 502; ngược lại lọc giữ các mục là mảng và trả về.
+     * Làm gì: Nhờ gh liệt kê các kho mà tài khoản có thể xem.
+     * Cách làm:
+     * 1. Kiểm tra số lượng kho cần đọc.
+     * 2. Nhờ gh đọc danh sách kho của tài khoản và các kho được cấp quyền.
+     * 3. Chỉ dùng danh sách dữ liệu hợp lệ.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @return list<array<string, mixed>>
      */
@@ -336,15 +272,13 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Gọi một endpoint GET bất kỳ trên GitHub REST API thông qua lệnh `gh api <endpoint>` và giải mã JSON.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$endpoint` (đường dẫn API, ví dụ `repos/owner/repo/branches`).
-     *   - Đầu ra: Mảng JSON đã giải mã.
-     * Gọi đến đâu: `$this->runGh(['api', $cleanEndpoint])`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Cắt dấu `/` đầu và chạy `gh api`.
-     *   - Bước 2: Nếu lệnh lỗi, kiểm tra `stderr` để nhận diện lỗi 404 (Not Found), 401 (Bad credentials) hay lỗi chung (502).
-     *   - Bước 3: Giải mã JSON sang mảng và trả về.
+     * Làm gì: Nhờ gh đọc dữ liệu tại một địa chỉ GitHub.
+     * Cách làm:
+     * 1. Bỏ dấu đầu địa chỉ không cần thiết.
+     * 2. Chạy yêu cầu đọc bằng gh và kiểm tra kết quả.
+     * 3. Đọc dữ liệu nhận được hoặc báo lỗi khi không thể.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @return array<mixed>
      */
@@ -372,14 +306,11 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Đọc OAuth token nội bộ từ phiên GitHub CLI (`gh auth token`) để backend phục vụ `git clone`, `git push`, tạo repo hoặc tải ZIP (tuyệt đối không trả ra frontend).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Chuỗi OAuth token thật, hoặc `null` nếu không có `gh` / chưa đăng nhập.
-     * Gọi đến đâu: `$this->runGh(['auth', 'token', '--hostname', 'github.com'])`.
-     * Cách hoạt động:
-     *   - Bước 1: Nếu không có `gh` thì trả `null`.
-     *   - Bước 2: Chạy `gh auth token --hostname github.com`; nếu thành công và không rỗng thì trả về chuỗi token.
+     * Làm gì: Đọc mã truy cập từ gh để phần máy chủ dùng nội bộ.
+     * Cách làm:
+     * 1. Nếu không có gh thì không có mã để đọc.
+     * 2. Nhờ gh đưa mã của tài khoản đang dùng và kiểm tra kết quả.
+     * 3. Giữ mã ở phần xử lý trên máy, không gửi mã bí mật ra giao diện.
      */
     public function readAuthToken(): ?string
     {
@@ -396,14 +327,12 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Tải dữ liệu nhị phân thô (ví dụ tệp nén zipball của một nhánh) qua `gh api`.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$endpoint` (ví dụ `repos/owner/repo/zipball/main`).
-     *   - Đầu ra: Chuỗi byte nhị phân nhận từ `stdout` của lệnh `gh`.
-     * Gọi đến đâu: `$this->runGh(['api', $cleanEndpoint])`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Chạy `gh api <endpoint>`.
-     *   - Bước 2: Nếu lệnh lỗi thì phân loại lỗi 404 / 401 / 502; nếu nội dung rỗng thì báo lỗi 502; ngược lại trả nguyên chuỗi byte.
+     * Làm gì: Nhờ gh tải nội dung tệp nguyên vẹn.
+     * Cách làm:
+     * 1. Chuẩn bị địa chỉ GitHub cần đọc.
+     * 2. Chạy lệnh tải, kiểm tra thành công và giữ nguyên nội dung nhận được.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      */
     public function apiGetRaw(string $endpoint): string
     {
@@ -427,13 +356,10 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Thử lấy email chính đã xác minh từ `gh api user/emails` khi email công khai của tài khoản bị ẩn.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Chuỗi email chính đã xác minh, hoặc email xác minh đầu tiên, hoặc `null` nếu không lấy được.
-     * Gọi đến đâu: `$this->runGh(['api', 'user/emails'])`.
-     * Cách hoạt động:
-     *   - Gọi `gh api user/emails`, duyệt mảng kết quả để chọn email có cả `primary` và `verified` (dự phòng email `verified` đầu tiên).
+     * Làm gì: Nhờ gh tìm email chính đã được xác nhận.
+     * Cách làm:
+     * 1. Đọc danh sách email mà tài khoản được phép xem.
+     * 2. Chọn email chính đã xác nhận hoặc để trống nếu không lấy được.
      */
     private function tryFetchPrimaryEmail(): ?string
     {
@@ -463,15 +389,11 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Khởi chạy `gh auth login --web` ở chế độ chạy nền trên hệ điều hành Linux / macOS.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Không trả về giá trị (tạo tiến trình nền, ghi log ra `$this->logFile` và PID ra `$this->pidFile`).
-     * Gọi đến đâu: `self::noopBrowser()`, `escapeshellarg()`, `exec()`, `chmod()`.
-     * Cách hoạt động:
-     *   - Bước 1: Dùng `GH_CONFIG_DIR` riêng và đặt `GH_BROWSER`/`BROWSER` thành lệnh rỗng (`/bin/true`) để `gh` không tự mở cửa sổ trình duyệt phía máy chủ.
-     *   - Bước 2: Gửi phím Enter (`printf '\n'`) tự động xác nhận bước "Press Enter to open github.com", chạy `gh auth login ... --insecure-storage` (lưu `hosts.yml` trực tiếp để không kẹt keyring), chuyển hướng output ra `$this->logFile` và ghi PID (`$!`) ra `$this->pidFile`.
-     *   - Bước 3: Đặt quyền tệp log là `0600` để đảm bảo riêng tư.
+     * Làm gì: Chạy đăng nhập gh ở nền trên Linux hoặc macOS.
+     * Cách làm:
+     * 1. Chuẩn bị đường dẫn và nơi ghi kết quả riêng.
+     * 2. Chạy gh ở nền, chặn việc tự mở trình duyệt ngoài ý người.
+     * 3. Ghi số hiệu tiến trình để có thể theo dõi hoặc hủy sau đó.
      */
     private function spawnUnix(): void
     {
@@ -496,14 +418,11 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Khởi chạy `gh auth login --web` ở chế độ chạy nền trên hệ điều hành Windows.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Không trả về giá trị (tạo tiến trình `cmd /C ...`, ghi log ra `$this->logFile` và PID ra `$this->pidFile`).
-     * Gọi đến đâu: `$this->ghEnv()`, `proc_open()`, `proc_get_status()`, `file_put_contents()`.
-     * Cách hoạt động:
-     *   - Bước 1: Gửi `echo.` vào `gh auth login --web ... --insecure-storage`, chuyển hướng stdout/stderr ra `$this->logFile`.
-     *   - Bước 2: Mở tiến trình qua `proc_open()` với môi trường cô lập `$this->ghEnv()`, đóng pipe đầu vào ngay để không treo, rồi lưu PID của tiến trình xuống `$this->pidFile`.
+     * Làm gì: Chạy đăng nhập gh ở nền trên Windows.
+     * Cách làm:
+     * 1. Chuẩn bị môi trường và lệnh chạy với đường dẫn an toàn.
+     * 2. Khởi động gh ở nền và ghi kết quả vào nơi riêng.
+     * 3. Giữ số hiệu tiến trình để theo dõi hoặc hủy khi cần.
      */
     private function spawnWindows(): void
     {
@@ -531,15 +450,11 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Chạy đồng bộ một lệnh `gh` với danh sách tham số (không đi qua shell để tránh lỗi tiêm lệnh) và thu về mã thoát, `stdout`, `stderr`.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$args` (danh sách tham số truyền cho `gh`, ví dụ `['api', 'user']`).
-     *   - Đầu ra: Mảng `['exitCode' => int, 'stdout' => string, 'stderr' => string]`.
-     * Gọi đến đâu: `$this->ghEnv()`, `proc_open()`, `stream_get_contents()`, `proc_close()`.
-     * Cách hoạt động:
-     *   - Bước 1: Nếu không có tệp thực thi `gh` thì trả mã 127 ngay.
-     *   - Bước 2: Truyền mảng lệnh trực tiếp vào `proc_open()` cùng môi trường cô lập `$this->ghEnv()`, đóng stdin ngay để `gh` không bao giờ chờ nhập tay.
-     *   - Bước 3: Đọc toàn bộ `stdout` và `stderr`, đóng các pipe và lấy mã thoát qua `proc_close()`.
+     * Làm gì: Chạy một lệnh gh và thu kết quả.
+     * Cách làm:
+     * 1. Nếu không tìm thấy gh thì báo không thể chạy.
+     * 2. Chạy trực tiếp với danh sách thông tin đưa vào, không ghép thành lệnh tùy ý.
+     * 3. Thu nội dung kết quả, chi tiết lỗi và mã kết thúc.
      *
      * @param list<string> $args
      * @return array{exitCode: int, stdout: string, stderr: string}
@@ -571,13 +486,10 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Kiểm tra tiến trình đăng nhập `gh` chạy nền (theo PID đã lưu) hiện có còn sống hay đã kết thúc.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: `true` nếu tiến trình vẫn đang chạy, `false` nếu đã tắt hoặc không có PID.
-     * Gọi đến đâu: `$this->readPid()`, `tasklist` (Windows), `posix_kill($pid, 0)` hoặc `is_dir('/proc/' . $pid)` (Unix).
-     * Cách hoạt động:
-     *   - Đọc PID; trên Windows hỏi `tasklist /FI "PID eq ..."`; trên Unix gửi tín hiệu kiểm tra `0` qua `posix_kill` (hoặc kiểm tra thư mục `/proc/<pid>`).
+     * Làm gì: Xem tiến trình đăng nhập đã ghi nhớ còn hoạt động không.
+     * Cách làm:
+     * 1. Đọc số hiệu tiến trình từ tệp tạm.
+     * 2. Nhờ hệ điều hành kiểm tra đúng tiến trình đó còn tồn tại hay không.
      */
     private function isLoginProcessRunning(): bool
     {
@@ -599,13 +511,10 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Đọc mã số tiến trình (PID) từ tệp tạm `gh-login.pid`.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Số nguyên PID nếu tệp tồn tại và chỉ gồm chữ số; ngược lại trả `null`.
-     * Gọi đến đâu: `is_file()`, `file_get_contents()`, `ctype_digit()`.
-     * Cách hoạt động:
-     *   - Đọc tệp PID, cắt khoảng trắng và xác minh toàn bộ là chữ số trước khi ép kiểu sang `int`.
+     * Làm gì: Đọc số hiệu tiến trình đăng nhập từ tệp tạm.
+     * Cách làm:
+     * 1. Nếu không có tệp thì xem như chưa ghi nhận tiến trình.
+     * 2. Đọc nội dung và chỉ nhận khi đó là một số hợp lệ.
      */
     private function readPid(): ?int
     {
@@ -618,13 +527,10 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Kiểm tra xem `gh` đã hoàn tất đăng nhập và ghi `oauth_token:` vào tệp `hosts.yml` trong thư mục cấu hình cô lập chưa.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: `true` nếu tệp `hosts.yml` tồn tại và chứa chuỗi `'oauth_token:'`, ngược lại `false`.
-     * Gọi đến đâu: `is_file()`, `file_get_contents()`, `str_contains()`.
-     * Cách hoạt động:
-     *   - Đọc nội dung `<configDir>/hosts.yml` và kiểm tra sự xuất hiện của khóa `oauth_token:`.
+     * Làm gì: Kiểm tra gh đã lưu dấu hiệu đăng nhập trong thư mục riêng chưa.
+     * Cách làm:
+     * 1. Tìm tệp chứa thông tin tài khoản của gh.
+     * 2. Đọc tệp và tìm mục mã truy cập để nhận biết đăng nhập đã hoàn tất.
      */
     private function hasHostsToken(): bool
     {
@@ -638,13 +544,7 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Xóa hai tệp tạm sinh ra trong quá trình đăng nhập trình duyệt (`gh-login.log` và `gh-login.pid`).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Không trả về giá trị.
-     * Gọi đến đâu: `unlink()`.
-     * Cách hoạt động:
-     *   - Gọi `@unlink()` lặng lẽ trên cả tệp log và tệp PID.
+     * Làm gì: Xóa hai tệp tạm sinh ra trong quá trình đăng nhập trình duyệt (gh-login.log và gh-login.pid).
      */
     private function cleanupLoginArtifacts(): void
     {
@@ -653,13 +553,7 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Xóa tệp lưu chứng thực `hosts.yml` của GitHub CLI trong thư mục riêng của ứng dụng.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Không trả về giá trị.
-     * Gọi đến đâu: `unlink()`.
-     * Cách hoạt động:
-     *   - Xóa `<configDir>/hosts.yml` để đảm bảo bắt đầu phiên mới sạch sẽ hoặc đăng xuất triệt để.
+     * Làm gì: Xóa tệp lưu chứng thực hosts.yml của GitHub CLI trong thư mục riêng của ứng dụng.
      */
     private function clearAuthConfig(): void
     {
@@ -667,13 +561,10 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Đảm bảo thư mục cấu hình cô lập cho `gh` đã tồn tại và có quyền truy cập riêng tư `0700` trên Unix.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Không trả về giá trị.
-     * Gọi đến đâu: `is_dir()`, `mkdir()`, `chmod()`.
-     * Cách hoạt động:
-     *   - Tạo đệ quy `$this->configDir` nếu chưa có và đặt quyền `0700` cho cả thư mục cha lẫn thư mục `gh` trên Linux/macOS.
+     * Làm gì: Chuẩn bị thư mục giữ đăng nhập riêng của ứng dụng.
+     * Cách làm:
+     * 1. Tạo thư mục nếu chưa tồn tại.
+     * 2. Giới hạn quyền truy cập để tài khoản khác trên máy không đọc được thông tin bí mật.
      */
     private function ensureDirs(): void
     {
@@ -687,14 +578,11 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Xây dựng bảng biến môi trường riêng cho mọi lệnh `gh` để cô lập cấu hình, tắt hỏi tương tác và ngăn tự mở trình duyệt.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Mảng biến môi trường `array<string, string>` truyền vào `proc_open()`.
-     * Gọi đến đâu: `getenv()`, `self::noopBrowser()`.
-     * Cách hoạt động:
-     *   - Bước 1: Sao chép các biến môi trường hiện có của hệ thống.
-     *   - Bước 2: Ghi đè `GH_CONFIG_DIR` trỏ vào thư mục riêng của ứng dụng, đặt `GH_BROWSER`/`BROWSER` thành lệnh rỗng và bật `GH_PROMPT_DISABLED=1`.
+     * Làm gì: Chuẩn bị môi trường chạy gh tách khỏi các chương trình khác.
+     * Cách làm:
+     * 1. Giữ các thông tin môi trường cần thiết của máy.
+     * 2. Chọn nơi lưu cấu hình riêng và tắt các câu hỏi tương tác.
+     * 3. Ngăn gh tự mở trình duyệt để người dùng điều khiển việc đăng nhập từ giao diện.
      *
      * @return array<string, string>
      */
@@ -711,13 +599,10 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Trả về một lệnh "không làm gì cả" dùng làm trình duyệt giả (`GH_BROWSER`) để ngăn `gh` tự bật tab trình duyệt trên máy chạy backend.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: `'cmd /c exit 0'` trên Windows, hoặc `'/bin/true'` / `'true'` trên Linux/macOS.
-     * Gọi đến đâu: `is_executable()`.
-     * Cách hoạt động:
-     *   - Chọn lệnh thoát ngay với mã 0 tùy theo hệ điều hành hiện tại.
+     * Làm gì: Chọn một lệnh rỗng để ngăn gh tự mở trình duyệt.
+     * Cách làm:
+     * 1. Xem hệ điều hành đang.
+     * 2. Chọn lệnh chỉ kết thúc thành công mà không mở trang nào.
      */
     private static function noopBrowser(): string
     {
@@ -729,14 +614,10 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Tự động tìm tệp thực thi GitHub CLI (`gh`) trong biến `PATH` của hệ thống hoặc bản đi kèm qua biến `GIT_GUI_BUNDLED_GH`.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có (đọc biến môi trường `PATH` và `GIT_GUI_BUNDLED_GH`).
-     *   - Đầu ra: Đường dẫn tệp thực thi `gh` hợp lệ đầu tiên tìm thấy, hoặc `null` nếu máy chưa cài.
-     * Gọi đến đâu: `getenv()`, `is_file()`, `is_executable()`.
-     * Cách hoạt động:
-     *   - Bước 1: Tách `PATH` thành từng thư mục và dò các tên tệp hợp lệ (`gh.exe`/`gh.cmd`/`gh` trên Windows, `gh` trên Unix).
-     *   - Bước 2: Nếu không thấy trong `PATH`, kiểm tra tiếp đường dẫn tệp `gh` đóng gói kèm ứng dụng qua biến `GIT_GUI_BUNDLED_GH`.
+     * Làm gì: Tìm chương trình gh dùng được trên máy.
+     * Cách làm:
+     * 1. Thử tên chương trình phù hợp trong các thư mục hệ thống đã khai báo.
+     * 2. Ưu tiên bản trên máy, nếu chưa có thì tìm bản đi kèm bộ cài.
      */
     private static function locateBinary(): ?string
     {
@@ -770,13 +651,11 @@ final class GitHubCliClient
     }
 
     /**
-     * Chức năng: Xác định thư mục mặc định lưu trạng thái ứng dụng Git GUI (`<config-dir>/git-gui`) nằm ngoài thư mục repo.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có (đọc biến môi trường `XDG_CONFIG_HOME`, `HOME`, `USERPROFILE`).
-     *   - Đầu ra: Đường dẫn tuyệt đối của thư mục trạng thái mặc định.
-     * Gọi đến đâu: `getenv()`, `sys_get_temp_dir()`.
-     * Cách hoạt động:
-     *   - Ưu tiên `XDG_CONFIG_HOME`, kế đến `HOME/.config` (hoặc `USERPROFILE/.config`), cuối cùng mới dùng thư mục tạm hệ thống, rồi nối thêm `/git-gui`.
+     * Làm gì: Chọn nơi lưu cài đặt của ứng dụng ở ngoài kho Git.
+     * Cách làm:
+     * 1. Ưu tiên thư mục cấu hình do hệ thống cung cấp.
+     * 2. Nếu chưa có thì dùng thư mục cấu hình trong thư mục cá nhân.
+     * 3. Đặt phần lưu của Git GUI vào thư mục riêng để không lẫn với mã nguồn.
      */
     private static function defaultStateDir(): string
     {

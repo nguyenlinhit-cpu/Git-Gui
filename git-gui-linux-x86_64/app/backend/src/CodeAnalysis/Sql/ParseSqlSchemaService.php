@@ -1,35 +1,15 @@
 <?php
+/**
+ * Làm gì: Đọc tệp SQL để nhận biết bảng dữ liệu, cột và mối liên hệ giữa các bảng.
+ * Dùng đến:
+ * - backend/src/CodeAnalysis/Sql/SqlParserUtils.php: đọc từng phần câu lệnh SQL mà không nhầm dấu ngăn cách nằm trong ngoặc hoặc chuỗi chữ.
+ * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * File này là "kiến trúc sư đọc bản vẽ cơ sở dữ liệu (.sql)".
- * Khi dự án có các file `.sql` (hỗ trợ cả MySQL lẫn PostgreSQL), file này sẽ
- * đọc từng câu lệnh SQL để dựng nên sơ đồ quan hệ thực thể (ERD) ngay trên bản
- * đồ mã nguồn:
- *   - Tìm toàn bộ bảng (`CREATE TABLE`), cột, kiểu dữ liệu, khóa chính (`PRIMARY KEY`),
- *     và khóa ngoại (`FOREIGN KEY ... REFERENCES ...`).
- *   - Cập nhật thêm cột hoặc khóa ngoại từ các câu lệnh sửa bảng (`ALTER TABLE`).
- *   - Tìm các `CREATE VIEW` (khung nhìn ảo) cùng danh sách bảng nguồn của nó,
- *     và các lệnh đổ dữ liệu mẫu (`INSERT` / `UPDATE` seed data).
- *   - Sau khi đọc hết tất cả các file `.sql`, nối toàn bộ đường quan hệ khóa
- *     ngoại (`db-fk`) và quan hệ view (`db-view`) giữa các bảng với nhau.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: `AnalyzeCodebaseService::analyze()` trước khi chạy `LinkSqlQueriesService`.
- * - Gọi tới:
- *   + `SqlParserUtils`: Gỡ comment SQL, đoán loại SQL (MySQL/PostgreSQL), cắt ngoặc cân bằng, tách dấu phẩy cấp cao nhất, làm sạch tên định danh và kiểm tra cột trùng.
- *   + `PathUtils::lineAt()`: Tính số dòng cho từng câu lệnh DDL/khóa ngoại.
- *   + Callback `$ensureDbTableNode` và `$addDepRef` (từ `GraphBuilder`): Tạo nút bảng/view và nối cạnh vào đồ thị.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * Bước 1: Lọc tất cả file ngôn ngữ `'sql'`, gỡ comment SQL và nhận diện loại hệ quản trị CSDL (`MySQL`/`PostgreSQL`/`SQL`).
- * Bước 2: Chạy lần lượt 3 bộ phân tích: `CREATE TABLE`, `ALTER TABLE`, và `CREATE VIEW` + seed `INSERT`/`UPDATE`. Trong quá trình đó, các khóa ngoại và phụ thuộc view được gom tạm vào hàng đợi `$pendingFks` và `$pendingViewDeps`.
- * Bước 3: Gọi `wireRelations()` ở lượt cuối cùng (sau khi mọi bảng từ mọi file `.sql` đã được đăng ký đủ) để gắn khóa ngoại, đánh dấu cờ `isPk`/`fk` lên từng cột và nối cạnh `db-fk` / `db-view` giữa các bảng.
- * ============================================================================
- */
+
 
 namespace App\CodeAnalysis\Sql;
 
@@ -39,21 +19,13 @@ use App\CodeAnalysis\Paths\PathUtils;
 final class ParseSqlSchemaService
 {
     /**
-     * Chức năng: Quét toàn bộ các file `.sql` trong dự án để tạo nút bảng/view, trích xuất danh sách cột, khóa chính, khóa ngoại và nối quan hệ giữa chúng trên đồ thị.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào:
-     *   + $files: Danh sách file đã chuẩn hóa.
-     *   + &$dbTableMap: Bản đồ bảng DB (truyền tham chiếu để điền thêm cột, PK, FK).
-     *   + $ensureDbTableNode: Callback tạo mới/cập nhật nút bảng DB trong `GraphBuilder`.
-     *   + $addDepRef: Callback thêm cạnh nối vào `GraphBuilder`.
-     * - Đầu ra: Không trả về giá trị; cập nhật trực tiếp `$dbTableMap` và đẩy cạnh qua `$addDepRef`.
-     * Gọi đến đâu:
-     * - SqlParserUtils::stripSqlComments(), SqlParserUtils::detectSqlDialect(),
-     * - $this->parseCreateTables(), $this->parseAlterTables(), $this->parseViewsAndSeedDml(), $this->wireRelations().
-     * Cách hoạt động:
-     * - Bước 1: Tạo hai mảng tạm `$pendingFks` và `$pendingViewDeps` để hoãn việc nối quan hệ đến sau khi đã đọc xong tất cả file `.sql` (vì bảng được tham chiếu có thể nằm ở file `.sql` đọc sau).
-     * - Bước 2: Với mỗi file có `lang === 'sql'` và có nội dung, xóa comment SQL, nhận diện dialect rồi lần lượt phân tích `CREATE TABLE`, `ALTER TABLE`, `CREATE VIEW` và dữ liệu mẫu.
-     * - Bước 3: Gọi `wireRelations()` để nối toàn bộ khóa ngoại và phụ thuộc view đã thu thập.
+     * Làm gì: Đọc tệp SQL để tạo các bảng dữ liệu và quan hệ trong sơ đồ.
+     * Cách làm:
+     * 1. Chọn các tệp mô tả dữ liệu và bỏ phần chú thích.
+     * 2. Đọc lệnh tạo bảng, thêm cột, tạo bảng xem và dữ liệu mẫu.
+     * 3. Sau khi đọc đủ tệp, nối quan hệ giữa các bảng.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Sql/SqlParserUtils.php: đọc từng phần câu lệnh SQL mà không nhầm dấu ngăn cách nằm trong ngoặc hoặc chuỗi chữ.
      *
      * @param list<array{path: string, content: string, lang: string}> $files
      * @param array<string, array<string, mixed>> $dbTableMap
@@ -83,15 +55,14 @@ final class ParseSqlSchemaService
     }
 
     /**
-     * Chức năng: Tìm toàn bộ các câu lệnh `CREATE [TEMP/TEMPORARY] TABLE [IF NOT EXISTS] ten_bang (` trong một file SQL, tạo nút bảng, nối file `.sql` tới bảng đó và giao phần thân `(...)` cho `parseCreateTableBody()` phân tích chi tiết.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $text (nội dung SQL sạch comment), $dialect, $sqlPath, $sqlId, &$dbTableMap, $ensureDbTableNode, $addDepRef, &$pendingFks.
-     * - Đầu ra: Không trả về giá trị; cập nhật bảng vào `$dbTableMap`, thêm cạnh `'sql-ddl'` và dồn khóa ngoại vào `$pendingFks`.
-     * Gọi đến đâu: $ensureDbTableNode, $addDepRef, PathUtils::lineAt(), $this->parseCreateTableBody().
-     * Cách hoạt động:
-     * - Bước 1: Dùng regex tìm mọi phần mở đầu `CREATE TABLE ten_bang (`.
-     * - Bước 2: Tạo nút bảng bằng `$ensureDbTableNode` với `dbKind = 'TABLE'` và nối cạnh `'sql-ddl'` (`CREATE TABLE ...`) từ file `.sql` sang bảng.
-     * - Bước 3: Tính đúng vị trí dấu `(` mở thân bảng rồi gọi `parseCreateTableBody()` để bóc từng cột, khóa chính và khóa ngoại bên trong.
+     * Làm gì: Tìm bảng được tạo trong một tệp mô tả dữ liệu.
+     * Cách làm:
+     * 1. Nhận biết lệnh tạo bảng và tên bảng.
+     * 2. Tìm đúng phần nội dung bên trong ngoặc.
+     * 3. Tạo điểm đại diện cho bảng và đọc tiếp cột, khóa của bảng.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Sql/SqlParserUtils.php: đọc từng phần câu lệnh SQL mà không nhầm dấu ngăn cách nằm trong ngoặc hoặc chuỗi chữ.
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      *
      * @param array<string, array<string, mixed>> $dbTableMap
      * @param list<array<string, mixed>> $pendingFks
@@ -130,18 +101,14 @@ final class ParseSqlSchemaService
     }
 
     /**
-     * Chức năng: Bóc tách phần thân bên trong cặp ngoặc `(...)` của lệnh `CREATE TABLE` để lấy danh sách cột (tên + kiểu dữ liệu), khóa chính (`PRIMARY KEY` cấp bảng lẫn nội dòng), và khóa ngoại (`FOREIGN KEY` cấp bảng lẫn `REFERENCES` nội dòng).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: &$tbl (mảng nút bảng cần điền cột/PK), $text (toàn bộ nội dung SQL), $openParen (vị trí dấu `(`), $sqlPath (đường dẫn file `.sql`), &$pendingFks (hàng đợi khóa ngoại).
-     * - Đầu ra: Không trả về giá trị; ghi trực tiếp vào `$tbl['columns']`, `$tbl['primaryKeys']` và `$pendingFks`.
-     * Gọi đến đâu: SqlParserUtils::extractBalancedParens(), SqlParserUtils::splitTopLevelCommas(), PathUtils::lineAt(), SqlParserUtils::cleanSqlIdent(), SqlParserUtils::hasColumn().
-     * Cách hoạt động:
-     * - Bước 1: Dùng `extractBalancedParens()` lấy đúng phần ruột giữa `(` và `)` của bảng, sau đó dùng `splitTopLevelCommas()` tách từng mục khai báo theo dấu phẩy ngoài cùng (không cắt nhầm dấu phẩy trong `DECIMAL(10, 2)`).
-     * - Bước 2: Với từng mục:
-     *   + Nếu là ràng buộc `PRIMARY KEY (...)` cấp bảng -> thêm từng tên cột vào `$tbl['primaryKeys']`.
-     *   + Nếu là ràng buộc `FOREIGN KEY (...) REFERENCES ...` cấp bảng -> lưu vào `$pendingFks`.
-     *   + Nếu là ràng buộc khác (`CONSTRAINT`, `UNIQUE`, `CHECK`, `KEY`, `INDEX`...) -> bỏ qua.
-     *   + Còn lại coi là khai báo cột (`ten_cot kieu_du_lieu ...`): tách tên cột và phần kiểu dữ liệu sạch (bỏ `NOT NULL`, `DEFAULT`...), kiểm tra `PRIMARY KEY` nội dòng và `REFERENCES` nội dòng rồi thêm cột nếu chưa có.
+     * Làm gì: Đọc các cột và khóa nằm trong lệnh tạo bảng.
+     * Cách làm:
+     * 1. Chia phần nội dung theo dấu ngăn ở ngoài cùng, không cắt nhầm đoạn nằm trong ngoặc.
+     * 2. Nhận biết tên, kiểu cột và cột dùng làm khóa chính.
+     * 3. Ghi các mối liên hệ tới bảng khác để nối sau khi đọc xong.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Sql/SqlParserUtils.php: đọc từng phần câu lệnh SQL mà không nhầm dấu ngăn cách nằm trong ngoặc hoặc chuỗi chữ.
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      *
      * @param array<string, mixed> $tbl
      * @param list<array<string, mixed>> $pendingFks
@@ -231,16 +198,15 @@ final class ParseSqlSchemaService
     }
 
     /**
-     * Chức năng: Phân tích các câu lệnh `ALTER TABLE` (rất hay gặp trong file migration hoặc dump PostgreSQL/MySQL) để ghi nhận thêm khóa ngoại và các cột được bổ sung qua `ADD [COLUMN]`.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $text, $dialect, $sqlPath, $sqlId, &$dbTableMap, $ensureDbTableNode, $addDepRef, &$pendingFks.
-     * - Đầu ra: Không trả về giá trị; thêm cạnh `'sql-ddl'` (`ALTER`), bổ sung cột mới vào bảng và dồn khóa ngoại vào `$pendingFks`.
-     * Gọi đến đâu: $ensureDbTableNode, PathUtils::lineAt(), $addDepRef, SqlParserUtils::cleanSqlIdent(), SqlParserUtils::hasColumn().
-     * Cách hoạt động:
-     * - Bước 1: Bắt mọi câu lệnh `ALTER TABLE [ONLY] ten_bang ... ;`.
-     * - Bước 2: Đảm bảo nút bảng tồn tại và nối cạnh `'sql-ddl'` (`ALTER TABLE ...`) từ file `.sql` sang bảng.
-     * - Bước 3: Quét các mệnh đề `FOREIGN KEY (...) REFERENCES ...` trong thân `ALTER TABLE` để đưa vào `$pendingFks`.
-     * - Bước 4: Quét các mệnh đề `ADD [COLUMN] [IF NOT EXISTS] ten_cot kieu_du_lieu` (loại bỏ các từ khóa như `ADD CONSTRAINT`/`ADD PRIMARY`/`ADD INDEX`), kiểm tra `REFERENCES` nội dòng và thêm cột vào bảng nếu chưa tồn tại.
+     * Làm gì: Phân tích các câu lệnh ALTER TABLE (rất hay gặp trong tệp migration hoặc dump PostgreSQL/MySQL) để ghi nhận thêm khóa ngoại và các cột được bổ sung qua ADD [COLUMN].
+     * Cách làm:
+     * 1. Bắt mọi câu lệnh ALTER TABLE [ONLY] ten_bang...;.
+     * 2. Đảm bảo nút bảng tồn tại và nối cạnh 'sql-ddl' (ALTER TABLE...) từ tệp.sql sang bảng.
+     * 3. Quét các mệnh đề FOREIGN KEY (...) REFERENCES... trong thân ALTER TABLE để đưa vào thông tin cần.
+     * 4. Quét các mệnh đề ADD [COLUMN] [IF NOT EXISTS] ten_cot kieu_du_lieu (loại bỏ các từ khóa như ADD CONSTRAINT/ADD PRIMARY/ADD INDEX), kiểm tra REFERENCES nội dòng và thêm cột vào bảng nếu chưa tồn tại.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Sql/SqlParserUtils.php: đọc từng phần câu lệnh SQL mà không nhầm dấu ngăn cách nằm trong ngoặc hoặc chuỗi chữ.
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      *
      * @param array<string, array<string, mixed>> $dbTableMap
      * @param list<array<string, mixed>> $pendingFks
@@ -327,14 +293,14 @@ final class ParseSqlSchemaService
     }
 
     /**
-     * Chức năng: Phân tích câu lệnh `CREATE [OR REPLACE] VIEW ... AS ...` (tạo nút View và gom các bảng được View truy vấn) cùng các câu lệnh nạp dữ liệu mẫu (`INSERT INTO` / `UPDATE`) trong file `.sql`.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $text, $dialect, $sqlPath, $sqlId, &$dbTableMap, $ensureDbTableNode, $addDepRef, &$pendingViewDeps.
-     * - Đầu ra: Không trả về giá trị; tạo nút View, nối cạnh `'sql-ddl'` và dồn danh sách bảng phụ thuộc vào `$pendingViewDeps`.
-     * Gọi đến đâu: $ensureDbTableNode, PathUtils::lineAt(), $addDepRef, SqlParserUtils::cleanSqlIdent().
-     * Cách hoạt động:
-     * - Bước 1: Quét mọi `CREATE [OR REPLACE] VIEW ten_view AS ... ;` -> tạo nút `dbKind = 'VIEW'`, nối cạnh `'sql-ddl'` từ file `.sql` sang View, rồi tìm tất cả tên bảng sau `FROM`/`JOIN` trong định nghĩa View để đưa vào `$pendingViewDeps`.
-     * - Bước 2: Quét các lệnh `INSERT INTO` / `UPDATE` trong file `.sql` (dùng mảng `$seenSeed` để mỗi cặp thao tác + bảng chỉ ghi nhận 1 lần tránh nhiễu nếu file seed có hàng trăm dòng INSERT), chỉ nối nếu bảng đã tồn tại trong `$dbTableMap`.
+     * Làm gì: Đọc các bảng xem và phần dữ liệu mẫu trong tệp SQL.
+     * Cách làm:
+     * 1. Tìm lệnh tạo bảng xem hoặc thao tác với dữ liệu mẫu.
+     * 2. Nhận biết bảng đích và các bảng được dùng đến.
+     * 3. Ghi liên hệ để sơ đồ cho biết dữ liệu đi qua những bảng nào.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Sql/SqlParserUtils.php: đọc từng phần câu lệnh SQL mà không nhầm dấu ngăn cách nằm trong ngoặc hoặc chuỗi chữ.
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      *
      * @param array<string, array<string, mixed>> $dbTableMap
      * @param list<array<string, mixed>> $pendingViewDeps
@@ -406,19 +372,11 @@ final class ParseSqlSchemaService
     }
 
     /**
-     * Chức năng: Hoàn tất việc nối dây quan hệ giữa các bảng/view cơ sở dữ liệu sau khi toàn bộ file `.sql` đã được đọc: lưu danh sách khóa ngoại vào bảng nguồn, đồng bộ cờ `isPk`/`fk` lên từng cột và thêm các cạnh `'db-fk'` và `'db-view'` vào đồ thị.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $pendingFks (danh sách khóa ngoại chờ nối), $pendingViewDeps (danh sách phụ thuộc view chờ nối), &$dbTableMap, $ensureDbTableNode, $addDepRef.
-     * - Đầu ra: Không trả về giá trị; cập nhật metadata khóa ngoại trên `$dbTableMap` và tạo cạnh qua `$addDepRef`.
-     * Gọi đến đâu: $ensureDbTableNode, $addDepRef.
-     * Cách hoạt động:
-     * - Bước 1: Duyệt `$pendingFks`:
-     *   + Nếu bảng đích chưa tồn tại trong `$dbTableMap` (ví dụ bảng ngoài schema hiện tại) thì tự tạo nút bảng đích qua `$ensureDbTableNode`.
-     *   + Bỏ qua quan hệ tự trỏ vào chính bảng đó.
-     *   + Thêm khóa ngoại vào `$dbTableMap[$srcKey]['foreignKeys']` nếu chưa bị trùng.
-     *   + Đồng bộ lại thuộc tính `isPk` (dựa trên `primaryKeys` cấp bảng) và `fk` lên từng cột tương ứng trong mảng `columns`.
-     *   + Gọi `$addDepRef()` nối cạnh `'db-fk'` từ bảng nguồn sang bảng đích kèm nhãn dạng `repo_id → repositories.repo_id`.
-     * - Bước 2: Duyệt `$pendingViewDeps`: nếu cả nút View lẫn bảng đích đều tồn tại và khác nhau, gọi `$addDepRef()` nối cạnh `'db-view'` từ View sang bảng nguồn.
+     * Làm gì: Nối quan hệ giữa các bảng sau khi đã đọc hết tệp dữ liệu.
+     * Cách làm:
+     * 1. Đọc những quan hệ đã ghi nhận trong các bước trước.
+     * 2. Gắn cột nguồn với bảng hoặc cột được tham chiếu.
+     * 3. Thêm các đường nối giữa bảng gốc và bảng xem vào sơ đồ.
      *
      * @param list<array<string, mixed>> $pendingFks
      * @param list<array<string, mixed>> $pendingViewDeps

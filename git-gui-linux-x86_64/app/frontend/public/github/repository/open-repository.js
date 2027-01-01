@@ -1,5 +1,43 @@
+/**
+ * Làm gì: Đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * Dùng đến:
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/github/branches/manage-branches.js: hiển thị danh sách nhánh và xử lý thao tác tạo, gộp, đổi tên hoặc xóa nhánh GitHub.
+ * - frontend/public/github/collaborators/manage-collaborators.js: hiển thị người cộng tác, lời mời và các thao tác quản lý quyền trong kho GitHub.
+ * - frontend/public/github/discovery/find-github.js: gợi ý kho và tài khoản GitHub khi tìm kiếm, đồng thời mở đúng kết quả được chọn.
+ * - frontend/public/github/forks/create-fork.js: hướng dẫn tạo bản sao kho GitHub của người khác và mở kho mới khi đã sẵn sàng.
+ * - frontend/public/github/history/read-history.js: hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * - frontend/public/github/issues/issue-view.js: quản lý danh sách công việc GitHub và chuyển giữa màn hình danh sách, chỉnh sửa và chi tiết.
+ * - frontend/public/github/push/push-commits.js: cho người dùng xem trước, chọn tệp và theo dõi việc gửi bản lưu lên GitHub.
+ * - frontend/public/github/repository/download-repository.js: mở menu tải kho GitHub về máy và thông báo kết quả tải.
+ * - frontend/public/github/repository/render-files.js: vẽ đường dẫn, danh sách tệp và các thông tin ngắn trong trang xem kho GitHub.
+ * - frontend/public/github/repository/repository-documents.js: hiển thị bài giới thiệu và giấy phép của kho GitHub, chỉ tải nội dung khi cần xem.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Repository/RepositoryController.php: nhận yêu cầu xem kho GitHub và đọc một tệp trong kho đó.
+ */
 'use strict';
 
+/**
+ * Làm gì: Mở một kho GitHub tại nhánh và thư mục được chọn.
+ * Cách làm:
+ * 1. Đóng các màn hình con cũ, ghi nhận lượt mở mới và hiện trạng thái đang đọc.
+ * 2. Đọc kho, nhánh, tệp và các thông tin đi kèm từ phần xử lý.
+ * 3. Nếu lượt mở còn hiệu lực thì cập nhật trang cùng quyền thao tác; nếu lỗi thì hiện thông báo.
+ * Dùng đến:
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/github/branches/manage-branches.js: hiển thị danh sách nhánh và xử lý thao tác tạo, gộp, đổi tên hoặc xóa nhánh GitHub.
+ * - frontend/public/github/collaborators/manage-collaborators.js: hiển thị người cộng tác, lời mời và các thao tác quản lý quyền trong kho GitHub.
+ * - frontend/public/github/discovery/find-github.js: gợi ý kho và tài khoản GitHub khi tìm kiếm, đồng thời mở đúng kết quả được chọn.
+ * - frontend/public/github/forks/create-fork.js: hướng dẫn tạo bản sao kho GitHub của người khác và mở kho mới khi đã sẵn sàng.
+ * - frontend/public/github/history/read-history.js: hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * - frontend/public/github/issues/issue-view.js: quản lý danh sách công việc GitHub và chuyển giữa màn hình danh sách, chỉnh sửa và chi tiết.
+ * - frontend/public/github/push/push-commits.js: cho người dùng xem trước, chọn tệp và theo dõi việc gửi bản lưu lên GitHub.
+ * - frontend/public/github/repository/download-repository.js: mở menu tải kho GitHub về máy và thông báo kết quả tải.
+ * - frontend/public/github/repository/render-files.js: vẽ đường dẫn, danh sách tệp và các thông tin ngắn trong trang xem kho GitHub.
+ * - frontend/public/github/repository/repository-documents.js: hiển thị bài giới thiệu và giấy phép của kho GitHub, chỉ tải nội dung khi cần xem.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Repository/RepositoryController.php: nhận yêu cầu xem kho GitHub và đọc một tệp trong kho đó.
+ */
 async function openGitHubRepo(owner, repo, ref = null, path = '') {
     if (typeof resetGitHubFork === 'function') resetGitHubFork();
     if (typeof syncGitHubRepoActions === 'function') syncGitHubRepoActions(null);

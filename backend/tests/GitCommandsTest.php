@@ -62,6 +62,27 @@ final class GitCommandsTest extends TestCase
         $restore->run('repo', $hash);
     }
 
+    public function testRestoreRepoRecoversDeletedFileIntoExplorer(): void
+    {
+        $repo = $this->makeRepo();
+        $this->write($repo, 'keep.txt', "keep\n");
+        $this->write($repo, 'deleted.txt', "restored content\n");
+        (new StageChanges($repo))->run([], true);
+        $hash = (new CreateCommit($repo))->run('with deleted file')->hash;
+
+        $repo->runOrFail(['rm', 'deleted.txt']);
+        $this->write($repo, 'later.txt', "later\n");
+        (new StageChanges($repo))->run([], true);
+        (new CreateCommit($repo))->run('remove file and add later');
+
+        $explorer = new BrowseRepositoryFiles($repo);
+        self::assertEqualsCanonicalizing(['keep.txt', 'later.txt'], $explorer->run()['files']);
+
+        (new RestoreRepositoryFiles($repo))->run('repo', $hash);
+        self::assertEqualsCanonicalizing(['keep.txt', 'deleted.txt'], $explorer->run()['files']);
+        self::assertSame("restored content\n", $explorer->run('deleted.txt')['code']);
+    }
+
     public function testRestoreSelectedFilesChecksEveryPathBeforeWriting(): void
     {
         $repo = $this->makeRepo();

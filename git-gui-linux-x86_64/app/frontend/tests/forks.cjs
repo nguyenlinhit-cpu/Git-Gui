@@ -24,22 +24,27 @@ const context=vm.createContext({$,URLSearchParams,console,
         reads.push(url);
         if(url.startsWith('/api/github/fork-options?')){if(pendingOptions)await new Promise(resolve=>pendingOptions.resolve=resolve);if(failOptions)throw Error('Options failed');return structuredClone(options);}
         if(url.startsWith('/api/github/forks/status?')){if(pendingStatus)await new Promise(resolve=>pendingStatus.resolve=resolve);if(failStatus)throw Error('Status failed');return {repository:structuredClone(target),ready};}
-        if(url.startsWith('/api/github/repo?')){const query=new URLSearchParams(url.split('?')[1]);return {repository:{owner:query.get('owner'),name:query.get('repo'),isOwner:query.get('owner')==='viewer',canFork:query.get('owner')!=='viewer'},branch:'main',branches:['main'],entries:[],contributors:[],languages:[]};}
+        if(url.startsWith('/api/github/repo?')){const query=new URLSearchParams(url.split('?')[1]);return {repository:{owner:query.get('owner'),name:query.get('repo'),canPush:query.get('owner')==='collaborator',isOwner:query.get('owner')==='viewer',canFork:query.get('owner')!=='viewer'},branch:'main',branches:['main'],entries:[],contributors:[],languages:[]};}
         throw Error('Unexpected request: '+url);
     }
 });
 const run=code=>vm.runInContext(code,context);const ev={preventDefault(){}};
-run(fs.readFileSync('frontend/public/github/manage-github.js','utf8'));
+run(require('./helpers/read-github-workspace.cjs')());
 run(fs.readFileSync('frontend/public/github/forks/create-fork.js','utf8'));
 const foreign=()=>run("ghAuthenticated=true;ghActiveRepo={owner:'source',repo:'project',branch:'main',isOwner:false,canFork:true};syncGitHubRepoActions(ghActiveRepo)");
 (async()=>{
     foreign();
     for(const id of ['github-push-btn','github-branch-btn','github-manage-wrap'])assert.equal($(id).hidden,true);
     assert.equal($('github-issue-btn').disabled,false);assert.equal($('github-fork-btn').hidden,false);
-    run('syncGitHubRepoActions({...ghActiveRepo,isOwner:true})');
+    run('syncGitHubRepoActions({...ghActiveRepo,isOwner:true,canPush:true})');
     for(const id of ['github-push-btn','github-branch-btn','github-manage-wrap'])assert.equal($(id).hidden,false);
     assert.equal($('github-fork-btn').hidden,true);
+    run('syncGitHubRepoActions({...ghActiveRepo,canPush:true})');
+    assert.equal($('github-push-btn').hidden,false);
+    assert.equal($('github-branch-btn').hidden,true);assert.equal($('github-manage-wrap').hidden,true);
     run('syncGitHubRepoActions(null)');assert.equal($('github-fork-btn').hidden,true);assert.equal($('github-issue-btn').disabled,true);
+    await run("openGitHubRepo('collaborator','shared')");
+    assert.equal(run('ghActiveRepo.canPush'),true);assert.equal(run('ghActiveRepo.isOwner'),false);assert.equal($('github-push-btn').hidden,false);
     foreign();failOptions=true;await $('github-fork-btn').click();assert.match($('gh-fork-error').textContent,/Options failed/);assert.equal($('gh-fork-submit').disabled,true);
     failOptions=false;await $('gh-fork-options-retry').click();assert.equal($('gh-fork-owner').children.length,2);assert.equal($('gh-fork-default-only').checked,true);assert.equal($('gh-fork-description').value,'<script>unsafe</script>');
     $('gh-fork-name').value='copy';$('gh-fork-description').value='Changed';failCreate=true;

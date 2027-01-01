@@ -1,34 +1,14 @@
+/**
+ * Làm gì: Hiển thị lựa chọn và gửi yêu cầu tạo kho GitHub mới.
+ * Dùng đến:
+ * - frontend/public/github/repositories/list-repositories.js: hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Repositories/RepositoriesController.php: nhận yêu cầu liệt kê hoặc tạo kho GitHub cùng các lựa chọn cần thiết.
+ */
 'use strict';
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (create-repository.js)
- * ============================================================================
- * - Điều khiển màn hình "Tạo repository mới" trực tiếp trên tài khoản GitHub
- *   của người dùng (nhập tên repo, mô tả, chọn công khai/riêng tư, thêm tệp
- *   README, chọn mẫu `.gitignore`, giấy phép License và chuẩn hàm băm).
- * - Hình dung đơn giản: Giống như bấm nút "New repository" trên trang web
- *   GitHub, nhưng thực hiện ngay bên trong ứng dụng Git GUI.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Gắn sự kiện lên nút `#github-create-repo` và biểu mẫu `#gh-create-form`
- *   trong giao diện GitHub.
- * - Gọi API backend:
- *   + `GET /api/github/repo-options` để tải danh sách mẫu `.gitignore` và giấy phép (license).
- *   + `POST /api/github/create` để gửi yêu cầu tạo kho lưu trữ mới lên GitHub.
- * - Gọi các hàm điều hướng/trạng thái từ `manage-github.js` và dùng chung:
- *   `showGitHubReposList()`, `loadGitHubRepos()`, `openGitHubRepo()`, `api()`,
- *   `$()`, `showMsg()`, `hideMsg()`, `setStatus()`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Người dùng bấm nút "Tạo repository" -> mở bảng tạo repo, hiển thị tên tài
- *    khoản chủ sở hữu + ảnh đại diện, đồng thời tải sẵn danh sách mẫu `.gitignore`
- *    và giấy phép (chỉ tải 1 lần và nhớ lại để lần sau mở nhanh hơn).
- * 2. Khi gõ mô tả, bộ đếm ký tự tự cập nhật theo chuẩn Unicode (`Array.from`).
- * 3. Khi bấm nút tạo, gửi dữ liệu lên `/api/github/create`, xóa trắng form, tải
- *    lại danh sách repo và mở thẳng vào chi tiết repository vừa tạo.
- * ============================================================================
- */
+
 
 // Cờ đánh dấu danh sách mẫu .gitignore/license đã tải xong hay chưa (tránh gọi API lặp lại).
 let ghCreateOptionsLoaded = false;
@@ -38,17 +18,15 @@ let ghCreateOptionsLoading = false;
 let ghCreateSubmitting = false;
 
 /**
- * Chức năng: Tải danh sách mẫu tệp `.gitignore` và mẫu giấy phép (License) từ GitHub để điền vào hai ô chọn trong form tạo repository.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: Không có tham số.
- *   - Đầu ra: Promise hoàn tất sau khi điền xong `<option>` vào `#gh-create-gitignore` và `#gh-create-license` (hoặc hiện thông báo lỗi kèm nút thử lại).
- * Gọi đến đâu: Gọi API `GET /api/github/repo-options` thông qua `api()`, thao tác DOM qua `$()`.
- * Cách hoạt động:
- *   - Bước 1: Nếu đã tải xong hoặc đang tải thì dừng ngay để tránh gọi thừa.
- *   - Bước 2: Bật cờ đang tải, hiển thị dòng trạng thái "Đang tải mẫu…", ẩn nút thử lại và tạm khóa hai ô chọn.
- *   - Bước 3: Gọi `/api/github/repo-options`, thêm từng mẫu `.gitignore` và từng giấy phép vào hai thẻ `<select>`, đánh dấu đã tải thành công.
- *   - Bước 4: Nếu lỗi mạng/API, hiển thị thông báo vẫn cho phép tạo repo không cần mẫu và hiện nút "Thử lại".
- *   - Bước 5: Ở khối `finally`, tắt cờ đang tải và chỉ mở khóa hai ô chọn nếu đã tải thành công.
+ * Làm gì: Tải danh sách mẫu tệp.gitignore và mẫu giấy phép (License) từ GitHub để điền vào hai ô chọn trong form tạo kho.
+ * Cách làm:
+ * 1. Nếu đã tải xong hoặc đang tải thì dừng ngay để tránh gọi thừa.
+ * 2. Bật cờ đang tải, hiển thị dòng trạng thái "Đang tải mẫu…", ẩn nút thử lại và tạm khóa hai ô chọn.
+ * 3. Gọi /api/github/repo-options, thêm từng mẫu.gitignore và từng giấy phép vào hai thẻ <select>, đánh dấu đã tải thành công.
+ * 4. Ở khối finally, tắt cờ đang tải và chỉ mở khóa hai ô chọn nếu đã tải thành công.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Repositories/RepositoriesController.php: nhận yêu cầu liệt kê hoặc tạo kho GitHub cùng các lựa chọn cần thiết.
  */
 async function loadGitHubCreateOptions() {
     if (ghCreateOptionsLoaded || ghCreateOptionsLoading) return;

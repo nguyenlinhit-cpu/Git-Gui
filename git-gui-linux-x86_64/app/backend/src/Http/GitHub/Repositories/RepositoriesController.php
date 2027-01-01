@@ -1,4 +1,14 @@
 <?php
+/**
+ * Làm gì: Nhận yêu cầu liệt kê hoặc tạo kho GitHub cùng các lựa chọn cần thiết.
+ * Dùng đến:
+ * - backend/src/GitHub/Repository/ListGitHubRepositories.php: lấy danh sách kho mà tài khoản GitHub đang đăng nhập có thể xem.
+ * - backend/src/GitHub/Repository/CreateGitHubRepository.php: tạo kho GitHub mới với mô tả, quyền xem và các tệp mẫu được chọn.
+ * - backend/src/GitHub/Repository/GetGitHubRepositoryOptions.php: đọc các mẫu bỏ qua tệp và giấy phép mà GitHub cho phép chọn khi tạo kho.
+ * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+ * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
+ */
+
 
 declare(strict_types=1);
 
@@ -15,6 +25,17 @@ final class RepositoriesController extends EndpointController
         '/api/github/repo-options' => 'githubRepoOptions',
     ];
 
+    /**
+     * Làm gì: Nhận yêu cầu liệt kê các kho GitHub có thể xem.
+     * Cách làm:
+     * 1. Kiểm tra cách gửi yêu cầu và đọc thông tin người dùng cung cấp.
+     * 2. Nhờ phần xử lý tương ứng liệt kê các kho GitHub có thể xem.
+     * 3. Đưa kết quả cho phần gửi phản hồi, hoặc báo lỗi khi không làm được.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/ListGitHubRepositories.php: lấy danh sách kho mà tài khoản GitHub đang đăng nhập có thể xem.
+     * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+     * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
+     */
     public function githubRepos(): array
     {
         $this->context->request->requireMethod('GET');
@@ -23,6 +44,17 @@ final class RepositoriesController extends EndpointController
         return ['repos' => $service->run()];
     }
 
+    /**
+     * Làm gì: Nhận yêu cầu tạo kho GitHub mới.
+     * Cách làm:
+     * 1. Kiểm tra cách gửi yêu cầu và đọc thông tin người dùng cung cấp.
+     * 2. Nhờ phần xử lý tương ứng tạo kho GitHub mới.
+     * 3. Đưa kết quả cho phần gửi phản hồi, hoặc báo lỗi khi không làm được.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/CreateGitHubRepository.php: tạo kho GitHub mới với mô tả, quyền xem và các tệp mẫu được chọn.
+     * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+     * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
+     */
     public function githubCreate(): array
     {
         $this->context->request->requireMethod('POST');
@@ -37,6 +69,9 @@ final class RepositoriesController extends EndpointController
         )];
     }
 
+    /**
+     * Làm gì: Nhận yêu cầu xem các tệp mẫu khi tạo kho GitHub.
+     */
     public function githubRepoOptions(): array
     {
         $this->context->request->requireMethod('GET');

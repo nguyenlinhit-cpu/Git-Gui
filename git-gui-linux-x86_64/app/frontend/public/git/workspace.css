@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Định dạng cây tệp, danh sách thay đổi, lịch sử và phần xem mã nguồn Git.
+ */
 /* --- 5. Cây thư mục Explorer, danh sách tệp thay đổi (Changes) và khung viết Commit --- */
     .tree-list, .file-list, .log-list { list-style: none; margin: 0; padding: 0; }
     .tree-btn, .file-row {

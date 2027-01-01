@@ -1,49 +1,27 @@
+/**
+ * Làm gì: Mở chi tiết một bản lưu GitHub cùng thông tin người tạo và các tệp thay đổi.
+ * Dùng đến:
+ * - frontend/public/github/history/commit-checks.js: đọc và hiển thị kết quả kiểm tra tự động của các bản lưu GitHub.
+ * - frontend/public/github/history/commit-files.js: hiển thị cây tệp, nội dung thay đổi và kết quả tìm chữ trong một bản lưu GitHub.
+ * - frontend/public/github/history/read-history.js: hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/github/repository/read-file.js: đọc và hiển thị nội dung một tệp ở đúng nhánh hoặc bản lưu GitHub được chọn.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/History/HistoryController.php: nhận yêu cầu xem lịch sử, chi tiết bản lưu và kết quả kiểm tra trên GitHub.
+ */
 'use strict';
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (history/commit-detail.js)
- * ============================================================================
- * - Điều khiển trang "Chi tiết một Commit" trên GitHub: hiển thị thông tin tác
- *   giả, thời gian, chữ ký Verified, thông điệp commit đầy đủ, nhánh, các commit
- *   cha (parents — bấm vào để nhảy tới commit cha), thống kê số dòng thêm/xóa
- *   cùng thanh biểu đồ tỷ lệ 8 ô, phân trang danh sách tệp thay đổi và nút
- *   "Browse files" để xem toàn bộ mã nguồn đúng tại thời điểm commit đó.
- * - Hình dung đơn giản: Khi bạn bấm vào một dòng commit trong danh sách lịch sử,
- *   file này mở ra trang xem cận cảnh commit đó (giống trang `/commit/<sha>`
- *   trên GitHub) và phối hợp với `commit-files.js` để hiển thị cây tệp + diff.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `history/read-history.js` (`openGitHubHistoryCommit(sha)`) và
- *   `history/commit-files.js` (`updateGitHubCommitSummary()`, `browseGitHubCommitFiles()`).
- * - Gọi hàm từ các file lịch sử khác: `historyAvatar()`, `historyRelativeTime()`,
- *   `copyGitHubHistoryText()` (từ `read-history.js`); `observeGitHubHistoryChecks()`,
- *   `openGitHubHistoryChecks()` (từ `commit-checks.js`); `appendGitHubCommitFile()`,
- *   `applyGitHubCommitFileFilters()` (từ `commit-files.js`).
- * - Gọi hàm từ `manage-github.js`: `openGitHubRepo()`, `openGitHubFile()`.
- * - Gọi API backend `GET /api/github/commit?owner=...&repo=...&sha=...&page=...`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. `openGitHubHistoryCommit(sha)` dọn trắng khung chi tiết, tạo đối tượng
- *    `context.detail`, ẩn danh sách commit và hiện `#gh-history-detail-pane`.
- * 2. `loadGitHubHistoryCommit()` tải từng trang tệp thay đổi của commit (GitHub
- *    phân trang nếu commit sửa rất nhiều tệp), vẽ thông tin tổng quan qua
- *    `renderGitHubCommitMetadata()` và nạp từng tệp sang `commit-files.js`.
- * 3. `browseGitHubCommitFiles()` cho phép mở cả thư mục hoặc 1 tệp cụ thể tại
- *    đúng commit này (nếu tệp đã bị xóa trong commit, tự lùi sang commit cha).
- * ============================================================================
- */
+
 
 /**
- * Chức năng: Hiển thị phần đầu thông tin tổng quan của commit (tiêu đề SHA rút gọn, tác giả, thời gian tương đối, huy hiệu Verified, nhánh, nội dung commit đầy đủ và nút nhảy tới các commit cha).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `context` (`ghHistoryContext`), `detail` (`context.detail`), `data` (phản hồi từ `/api/github/commit`).
- *   - Đầu ra: Lưu `commit`, `parents`, `stats` vào `detail` và điền thông tin vào các phần tử tiêu đề chi tiết commit.
- * Gọi đến đâu: Gọi `historyAvatar()`, `historyRelativeTime()`, `openGitHubHistoryCommit()` (khi bấm vào SHA cha) và `$()`.
- * Cách hoạt động:
- *   - Bước 1: Lưu metadata vào `detail`, hiển thị tiêu đề `Commit <7 ký tự SHA>`, ảnh đại diện, tên tác giả và thời gian.
- *   - Bước 2: Ẩn/hiện huy hiệu Verified, hiển thị tên nhánh và toàn văn thông điệp commit.
- *   - Bước 3: Nếu có danh sách `parents`, tạo nút bấm cho từng commit cha để người dùng xem ngược lịch sử; cuối cùng bật nút "Browse files".
+ * Làm gì: Hiển thị phần đầu thông tin tổng quan của bản lưu (tiêu đề Mã nhận diện bản lưu rút gọn, tác giả, thời gian tương đối, huy hiệu Verified, nhánh, nội dung bản lưu đầy đủ và nút nhảy tới các bản lưu cha).
+ * Cách làm:
+ * 1. Lưu thông tin đi kèm vào detail, hiển thị tiêu đề Bản lưu <7 ký tự Mã nhận diện bản lưu>, ảnh đại diện, tên tác giả và thời gian.
+ * 2. Ẩn/hiện huy hiệu Verified, hiển thị tên nhánh và toàn văn thông điệp bản lưu.
+ * 3. Nếu có danh sách parents, tạo nút bấm cho từng bản lưu cha để người dùng xem ngược lịch sử; cuối cùng bật nút "Browse danh sách tệp".
+ * Dùng đến:
+ * - frontend/public/github/history/read-history.js: hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function renderGitHubCommitMetadata(context,detail,data) {
     const commit=data.commit;detail.commit=commit;detail.parents=data.parents;detail.stats=data.stats;
@@ -67,13 +45,12 @@ function renderGitHubCommitMetadata(context,detail,data) {
 }
 
 /**
- * Chức năng: Cập nhật thanh thống kê commit (số tệp đã thay đổi, tổng số dòng thêm `+` / xóa `−`, biểu đồ tỷ lệ 8 ô xanh-đỏ và biểu ngữ nhắc khi có diff lớn bị thu gọn hoặc chưa tải hết trang).
- * Đầu vào / Đầu ra: Không nhận tham số; đọc `ghHistoryContext.detail` và cập nhật `#gh-history-detail-count`, `#gh-history-detail-stats`, `#gh-history-detail-meter`, `#gh-history-detail-notice`.
- * Gọi đến đâu: Thao tác DOM qua `$()` và `document.createElement()`.
- * Cách hoạt động:
- *   - Bước 1: Đếm số tệp đã tải trong `detail.fileMap`; tính tổng dòng thêm/xóa từ `detail.stats` (hoặc cộng dồn từng tệp đã tải nếu thiếu).
- *   - Bước 2: Vẽ thanh tỷ lệ gồm 8 ô vuông nhỏ chia theo tỷ lệ dòng thêm (xanh) / dòng xóa (đỏ).
- *   - Bước 3: Nếu còn trang tệp chưa tải hoặc có tệp diff lớn đang thu gọn / không có patch, hiển thị khung lưu ý (trừ khi người dùng đã bấm đóng nó).
+ * Làm gì: Cập nhật phần tóm tắt các tệp trong bản lưu.
+ * Cách làm:
+ * 1. Đếm tệp cùng các dòng thêm, xóa từ dữ liệu hiện tại.
+ * 2. Hiện số liệu và thông tin về dữ liệu chưa được tải hết nếu có.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function updateGitHubCommitSummary() {
     const detail=ghHistoryContext?.detail;if(!detail)return;
@@ -92,14 +69,14 @@ function updateGitHubCommitSummary() {
 }
 
 /**
- * Chức năng: Tải trang tiếp theo các tệp thay đổi của commit hiện tại từ `/api/github/commit`, vẽ metadata, chèn từng tệp vào danh sách diff và áp dụng bộ lọc.
- * Đầu vào / Đầu ra: Không nhận tham số; trả về Promise hoàn tất sau khi cập nhật `detail.fileMap`, `detail.page`, `detail.hasNext` và các chỉ báo trạng thái.
- * Gọi đến đâu: Gọi API `GET /api/github/commit` qua `api()`, gọi `renderGitHubCommitMetadata()`, `appendGitHubCommitFile()`, `applyGitHubCommitFileFilters()`, `updateGitHubCommitSummary()`, `hideMsg()`, `showMsg()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu không có `detail` hoặc đang tải (`detail.busy`); lưu `seq = context.detailSeq` để chống ghi đè khi người dùng chuyển commit khác.
- *   - Bước 2: Gọi `/api/github/commit` cho trang `detail.page + 1`.
- *   - Bước 3: Kiểm tra kết quả còn khớp phiên `seq` và trang chi tiết vẫn đang mở; vẽ metadata, thêm từng tệp qua `appendGitHubCommitFile()`, tăng số trang, lọc lại tệp và cập nhật thống kê.
- *   - Bước 4: Ẩn/hiện nút "Load more files" theo `data.hasNext` và ghi chú nếu chạm giới hạn 3.000 tệp của GitHub; nếu lỗi thì hiện thông báo lỗi kèm nút thử lại.
+ * Làm gì: Tải chi tiết và các tệp thay đổi của một bản lưu GitHub.
+ * Cách làm:
+ * 1. Gửi yêu cầu với mã bản lưu và đợt tệp cần đọc.
+ * 2. Bỏ phản hồi cũ rồi bổ sung thông tin, các tệp và trạng thái tải thêm.
+ * Dùng đến:
+ * - frontend/public/github/history/commit-files.js: hiển thị cây tệp, nội dung thay đổi và kết quả tìm chữ trong một bản lưu GitHub.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/History/HistoryController.php: nhận yêu cầu xem lịch sử, chi tiết bản lưu và kết quả kiểm tra trên GitHub.
  */
 async function loadGitHubHistoryCommit() {
     const context=ghHistoryContext;const detail=context?.detail;if(!detail||detail.busy)return;
@@ -120,15 +97,13 @@ async function loadGitHubHistoryCommit() {
 }
 
 /**
- * Chức năng: Chuyển từ danh sách lịch sử commit sang màn hình chi tiết của commit `sha`, đặt lại toàn bộ bộ lọc/tìm kiếm/cây tệp và bắt đầu tải dữ liệu commit.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `sha` (mã băm đầy đủ của commit cần xem).
- *   - Đầu ra: Trả về Promise từ `loadGitHubHistoryCommit()`.
- * Gọi đến đâu: Gọi `observeGitHubHistoryChecks()` (từ `commit-checks.js`) và `loadGitHubHistoryCommit()`.
- * Cách hoạt động:
- *   - Bước 1: Tăng `context.detailSeq` để hủy yêu cầu của commit trước, khởi tạo đối tượng `context.detail` mới.
- *   - Bước 2: Ẩn danh sách commit (`#gh-history-list-pane`), hiện trang chi tiết (`#gh-history-detail-pane`), xóa sạch nội dung cũ, đặt lại bộ lọc, ô tìm kiếm, chế độ ngắt dòng và hiện lại cây tệp.
- *   - Bước 3: Gắn theo dõi trạng thái CI checks cho nút `#gh-history-detail-checks`, chuyển focus vào tiêu đề rồi gọi `loadGitHubHistoryCommit()`.
+ * Làm gì: Mở màn hình chi tiết cho bản lưu GitHub được chọn.
+ * Cách làm:
+ * 1. Dọn chi tiết cũ, ghi nhận mã bản lưu và hiện trạng thái tải.
+ * 2. Chuyển màn hình rồi tải đợt chi tiết đầu tiên.
+ * Dùng đến:
+ * - frontend/public/github/history/commit-checks.js: đọc và hiển thị kết quả kiểm tra tự động của các bản lưu GitHub.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function openGitHubHistoryCommit(sha) {
     const context=ghHistoryContext;if(!context)return;
@@ -148,15 +123,14 @@ function openGitHubHistoryCommit(sha) {
 }
 
 /**
- * Chức năng: Mở trình duyệt mã nguồn của repository tại đúng thời điểm của commit đang xem (mở gốc repo hoặc nhảy thẳng tới 1 tệp cụ thể).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `path` (đường dẫn tệp tùy chọn; nếu `null` thì mở thư mục gốc của commit).
- *   - Đầu ra: Promise hoàn tất sau khi mở cây thư mục qua `openGitHubRepo()` và (nếu có `path`) mở nội dung tệp qua `openGitHubFile()`.
- * Gọi đến đâu: Gọi `openGitHubRepo()` và `openGitHubFile()` (từ `manage-github.js`).
- * Cách hoạt động:
- *   - Bước 1: Xác định `ref` cần mở: nếu tệp bị xóa trong commit (`status === 'removed'`), lấy SHA của commit cha đầu tiên (`detail.parents?.[0]`) để đọc phiên bản trước khi xóa; ngược lại lấy `detail.sha`.
- *   - Bước 2: Tính thư mục cha `directory` của `path` rồi gọi `openGitHubRepo(owner, repo, ref, directory)` và ghi nhớ phiên `ghDetailSeq`.
- *   - Bước 3: Sau khi mở xong thư mục, nếu có `path` và người dùng chưa chuyển nơi khác thì mở thẳng tệp bằng `openGitHubFile()`.
+ * Làm gì: Mở trình duyệt mã nguồn của kho tại đúng thời điểm của bản lưu đang xem (mở gốc kho hoặc nhảy thẳng tới 1 tệp cụ thể).
+ * Cách làm:
+ * 1. Xác định nhánh hoặc bản lưu cần mở: nếu tệp bị xóa trong bản lưu (status === 'removed'), lấy Mã nhận diện bản lưu của bản lưu cha đầu tiên (detail.parents?.[0]) để đọc phiên bản trước khi xóa; ngược lại lấy detail.sha.
+ * 2. Tính thư mục cha directory của đường dẫn rồi gọi và ghi nhớ phiên thông tin cần.
+ * 3. Sau khi mở xong thư mục, nếu có đường dẫn và người dùng chưa chuyển nơi khác thì mở thẳng tệp.
+ * Dùng đến:
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/github/repository/read-file.js: đọc và hiển thị nội dung một tệp ở đúng nhánh hoặc bản lưu GitHub được chọn.
  */
 async function browseGitHubCommitFiles(path=null) {
     const context=ghHistoryContext;const detail=context?.detail;if(!detail?.commit)return;

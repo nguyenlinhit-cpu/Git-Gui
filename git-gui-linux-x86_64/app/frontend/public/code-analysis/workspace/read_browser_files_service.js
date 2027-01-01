@@ -1,25 +1,7 @@
 /**
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Dịch vụ đọc toàn bộ cây thư mục và nội dung file ngay trong trình duyệt khi
- *   người dùng kéo-thả thư mục dự án vào cửa sổ (hoặc chọn qua ô chọn thư mục).
- * - Tự động lọc bỏ các thư mục rác/thư viện khổng lồ (`node_modules`, `.git`,
- *   `vendor`, `dist`...) và không đọc nội dung chữ đối với file nhị phân (ảnh,
- *   font, file nén, video...) hoặc file quá lớn (> 512 KB) để tránh treo trình duyệt.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `./main.js` (`readDroppedFolderItems` khi thả thư mục và `isBinaryPath`
- *   khi tạo/đổi tên file trên cây).
- * - Dùng các API Web chuẩn: `DataTransferItem.webkitGetAsEntry`, `FileSystemDirectoryReader`, `File.text()`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. `isBinaryPath`: kiểm tra phần mở rộng của file có nằm trong danh sách nhị phân không.
- * 2. `readBrowserFileList`: đọc danh sách từ `<input type="file" webkitdirectory>` song song bằng `Promise.all`.
- * 3. `readDroppedFolderItems`: duyệt đệ quy từng thư mục/file được kéo-thả (đọc từng lô của
- *    `reader.readEntries` cho đến hết) và đóng gói thành `{ projectName, files, extraFolders }`
- *    gửi thẳng lên API `/api/analysis/analyze`.
- * ==============================================================================
+ * Làm gì: Đọc những tệp hoặc thư mục người dùng chọn và kéo thả vào màn hình sơ đồ.
  */
+
 // Reads local folders picked via <input webkitdirectory> or dropped onto the browser window.
 
 // Danh sách thư mục hệ thống / thư viện phụ thuộc cần bỏ qua để không làm quá tải sơ đồ
@@ -42,10 +24,11 @@ const MAX_FILES = 2000;
 const MAX_BYTES = 512 * 1024;
 
 /**
- * Chức năng: Kiểm tra một đường dẫn file có phải là file nhị phân (không đọc được dạng chữ) hay không.
- * Đầu vào / Đầu ra: nhận `filePath` (chuỗi đường dẫn) -> trả về `true` nếu là file nhị phân, ngược lại `false`.
- * Gọi đến đâu: tra cứu tập hằng `BINARY_EXTS`.
- * Cách hoạt động: tách tên file cuối cùng sau dấu `/`, lấy phần đuôi sau dấu `.` cuối cùng (chữ thường) rồi đối chiếu với `BINARY_EXTS`.
+ * Làm gì: Kiểm tra một đường dẫn tệp có phải là tệp nhị phân (không đọc được dạng chữ) hay không.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Kiểm tra một đường dẫn tệp có phải là tệp nhị phân (không đọc được dạng chữ) hay không.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
  */
 export function isBinaryPath(filePath) {
   const base = filePath.split('/').pop() || '';
@@ -54,15 +37,10 @@ export function isBinaryPath(filePath) {
 }
 
 /**
- * Chức năng: Đọc danh sách file thu được từ ô chọn thư mục của trình duyệt (`<input webkitdirectory>`).
- * Đầu vào / Đầu ra:
- * - Nhận: `fileList` (đối tượng `FileList`).
- * - Trả về: Promise chứa `{ projectName, files, extraFolders: [] }` sẵn sàng gửi lên backend phân tích.
- * Gọi đến đâu: gọi `isBinaryPath` và `File.prototype.text()`.
- * Cách hoạt động:
- * - Bước 1: Lọc bỏ mọi file nằm trong thư mục bị cấm (`IGNORED_DIRS`) và cắt tối đa `MAX_FILES` file.
- * - Bước 2: Đọc song song nội dung văn bản cho các file không phải nhị phân và kích thước <= `MAX_BYTES`.
- * - Bước 3: Lấy tên thư mục gốc từ phần đầu của `webkitRelativePath` làm `projectName`.
+ * Làm gì: Đọc các tệp người dùng chọn thành dữ liệu dự án.
+ * Cách làm:
+ * 1. Lấy đường dẫn tương đối và bỏ qua các mục không phù hợp.
+ * 2. Đọc nội dung các tệp văn bản rồi gom kết quả theo dự án.
  */
 export async function readBrowserFileList(fileList) {
   const valid = Array.from(fileList)
@@ -84,18 +62,10 @@ export async function readBrowserFileList(fileList) {
 }
 
 /**
- * Chức năng: Duyệt đệ quy toàn bộ file và thư mục (kể cả thư mục rỗng) mà người dùng vừa kéo-thả vào trình duyệt.
- * Đầu vào / Đầu ra:
- * - Nhận: `items` (`DataTransferItemList` từ sự kiện `drop`).
- * - Trả về: Promise chứa `{ projectName, files, extraFolders }` gửi cho `analyzeWorkspace`.
- * Gọi đến đâu: gọi `item.webkitGetAsEntry()`, `entry.createReader()`, `entry.file()`, `isBinaryPath`.
- * Cách hoạt động:
- * - Bước 1: Chuyển các `DataTransferItem` sang `FileSystemEntry`; nếu thả đúng 1 thư mục thì lấy tên nó làm `rootName`.
- * - Bước 2: Gọi hàm đệ quy `walk(entry, prefix)`:
- *   + Nếu là thư mục: bỏ qua nếu thuộc `IGNORED_DIRS`, ghi vào `extraFolders`, rồi lặp `reader.readEntries()`
- *     (vì trình duyệt chỉ trả từng lô ~100 mục một lần) cho tới khi lô rỗng.
- *   + Nếu là file: chuẩn hóa đường dẫn tương đối (bỏ tiền tố `rootName/`), đọc text nếu không phải nhị phân và <= 512 KB.
- * - Bước 3: Trả về gói dữ liệu đầy đủ cho backend phân tích.
+ * Làm gì: Đọc thư mục người dùng kéo thả vào trang.
+ * Cách làm:
+ * 1. Duyệt các mục được thả và đọc hết các đợt kết quả của thư mục con.
+ * 2. Bỏ qua tệp không phù hợp, đọc văn bản và gom dữ liệu dự án.
  */
 export async function readDroppedFolderItems(items) {
   const entries = [];
@@ -107,7 +77,12 @@ export async function readDroppedFolderItems(items) {
   const extraFolders = [];
   const rootName = entries.length === 1 && entries[0].isDirectory ? entries[0].name : null;
 
-  // Hàm đệ quy đi sâu vào từng thư mục và thu thập từng file cho đến khi chạm ngưỡng MAX_FILES
+  /**
+   * Làm gì: Đọc lần lượt các phần bên trong thư mục được kéo thả.
+   * Cách làm:
+   * 1. Nếu là tệp thì đọc thông tin và nội dung trong giới hạn cho phép.
+   * 2. Nếu là thư mục thì đọc các nhóm mục bên trong và đi tiếp vào từng phần.
+   */
   async function walk(entry, prefix = '') {
     if (files.length >= MAX_FILES) return;
     if (entry.isDirectory) {
@@ -118,6 +93,9 @@ export async function readDroppedFolderItems(items) {
 
       // FileSystemDirectoryReader.readEntries có thể trả về từng đợt nhỏ, cần lặp cho đến khi rỗng
       const reader = entry.createReader();
+      /**
+       * Làm gì: Đọc nhóm mục tiếp theo trong thư mục người dùng kéo thả.
+       */
       const readBatch = () => new Promise(resolve => reader.readEntries(resolve));
       let batch = await readBatch();
       while (batch.length > 0) {

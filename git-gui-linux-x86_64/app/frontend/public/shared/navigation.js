@@ -1,19 +1,34 @@
+/**
+ * Làm gì: Chuyển các vùng làm việc và tải đúng nội dung khi người dùng đổi mục đang xem.
+ * Dùng đến:
+ * - frontend/public/code-analysis/host.js: mở sơ đồ từ ứng dụng chính và đồng bộ khi người dùng chuyển kho Git.
+ * - frontend/public/git/changes/manage-changes.js: hiển thị thay đổi, chọn tệp chuẩn bị lưu và tạo bản lưu Git theo nội dung người dùng nhập.
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/git/history/compare-changes.js: chọn những phiên bản cần so sánh và tải bảng thay đổi của Git.
+ * - frontend/public/git/history/read-history.js: hiển thị lịch sử bản lưu Git và tải thêm khi người dùng yêu cầu.
+ * - frontend/public/git/repository/open-repository.js: mở kho Git trên máy và đồng bộ thông tin, danh tính cùng các vùng làm việc.
+ * - frontend/public/github/auth/session.js: đồng bộ tài khoản GitHub đang dùng với giao diện và danh sách kho.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 /* --- Tham chiếu các nút chuyển tab và biến quản lý khung Phân tích (Analysis) --- */
 const sideTabBtns = document.querySelectorAll('[data-side-tab]');
 const mainTabBtns = document.querySelectorAll('[data-main-tab]');
 const sidebarEl = document.querySelector('.sidebar');
 const mainTabsBar = document.querySelector('.main-tabs');
 let lastMainTab = 'code';
-/*
- * Chức năng: Chuyển đổi khu vực làm việc theo nút được bấm trên thanh biểu tượng ngoài cùng bên trái
- *            (Explorer, Thay đổi, Lịch sử, Phân tích, GitHub).
- * Đầu vào / Đầu ra: Nhận `name` ('explorer' | 'changes' | 'history' | 'analysis' | 'github'); cập nhật hiển thị sidebar, màn hình chính và tải dữ liệu cần thiết.
- * Gọi đến đâu: Gọi `clearDiffView`, `openAnalysisView`, `loadGitHubStatus`, `switchMainTab`, `loadCommitState`, `loadLog`, `loadExplorerList`, `showMsg`.
- * Cách hoạt động:
- *   Bước 1: Nếu trước đó đang mở tab Diff, dọn giao diện diff và đặt lại tab chính về `'code'`.
- *   Bước 2: Đánh dấu nút đang chọn trên thanh bên trái, ẩn/hiện cột sidebar và đúng panel con (`side-explorer`, `side-changes`, `side-history`, `side-github`).
- *   Bước 3: Nếu chọn `'analysis'` hoặc `'github'`, ẩn thanh tab chính và 3 màn hình code/diff/restore, rồi mở chế độ Phân tích hoặc tải trạng thái GitHub.
- *   Bước 4: Nếu chọn các tab Git cục bộ, hiện lại tab chính trước đó (`lastMainTab`); khi đã mở kho (`repoCwd !== null`) thì tự động tải dữ liệu tương ứng nếu chưa tải.
+/**
+ * Làm gì: Chuyển mục trên thanh bên và tải dữ liệu cần xem.
+ * Cách làm:
+ * 1. Cập nhật nút đang chọn và vùng nội dung hiện ra.
+ * 2. Tải phần tương ứng hoặc đồng bộ màn hình làm việc liên quan.
+ * Dùng đến:
+ * - frontend/public/code-analysis/host.js: mở sơ đồ từ ứng dụng chính và đồng bộ khi người dùng chuyển kho Git.
+ * - frontend/public/git/changes/manage-changes.js: hiển thị thay đổi, chọn tệp chuẩn bị lưu và tạo bản lưu Git theo nội dung người dùng nhập.
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/git/history/compare-changes.js: chọn những phiên bản cần so sánh và tải bảng thay đổi của Git.
+ * - frontend/public/git/history/read-history.js: hiển thị lịch sử bản lưu Git và tải thêm khi người dùng yêu cầu.
+ * - frontend/public/github/auth/session.js: đồng bộ tài khoản GitHub đang dùng với giao diện và danh sách kho.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function switchSideTab(name) {
     if (lastMainTab === 'diff') {
@@ -52,15 +67,15 @@ function switchSideTab(name) {
     if (name === 'explorer' && !explorerLoadedOnce) loadExplorerList().catch((e) => showMsg($('explorer-error'), e.message, true));
 }
 
-/*
- * Chức năng: Chuyển đổi qua lại giữa 3 tab nội dung chính ở khung giữa: Xem mã nguồn (`code`), So sánh (`diff`), và Khôi phục (`restore`).
- * Đầu vào / Đầu ra: Nhận `name` ('code' | 'diff' | 'restore'); cập nhật hiển thị các khung nội dung và tải lịch sử nếu cần.
- * Gọi đến đâu: Gọi `clearDiffView`, `loadLog`, `showMsg`, `$`.
- * Cách hoạt động:
- *   Bước 1: Nếu rời khỏi tab `'diff'`, gọi `clearDiffView()` để xóa dữ liệu so sánh cũ.
- *   Bước 2: Lưu `lastMainTab = name`, bảo đảm sidebar và thanh tab chính đang hiện, đồng thời ẩn màn hình Analysis/GitHub.
- *   Bước 3: Tô sáng đúng nút tab và chỉ hiện 1 trong 3 vùng `#view-code`, `#view-diff`, `#view-restore`.
- *   Bước 4: Nếu mở tab `'restore'` mà lịch sử commit chưa được nạp lần nào, tự động gọi `loadLog(true)` để đổ danh sách commit vào ô chọn.
+/**
+ * Làm gì: Chuyển màn hình làm việc chính.
+ * Cách làm:
+ * 1. Cập nhật mục được chọn và ẩn các màn hình khác.
+ * 2. Đồng bộ nội dung, biểu mẫu hoặc dữ liệu của màn hình vừa mở.
+ * Dùng đến:
+ * - frontend/public/git/history/compare-changes.js: chọn những phiên bản cần so sánh và tải bảng thay đổi của Git.
+ * - frontend/public/git/history/read-history.js: hiển thị lịch sử bản lưu Git và tải thêm khi người dùng yêu cầu.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function switchMainTab(name) {
     if (lastMainTab === 'diff' && name !== 'diff') clearDiffView();

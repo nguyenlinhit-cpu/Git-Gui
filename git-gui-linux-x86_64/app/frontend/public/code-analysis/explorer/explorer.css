@@ -1,24 +1,7 @@
-/*
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Định dạng toàn bộ bảng điều khiển nổi bên trái (`.sidebar`) giống thanh
- *   Explorer của VS Code: ô nhập đường dẫn quét, danh sách chip lọc ngôn ngữ kèm
- *   biểu tượng hình học tương ứng với nút trên Canvas, công tắc hiển thị, chú giải
- *   chiều mũi tên và cây thư mục/file tương tác có ô sửa tên tại chỗ.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được nạp bởi `./index.html`, sử dụng các biến màu/font từ `./base.css`.
- * - Các class `.lang-chip`, `.lang-dot.*`, `.tree-row`, `.tree-children`,
- *   `.tree-inline-input` được sinh động bởi `./main.js` và `./render_explorer_ui.js`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Bố trí hộp `.sidebar` cố định mép trái với hiệu ứng trượt ẩn `.collapsed`.
- * 2. Vẽ các chấm hình học `.lang-dot` (tam giác JS, vuông PHP, thoi HTML, vòng CSS,
- *    trụ DB, lục giác API) bằng CSS thuần khớp với hình vẽ Canvas.
- * 3. Định dạng cây thư mục phân cấp: ẩn nút thao tác `.tree-actions` cho đến khi
- *    rê chuột hoặc chọn dòng đó (`.tree-row:hover` / `.active`).
- * ==============================================================================
+/**
+ * Làm gì: Định dạng bảng cây tệp, tìm kiếm và các nút điều khiển sơ đồ.
  */
+
 /* Left floating VS Code Explorer sidebar, filters, and folder tree */
 
 /* --- Khung bảng Sidebar nổi bên trái và trạng thái thu gọn --- */

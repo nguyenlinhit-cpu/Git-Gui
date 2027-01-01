@@ -1,23 +1,8 @@
 <?php
-/*
- * ============================================================================
- * FILE: frontend/views/github/repositories/create.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Hiển thị biểu mẫu "Tạo repository GitHub mới" mô phỏng bố cục 2 bước quen
- *   thuộc trên github.com: Bước 1 (Tên chủ sở hữu, tên repo, mô tả) và Bước 2
- *   (Chế độ Public/Private, tạo sẵn README, mẫu .gitignore, giấy phép License
- *   và thuật toán băm SHA-1/SHA-256).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng vào `#view-github` trong `frontend/views/shared/workspace.php`.
- *   - Được điều khiển bởi `frontend/public/github/repositories/create-repository.js`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Mặc định ẩn (`hidden`); khi bấm "Tạo repo" ở cột GitHub, form hiện ra và
- *   JavaScript sẽ tự nạp danh sách mẫu `.gitignore` và `license` từ GitHub API.
- * ============================================================================
+/**
+ * Làm gì: Hiển thị biểu mẫu tạo kho GitHub và các lựa chọn ban đầu của kho.
  */
+
 ?>
 <?php /* Panel biểu mẫu tạo kho GitHub mới chia làm 2 bước: General và Configuration */ ?>
 <div id="gh-create-panel" class="gh-create" hidden>

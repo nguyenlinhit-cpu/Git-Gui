@@ -1,4 +1,11 @@
 <?php
+/**
+ * Làm gì: Lưu nội dung người dùng chỉnh sửa vào tệp hợp lệ trong kho Git đang mở.
+ * Dùng đến:
+ * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
+ * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
+ */
+
 
 declare(strict_types=1);
 
@@ -7,20 +14,27 @@ namespace App\Git\RepositoryFiles;
 use App\Git\GitException;
 use App\Git\GitRepository;
 
-/**
- * Lưu nội dung văn bản UTF-8 đã chỉnh sửa vào một tệp hiện có trong phạm vi Explorer của repo Git.
- */
+
 final class SaveRepositoryFile
 {
     public const MAX_BYTES = 524288;
 
+    /**
+     * Làm gì: Ghi nhớ kho Git chứa tệp người dùng sẽ chỉnh sửa.
+     */
     public function __construct(private readonly GitRepository $repository)
     {
     }
 
     /**
-     * Xác thực đường dẫn nằm trong Explorer, không phải symlink, nội dung là UTF-8 không chứa NUL
-     * và không vượt quá 512 KiB trước khi ghi xuống đĩa.
+     * Làm gì: Lưu nội dung mới vào đúng tệp được phép chỉnh sửa.
+     * Cách làm:
+     * 1. Kiểm tra tệp nằm trong kho và nội dung là văn bản hợp lệ, không quá 512 KiB.
+     * 2. Đối chiếu với danh sách tệp Git và từ chối liên kết dẫn sang nơi khác.
+     * 3. Kiểm tra quyền ghi, khóa tệp trong lúc lưu và báo lỗi nếu không ghi đủ nội dung.
+     * Dùng đến:
+     * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
+     * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
      *
      * @return array{file: string, bytes: int}
      */

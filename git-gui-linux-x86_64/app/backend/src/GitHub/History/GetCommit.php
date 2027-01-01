@@ -1,34 +1,16 @@
 <?php
+/**
+ * Làm gì: Đọc nội dung, tệp thay đổi và thông tin chi tiết của một bản lưu GitHub.
+ * Dùng đến:
+ * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
+ * - backend/src/GitHub/History/CommitData.php: kiểm tra mã nhận diện bản lưu và gom thông tin bản lưu GitHub theo một cách thống nhất.
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ */
+
 
 declare(strict_types=1);
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - File này dùng để lấy thông tin chi tiết của MỘT commit cụ thể trên GitHub:
- *   nội dung commit, danh sách commit cha (parents), thống kê số dòng thêm/xóa
- *   và danh sách các tệp đã thay đổi kèm nội dung diff (`patch`).
- * - Giống như việc mở một "hồ sơ chi tiết" của lần lưu code đó để xem chính xác
- *   ai đã sửa tệp nào và sửa những dòng nào.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: controller / router API chi tiết commit khi người dùng nhấp chọn
- *   một commit trong màn hình lịch sử GitHub.
- * - Gọi tới:
- *   + `CommitData::sha()` và `CommitData::normalize()` để kiểm tra và chuẩn hóa commit.
- *   + `App\GitHub\Repository\RepositoryAccess` (`open()`, `get()`) để gọi endpoint
- *     `commits/{sha}?per_page=100&page={page}` trên GitHub.
- *   + `App\GitHub\GitHubException` khi tham số hoặc dữ liệu GitHub không hợp lệ.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Kiểm tra mã `$sha` hợp lệ và số trang tệp `$page` nằm trong giới hạn 1..30
- *    (vì GitHub chỉ trả tối đa 3.000 tệp cho một commit).
- * 2. Gọi API GitHub lấy chi tiết commit tại trang yêu cầu.
- * 3. Chuẩn hóa thông tin commit, danh sách tệp thay đổi (`files`), danh sách commit
- *    cha (`parents`) và thống kê dòng (`stats`).
- * 4. Trả kèm cờ `hasNext` (còn trang sau hay không) và `limited` (đã chạm trần 30 trang).
- * ============================================================================
- */
+
 namespace App\GitHub\History;
 use App\GitHub\GitHubException;
 use App\GitHub\Repository\RepositoryAccess;
@@ -36,49 +18,20 @@ use App\GitHub\Repository\RepositoryAccess;
 final class GetCommit
 {
     /**
-     * Chức năng:
-     * - Khởi tạo đối tượng `GetCommit` với dịch vụ kết nối kho GitHub.
-     *
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: `$access` (tùy chọn, mặc định tạo mới `RepositoryAccess`).
-     * - Đầu ra: Không trả về giá trị (hàm khởi tạo).
-     *
-     * Gọi đến đâu:
-     * - Lưu `App\GitHub\Repository\RepositoryAccess` vào thuộc tính `$this->access`.
-     *
-     * Cách hoạt động:
-     * - Bước 1: Gán đối tượng truy cập API GitHub vào thuộc tính chỉ đọc để hàm `run()` sử dụng.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để đọc nội dung, tệp thay đổi và thông tin chi tiết của một bản lưu GitHub.
      */
     public function __construct(private readonly RepositoryAccess $access = new RepositoryAccess()) {}
 
     /**
-     * Chức năng:
-     * - Tải chi tiết một commit (thông tin tác giả, commit cha, thống kê thêm/xóa và
-     *   danh sách tệp thay đổi theo từng trang 100 tệp).
-     *
-     * Đầu vào / Đầu ra:
-     * - Đầu vào:
-     *   + `$owner`: tên chủ sở hữu kho GitHub.
-     *   + `$repo`: tên kho lưu trữ.
-     *   + `$sha`: mã commit đầy đủ (40 hoặc 64 ký tự hexa).
-     *   + `$page`: số trang danh sách tệp muốn lấy (mặc định `1`, tối đa `30`).
-     * - Đầu ra: Mảng chứa `commit`, `parents`, `stats`, `files`, `hasNext`, `limited`.
-     *   Ném `GitHubException` (400 nếu đầu vào sai, 502 nếu dữ liệu GitHub sai định dạng).
-     *
-     * Gọi đến đâu:
-     * - Gọi `CommitData::sha($sha)` và `CommitData::normalize($data)`.
-     * - Gọi `$this->access->open($owner, $repo)` và `$this->access->get($scope, 'commits/...')`.
-     * - Ném `App\GitHub\GitHubException` khi có lỗi xác thực dữ liệu.
-     *
-     * Cách hoạt động:
-     * - Bước 1: Kiểm tra `$sha` và đảm bảo `$page` nằm trong khoảng 1 đến 30.
-     * - Bước 2: Mở `$scope` và gọi API GitHub lấy commit kèm tối đa 100 tệp của trang `$page`.
-     * - Bước 3: Chuẩn hóa thông tin commit và kiểm tra mã SHA trả về khớp với `$sha` yêu cầu,
-     *   đồng thời `files` phải là một danh sách hợp lệ.
-     * - Bước 4: Biến đổi từng tệp thành cấu trúc thống nhất (`path`, `oldPath`, `newPath`,
-     *   `status`, `additions`, `deletions`, `patch`), trong đó tệp bị xóa sẽ có `newPath = null`.
-     * - Bước 5: Nếu GitHub có trả về `parents` và `stats`, kiểm tra chặt kiểu dữ liệu rồi
-     *   trích xuất; cuối cùng tính `hasNext` và `limited` để giao diện biết có tải thêm được không.
+     * Làm gì: Đọc nội dung, tệp thay đổi và thông tin chi tiết của một bản lưu GitHub.
+     * Cách làm:
+     * 1. Xác định kho và những thông tin cần xử lý.
+     * 2. Đọc nội dung, tệp thay đổi và thông tin chi tiết của một bản lưu GitHub.
+     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
+     * Dùng đến:
+     * - backend/src/GitHub/History/CommitData.php: kiểm tra mã nhận diện bản lưu và gom thông tin bản lưu GitHub theo một cách thống nhất.
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
      */
     public function run(string $owner, string $repo, string $sha, int $page = 1): array
     {

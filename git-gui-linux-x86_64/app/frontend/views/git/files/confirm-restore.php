@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị hộp xác nhận trước khi khôi phục tệp về bản lưu cũ.
+ */
+?>
   <dialog id="restore-dialog">
     <h3>Xác nhận khôi phục</h3>
     <p>Repo: <code id="rd-cwd"></code></p>

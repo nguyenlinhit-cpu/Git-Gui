@@ -21,8 +21,8 @@ const context = vm.createContext({ $: element, URLSearchParams, sidebarEl: sideb
     sideTabBtns: [], mainTabsBar: element('main-tabs'), repoCwd: null, lastMainTab: "code",
     loadGitHubStatus: () => Promise.resolve(), switchMainTab() {}, openAnalysisView() {},
 });
-vm.runInContext(fs.readFileSync('frontend/public/github/manage-github.js', 'utf8'), context);
-const app = fs.readFileSync('frontend/public/app.js', 'utf8');
+vm.runInContext(require('./helpers/read-github-workspace.cjs')(), context);
+const app = fs.readFileSync('frontend/public/shared/navigation.js', 'utf8');
 vm.runInContext(app.slice(app.indexOf('function switchSideTab('), app.indexOf('function switchMainTab(')), context);
 vm.runInContext('showGitHubReposList()', context);
 assert.equal(element('github-account-actions').hidden, false);

@@ -3,9 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const app = fs.readFileSync('frontend/public/app.js', 'utf8');
+const app = fs.readFileSync('frontend/public/code-analysis/host.js', 'utf8');
 const start = app.indexOf('let analysisFrameLoaded = false;');
-const end = app.indexOf('function switchSideTab(', start);
+const end = app.length;
 const ids = {'analysis-empty': {hidden: true}, 'analysis-frame': null};
 const listeners = {};
 const messages = [];
@@ -17,7 +17,7 @@ const frame = {
 ids['analysis-frame'] = frame;
 const context = vm.createContext({
     repoCwd: '/repo/first',
-    window: {location: {origin: 'http://127.0.0.1'}},
+    window: {location: {origin: 'http://127.0.0.1'}, addEventListener() {}},
     $: id => ids[id],
 });
 vm.runInContext(app.slice(start, end), context);
@@ -31,4 +31,5 @@ assert.equal(messages.length, 0, 'no stale scan message is needed after loading 
 context.repoCwd = '/repo/third';
 vm.runInContext('openAnalysisView(true)', context);
 assert.equal(messages[0].dir, '/repo/third', 'loaded iframe receives later repo changes');
+assert.equal(messages[1].type, 'analysis:activate', 'returning to Analysis asks the hidden iframe to repaint');
 console.log('PASS: Codebase Analysis opens the latest repo even when the iframe is still loading');

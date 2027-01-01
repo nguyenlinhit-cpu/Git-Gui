@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị hộp chọn thư mục trên máy và các nút di chuyển giữa thư mục.
+ */
+?>
   <dialog id="browser">
     <h3>Chọn thư mục</h3>
     <div id="browse-path" class="muted"></div>

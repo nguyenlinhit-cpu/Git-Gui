@@ -1,39 +1,17 @@
 <?php
+/**
+ * Làm gì: Kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
+ * Dùng đến:
+ * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+ * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * TỔNG QUAN FILE: RepositoryAccess.php
- * ============================================================================
- *
- * 1. CHỨC NĂNG CỦA FILE:
- *    - Đóng vai trò "cổng kiểm soát truy cập chung" cho mọi thao tác đọc/ghi trên
- *      một repository GitHub cụ thể (như quản lý Issues, Bình luận, Nhãn Labels,
- *      Cộng tác viên Collaborators, Lịch sử Commits...).
- *    - Thay vì để từng tính năng tự kiểm tra đăng nhập, tự kiểm tra tên owner/repo,
- *      tự kiểm tra quyền ghi hay kiểm tra repo đã bị lưu trữ (`archived`) chưa, tất cả
- *      đều đi qua `open()` để lấy một "thẻ thông hành (`$scope`)" rồi gọi các hàm tiện ích
- *      `get()`, `all()`, `write()`, `mutate()`, `searchIssues()`, `markdown()`.
- *
- * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *    - Được sử dụng bởi `App\Http\ApiController` và các nhóm tính năng con:
- *      `App\GitHub\Collaborators\*`, `App\GitHub\History\*`, `App\GitHub\Issues\*`,
- *      `App\GitHub\Labels\*` (phục vụ các API `/api/github/issues*`, `/api/github/labels*`,
- *      `/api/github/collaborators*`, `/api/github/commits*`, `/api/github/history-options`).
- *    - Gọi tới:
- *      + `GitHubSessionStore::loadToken()`, `loadPublic()`, `path()`: đọc token và tên tài khoản đang xem.
- *      + `GitHubCliClient::readAuthToken()`: trích xuất OAuth token thật khi đang đăng nhập kiểu `gh-cli`.
- *      + `GitHubApiClient::getJson()`, `mutateJson()`, `renderMarkdown()`: gọi trực tiếp GitHub REST API (phiên bản `2026-03-10`).
- *      + `GitHubException`: báo lỗi 400 (tên sai), 401 (chưa đăng nhập), 403 (không đủ quyền / repo archived), 502 (dữ liệu sai).
- *
- * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *    - Bước 1: Tính năng gọi `open($owner, $repo, $write)` để xác thực tên repo, lấy token thật,
- *      tải metadata của repo và kiểm tra quyền (`canWrite`, `canManageIssues`, trạng thái `archived`).
- *    - Bước 2: Dùng mảng `$scope` nhận được để gọi tiếp `get()` (đọc 1 endpoint), `all()` (tự động lật hết các trang),
- *      `write()` / `mutate()` (tạo/sửa/xóa tài nguyên), `searchIssues()` (tìm kiếm issue), hoặc `markdown()` (xem trước Markdown).
- * ============================================================================
- */
+
 
 namespace App\GitHub\Repository;
 
@@ -45,13 +23,7 @@ use App\GitHub\GitHubException;
 final class RepositoryAccess
 {
     /**
-     * Chức năng: Khởi tạo cổng truy cập repository với API client, bộ lưu phiên và CLI client tùy chọn.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$client` (`GitHubApiClient`), `$store` (`GitHubSessionStore`), `$cli` (`?GitHubCliClient`, tùy chọn).
-     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `RepositoryAccess`).
-     * Gọi đến đâu: Tự khởi tạo mặc định `new GitHubApiClient()` và `new GitHubSessionStore()` nếu không truyền vào.
-     * Cách hoạt động:
-     *   - Lưu sẵn các phụ thuộc vào thuộc tính `readonly` để tái sử dụng cho mọi lệnh gọi API.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
      */
     public function __construct(
         private readonly GitHubApiClient $client = new GitHubApiClient(),
@@ -60,18 +32,17 @@ final class RepositoryAccess
     ) {}
 
     /**
-     * Chức năng: "Mở phiên làm việc" trên một repository GitHub — kiểm tra tên hợp lệ, lấy token thật, đọc thông tin và kiểm tra quyền ghi.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$owner` (tên chủ repo), `$repo` (tên repo), `$write` (`true` nếu thao tác sắp tới bắt buộc có quyền ghi, mặc định `false`).
-     *   - Đầu ra: Mảng "thẻ thông hành" `$scope` gồm `path`, `token`, `metadata`, `canWrite`, `canManageIssues`, `viewer`, `owner`, `repo`.
-     * Gọi đến đâu: `$this->store->loadToken()`, `$this->store->loadPublic()`, `$this->store->path()`,
-     *   `GitHubCliClient::readAuthToken()`, `$this->client->getJson()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Kiểm tra cú pháp `$owner` và `$repo` (chặn ký tự lạ và `.` / `..`); sai thì báo lỗi 400.
-     *   - Bước 2: Đọc token từ phiên (nếu là `'gh-cli'` thì trích xuất token thật từ `gh`); không có token thì báo lỗi 401.
-     *   - Bước 3: Gọi `GET repos/<owner>/<repo>` lấy metadata của repo.
-     *   - Bước 4: Tính quyền `canWrite` (có quyền `push` hoặc `admin` và repo không bị `archived`) và `canManageIssues` (có `canWrite` hoặc có quyền `triage` khi chưa `archived`).
-     *   - Bước 5: Nếu yêu cầu `$write === true` mà không có quyền ghi thì ném lỗi 403; ngược lại trả về `$scope`.
+     * Làm gì: "Mở phiên làm việc" trên một kho GitHub — kiểm tra tên hợp lệ, lấy mã truy cập thật, đọc thông tin và kiểm tra quyền ghi.
+     * Cách làm:
+     * 1. Kiểm tra cú pháp chủ kho và kho (chặn ký tự lạ và. /..); sai thì báo lỗi 400.
+     * 2. Đọc mã truy cập từ phiên (nếu là 'gh-cli' thì trích xuất mã truy cập thật từ gh); không có mã truy cập thì báo lỗi 401.
+     * 3. Gọi GET repos/<chủ kho>/<kho> lấy thông tin đi kèm của kho.
+     * 4. Nếu yêu cầu write === đúng mà không có quyền ghi thì ném lỗi 403; ngược lại đưa ra kết quả scope.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
      */
     public function open(string $owner, string $repo, bool $write = false): array
     {
@@ -94,13 +65,7 @@ final class RepositoryAccess
     }
 
     /**
-     * Chức năng: Gửi một yêu cầu GET tới đường dẫn con bất kỳ bên trong repository đang mở.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$scope` (mảng trả về từ `open()`), `$suffix` (phần đuôi endpoint, ví dụ `'labels'` hoặc `'issues/12'`).
-     *   - Đầu ra: Dữ liệu JSON đã giải mã thành mảng từ GitHub.
-     * Gọi đến đâu: `$this->client->getJson()`.
-     * Cách hoạt động:
-     *   - Nối `$scope['path']` với `$suffix` (nếu khác rỗng) rồi gọi `getJson()` với phiên bản API `2026-03-10`.
+     * Làm gì: Gửi một yêu cầu GET tới đường dẫn con bất kỳ bên trong kho đang mở.
      */
     public function get(array $scope, string $suffix): array
     {
@@ -108,15 +73,13 @@ final class RepositoryAccess
     }
 
     /**
-     * Chức năng: Tự động lật từng trang (mỗi trang 100 mục) để lấy toàn bộ danh sách của một tài nguyên (ví dụ toàn bộ nhãn hoặc cộng tác viên).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$scope` (từ `open()`), `$suffix` (đường dẫn con của danh sách, có thể đã có sẵn query string).
-     *   - Đầu ra: Mảng phẳng chứa tất cả các phần tử gộp lại từ trang 1 đến trang cuối cùng.
-     * Gọi đến đâu: `$this->get()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Lặp `$page` từ 1 tăng dần, nối thêm `per_page=100&page=<page>` vào `$suffix` (tự chọn dấu `?` hoặc `&`).
-     *   - Bước 2: Kiểm tra kết quả trả về có phải danh sách không; không phải thì ném lỗi 502.
-     *   - Bước 3: Gộp các phần tử vào `$result`; hễ một trang trả về ít hơn 100 phần tử nghĩa là đã hết dữ liệu -> dừng vòng lặp và trả kết quả.
+     * Làm gì: Tự động lật từng trang (mỗi trang 100 mục) để lấy toàn bộ danh sách của một tài nguyên (ví dụ toàn bộ nhãn hoặc cộng tác viên).
+     * Cách làm:
+     * 1. Lặp page từ 1 tăng dần, nối thêm per_page=100&page=<page> vào suffix (tự chọn dấu ? hoặc &).
+     * 2. Kiểm tra kết quả đưa ra kết quả có phải danh sách không; không phải thì ném lỗi 502.
+     * 3. Gộp các phần tử vào result; hễ một trang đưa ra kết quả ít hơn 100 phần tử nghĩa là đã hết dữ liệu -> dừng vòng lặp và trả kết quả.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      */
     public function all(array $scope, string $suffix): array
     {
@@ -131,14 +94,7 @@ final class RepositoryAccess
     }
 
     /**
-     * Chức năng: Thực hiện thao tác thay đổi dữ liệu bắt buộc phải có quyền ghi (`canWrite`) trên repository.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$scope`, `$suffix` (đường dẫn con), `$method` (`POST`/`PATCH`/`PUT`/`DELETE`), `$payload` (dữ liệu gửi lên, tùy chọn).
-     *   - Đầu ra: Mảng `['status' => int, 'data' => array]` trả về từ `mutate()`.
-     * Gọi đến đâu: `$this->mutate()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Kiểm tra cờ `$scope['canWrite']`; nếu không có quyền ghi thì chặn ngay với lỗi 403.
-     *   - Bước 2: Ủy quyền cho `mutate()` gửi yêu cầu thực tế lên GitHub.
+     * Làm gì: Gửi thay đổi trong kho mà tài khoản có quyền ghi.
      */
     public function write(array $scope, string $suffix, string $method, ?array $payload = null): array
     {
@@ -147,16 +103,14 @@ final class RepositoryAccess
     }
 
     /**
-     * Chức năng: Thực hiện yêu cầu thay đổi dữ liệu (`POST`/`PATCH`/`PUT`/`DELETE`) trên repository miễn là repo chưa bị lưu trữ (`archived`).
-     *   (Dùng cho cả thao tác không cần quyền push repo nhưng vẫn cần repo đang mở, ví dụ tạo issue hoặc bình luận.)
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$scope`, `$suffix`, `$method`, `$payload` (tùy chọn).
-     *   - Đầu ra: Mảng `['status' => int, 'data' => array]` trả về từ `GitHubApiClient::mutateJson()`.
-     * Gọi đến đâu: `$this->client->mutateJson()`, `error_log()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Nếu repo đang ở trạng thái `archived` thì chặn lại với lỗi 403.
-     *   - Bước 2: Gọi `mutateJson()` tới `repos/<owner>/<repo>/<suffix>`.
-     *   - Bước 3: Ghi nhận một dòng nhật ký nhẹ vào `error_log` và trả về kết quả.
+     * Làm gì: Gửi thay đổi được cho phép trong một kho GitHub đang hoạt động.
+     * Cách làm:
+     * 1. Chặn kho đã chuyển sang chế độ lưu trữ.
+     * 2. Gửi đúng loại thao tác và nội dung cho phần kết nối GitHub.
+     * 3. Kiểm tra phản hồi theo các mã thành công mà nơi gọi chấp nhận.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
      */
     public function mutate(array $scope, string $suffix, string $method, ?array $payload = null): array
     {
@@ -167,13 +121,7 @@ final class RepositoryAccess
     }
 
     /**
-     * Chức năng: Tìm kiếm danh sách Issue/PR qua GitHub Search API có hỗ trợ phân trang và sắp xếp.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$scope`, `$query` (chuỗi tìm kiếm cú pháp GitHub), `$page` (số trang), `$perPage` (mặc định 30), `$sort` (mặc định `'created'`), `$order` (`'desc'`/`'asc'`).
-     *   - Đầu ra: Mảng kết quả tìm kiếm JSON từ endpoint `search/issues` (gồm `total_count`, `items`, ...).
-     * Gọi đến đâu: `$this->client->getJson()`, `http_build_query()`.
-     * Cách hoạt động:
-     *   - Mã hóa tham số truy vấn thành query string rồi gọi `GET search/issues?...` bằng token trong `$scope`.
+     * Làm gì: Tìm kiếm danh sách Issue/PR qua GitHub Search API có hỗ trợ phân trang và sắp xếp.
      */
     public function searchIssues(array $scope, string $query, int $page, int $perPage = 30, string $sort = 'created', string $order = 'desc'): array
     {
@@ -182,13 +130,7 @@ final class RepositoryAccess
     }
 
     /**
-     * Chức năng: Nhờ GitHub chuyển đổi văn bản Markdown (viết trong issue/bình luận) thành HTML xem trước theo đúng ngữ cảnh của repo hiện tại.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$scope`, `$text` (nội dung Markdown thô).
-     *   - Đầu ra: Chuỗi HTML đã được GitHub dựng sẵn (tự nhận diện `#123`, `@user`, bảng, mã nguồn...).
-     * Gọi đến đâu: `$this->client->renderMarkdown()`.
-     * Cách hoạt động:
-     *   - Truyền token, văn bản Markdown và ngữ cảnh `owner/repo` sang `GitHubApiClient::renderMarkdown()`.
+     * Làm gì: Nhờ GitHub chuyển đổi văn bản Markdown (viết trong issue/bình luận) thành HTML xem trước theo đúng ngữ cảnh của kho hiện tại.
      */
     public function markdown(array $scope, string $text): string
     {

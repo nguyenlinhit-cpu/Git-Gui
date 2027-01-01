@@ -1,34 +1,15 @@
 /**
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Bộ điều phối trung tâm (nhạc trưởng) của giao diện Phân tích Mã nguồn
- *   (Codebase Constellation).
- * - File này không tự vẽ đồ thị hay tự phân tích code mà đứng giữa giữ trạng thái
- *   chung của giao diện (đồ thị hiện tại, danh sách file đang mở, thư mục nào đang
- *   xổ ra...) và kết nối các nút bấm với đúng bộ phận xử lý.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được nạp trực tiếp từ `./index.html` qua thẻ `<script type="module" src="./main.js">`.
- * - Gọi tới các module con:
- *   + `./graph_api_client.js`: gọi API backend (`/api/demo`, `/api/scan`, `/api/analyze`, `/api/export/web`).
- *   + `./constellation_graph.js`: lớp `ConstellationGraph` vẽ và tương tác trên Canvas.
- *   + `./node_styles.js`: lấy nhãn hiển thị ngôn ngữ `LANG_STYLE`.
- *   + `./render_explorer_ui.js`: vẽ cây thư mục bên trái và đồng bộ mục đang chọn.
- *   + `./read_browser_files_service.js`: đọc thư mục người dùng kéo-thả vào trình duyệt.
- *   + `./render_inspector_ui.js`: hiển thị bảng xem code & danh sách liên kết bên phải.
- *   + `./download_export_service.js`: tải file HTML đơn hoặc lưu bộ file HTML/CSS/JS.
- * - Nhận thông điệp `window.postMessage` từ cửa sổ Git GUI cha (`analysis:scan`,
- *   `analysis:zoom`, `analysis:zoom-at`, `analysis:activate`, `analysis:demo`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Khởi tạo bộ vẽ `ConstellationGraph` và lưu tham chiếu tới các thẻ HTML cần dùng.
- * 2. Gắn sự kiện cho thanh công cụ, sidebar, menu xuất file, kéo-thả thư mục và
- *    kênh giao tiếp `postMessage` với Git GUI.
- * 3. Khi khởi động (khối Boot cuối file): đọc tham số URL (`?dir=...` hoặc `?demo=1`)
- *    để tự động quét thư mục hoặc mở dự án mẫu; mọi thao tác chỉnh sửa file/thư mục
- *    mô phỏng sẽ gửi lại danh sách file lên backend phân tích lại và vẽ lại sơ đồ.
- * ==============================================================================
+ * Làm gì: Quản lý dự án đang xem trong màn hình sơ đồ, gồm quét, chỉnh sửa và xuất bản xem ngoại tuyến.
+ * Dùng đến:
+ * - frontend/public/code-analysis/api/graph_api_client.js: đọc và gửi dữ liệu giữa màn hình sơ đồ với phần phân tích mã nguồn trên máy.
+ * - frontend/public/code-analysis/graph/constellation_graph.js: điều khiển việc chọn, kéo, phóng to và vẽ lại sơ đồ mã nguồn.
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
+ * - frontend/public/code-analysis/explorer/render_explorer_ui.js: vẽ cây thư mục của sơ đồ và chuyển thao tác thêm, đổi tên hoặc xóa cho phần quản lý dự án.
+ * - frontend/public/code-analysis/workspace/read_browser_files_service.js: đọc những tệp hoặc thư mục người dùng chọn và kéo thả vào màn hình sơ đồ.
+ * - frontend/public/code-analysis/inspector/render_inspector_ui.js: hiển thị thông tin chi tiết và các liên kết của phần đang chọn trên sơ đồ.
+ * - frontend/public/code-analysis/export/download_export_service.js: lưu sơ đồ thành tệp HTML hoặc bộ tệp xem được khi không có mạng.
  */
+
 // Frontend application bootstrap: pure UI state coordinator calling backend REST APIs.
 
 import { fetchDemoGraph, scanLocalDirectory, analyzeWorkspace, requestWebExport } from '../api/graph_api_client.js';
@@ -57,14 +38,10 @@ const inspElements = {
 const state = { graph: null, rawFiles: [], extraFolders: [], expanded: new Set(), toastTimer: null };
 
 /**
- * Chức năng: Hiển thị một thông báo ngắn (toast) nổi ở phía dưới màn hình rồi tự ẩn sau 2.8 giây.
- * Đầu vào / Đầu ra:
- * - Nhận: `msg` (chuỗi văn bản cần báo cho người dùng).
- * - Trả về: không trả về giá trị; cập nhật nội dung và class `show` của `#toast`.
- * Gọi đến đâu: thao tác trực tiếp trên DOM (`toastEl`) và `clearTimeout` / `setTimeout`.
- * Cách hoạt động:
- * - Bước 1: Gán chữ vào thẻ thông báo và bật lớp CSS `.show`.
- * - Bước 2: Hủy bộ đếm ẩn cũ (nếu thông báo trước chưa kịp tắt) rồi đặt hẹn giờ 2800ms để gỡ `.show`.
+ * Làm gì: Hiển thị một thông báo ngắn (toast) nổi ở phía dưới màn hình rồi tự ẩn sau 2.8 giây.
+ * Cách làm:
+ * 1. Gán chữ vào thẻ thông báo và bật lớp CSS.show.
+ * 2. Hủy bộ đếm ẩn cũ (nếu thông báo trước chưa kịp tắt) rồi đặt hẹn giờ 2800ms để gỡ.show.
  */
 function showToast(msg) {
   toastEl.textContent = msg;
@@ -83,16 +60,12 @@ const renderer = new ConstellationGraph(document.getElementById('graphCanvas'), 
 });
 
 /**
- * Chức năng: Mở hoặc cập nhật bảng chi tiết (Inspector) bên phải khi chọn một file hoặc thư mục.
- * Đầu vào / Đầu ra:
- * - Nhận: `node` (nút được chọn hoặc `null` để đóng bảng), `opts` (tùy chọn như dòng code cần tô sáng).
- * - Trả về: không trả về giá trị; cập nhật giao diện bảng `#inspector`.
- * Gọi đến đâu: gọi `renderNodeInspector` (`render_inspector_ui.js`), `renderer.setFocusedEdge`,
- *   `renderer.selectNodeById` và `reanalyzeOnBackend`.
- * Cách hoạt động:
- * - Bước 1: Truyền các phần tử DOM, nút đang chọn và đồ thị hiện tại cho `renderNodeInspector`.
- * - Bước 2: Gắn 3 hàm phản hồi: rê chuột vào liên kết thì làm nổi đường nối, bấm liên kết thì nhảy tới nút đó,
- *   lưu code đã sửa thì cập nhật `state.rawFiles` rồi gửi backend phân tích lại liên kết.
+ * Làm gì: Cập nhật bảng chi tiết theo nút đang chọn.
+ * Cách làm:
+ * 1. Lấy nút, các liên kết và nội dung tệp hiện tại.
+ * 2. Dựng bảng chi tiết với thao tác chọn đích, sửa và lưu nội dung.
+ * Dùng đến:
+ * - frontend/public/code-analysis/inspector/render_inspector_ui.js: hiển thị thông tin chi tiết và các liên kết của phần đang chọn trên sơ đồ.
  */
 function renderInspector(node, opts = {}) {
   renderNodeInspector({
@@ -114,16 +87,11 @@ function renderInspector(node, opts = {}) {
 }
 
 /**
- * Chức năng: Bảo đảm dữ liệu đồ thị nhận từ backend luôn có đầy đủ bộ số liệu thống kê `graph.stats`
- *   (tổng file, tổng thư mục, tổng liên kết và số lượng file theo từng ngôn ngữ).
- * Đầu vào / Đầu ra:
- * - Nhận: `graph` (đối tượng đồ thị thô từ backend).
- * - Trả về: chính đối tượng `graph` sau khi đã điền đủ `graph.stats`.
- * Gọi đến đâu: chỉ xử lý dữ liệu cục bộ bằng vòng lặp JS chuẩn.
- * Cách hoạt động:
- * - Bước 1: Đọc danh sách `nodes`, `folders`, `edges` (dùng mảng rỗng nếu thiếu).
- * - Bước 2: Đếm số nút thuộc từng ngôn ngữ (`php`, `js`, `html`, `css`, `sql`, `db`, `api`, `other`).
- * - Bước 3: Bổ sung các chỉ số còn thiếu bằng toán tử `??` (ưu tiên số liệu backend gửi nếu có sẵn).
+ * Làm gì: Bảo đảm dữ liệu đồ thị nhận từ phần máy chủ luôn có đầy đủ bộ số liệu thống kê graph.stats (tổng tệp, tổng thư mục, tổng liên kết và số lượng tệp theo từng ngôn ngữ).
+ * Cách làm:
+ * 1. Đọc danh sách nodes, danh sách thư mục, edges (dùng mảng rỗng nếu thiếu).
+ * 2. Đếm số nút thuộc từng ngôn ngữ (php, js, html, css, sql, db, api, other).
+ * 3. Bổ sung các chỉ số còn thiếu bằng toán tử ?? (ưu tiên số liệu phần máy chủ gửi nếu có sẵn).
  */
 function ensureGraphStats(graph) {
   const stats = graph.stats || {};
@@ -146,16 +114,13 @@ function ensureGraphStats(graph) {
 }
 
 /**
- * Chức năng: Vẽ các nút lọc (chip) theo từng ngôn ngữ lập trình xuất hiện trong dự án
- *   (ví dụ: PHP 12, JS 8...) để người dùng bấm bật/tắt ngôn ngữ đó trên sơ đồ.
- * Đầu vào / Đầu ra:
- * - Nhận: `graph` (đồ thị đã có `graph.stats.langCounts`).
- * - Trả về: không trả về giá trị; điền các nút `.lang-chip` vào `#langFilters`.
- * Gọi đến đâu: dùng `LANG_STYLE` (`node_styles.js`) và gọi `renderer.toggleLanguage(lang)`.
- * Cách hoạt động:
- * - Bước 1: Xóa sạch danh sách chip cũ trong `#langFilters`.
- * - Bước 2: Duyệt lần lượt 8 nhóm ngôn ngữ; bỏ qua ngôn ngữ có 0 file.
- * - Bước 3: Tạo nút chip kèm chấm màu, tên ngôn ngữ, số lượng file và gắn sự kiện click bật/tắt lọc.
+ * Làm gì: Vẽ các nút lọc (chip) theo từng ngôn ngữ lập trình xuất hiện trong dự án (ví dụ: PHP 12, JS 8...) để người dùng bấm bật/tắt ngôn ngữ đó trên sơ đồ.
+ * Cách làm:
+ * 1. Xóa sạch danh sách chip cũ trong #thông tin cần.
+ * 2. Duyệt lần lượt 8 nhóm ngôn ngữ; bỏ qua ngôn ngữ có 0 tệp.
+ * 3. Tạo nút chip kèm chấm màu, tên ngôn ngữ, số lượng tệp và gắn sự kiện click bật/tắt lọc.
+ * Dùng đến:
+ * - frontend/public/code-analysis/graph/node_styles.js: giữ màu và tên hiển thị cho từng loại tệp cùng các kiểu đường nối.
  */
 function renderLangChips(graph) {
   const el = document.getElementById('langFilters');
@@ -176,19 +141,12 @@ function renderLangChips(graph) {
 }
 
 /**
- * Chức năng: Cập nhật toàn bộ bảng điều khiển bên trái (tên dự án, 3 ô thống kê, bộ lọc ngôn ngữ
- *   và cây thư mục tương tác).
- * Đầu vào / Đầu ra:
- * - Nhận: không có tham số (đọc từ `state.graph` và `renderer`).
- * - Trả về: không trả về giá trị; cập nhật DOM trong `#sidebar`.
- * Gọi đến đâu: gọi `renderLangChips`, `renderExplorerTree` (`render_explorer_ui.js`),
- *   `renderer.setFolderCollapsed`, `renderer.focusFolder`, `renderer.selectNodeById`,
- *   `renderInspector` và các hàm `mutate*` (tạo/đổi tên/xóa file & thư mục).
- * Cách hoạt động:
- * - Bước 1: Điền tên dự án và 3 con số tổng thư mục, tổng file, tổng liên kết.
- * - Bước 2: Vẽ lại các nút lọc ngôn ngữ bằng `renderLangChips`.
- * - Bước 3: Vẽ lại cây thư mục bằng `renderExplorerTree` và nối mọi thao tác chuột trên cây
- *   (zoom vào thư mục, chọn file, tạo/sửa/xóa) về các hàm xử lý tương ứng.
+ * Làm gì: Cập nhật cây tệp cùng thông tin tổng quan dự án.
+ * Cách làm:
+ * 1. Lấy dữ liệu sơ đồ và các lựa chọn hiển thị hiện tại.
+ * 2. Dựng lại cây và các số đếm trong bảng bên trái.
+ * Dùng đến:
+ * - frontend/public/code-analysis/explorer/render_explorer_ui.js: vẽ cây thư mục của sơ đồ và chuyển thao tác thêm, đổi tên hoặc xóa cho phần quản lý dự án.
  */
 function renderSidebar() {
   const g = state.graph;
@@ -223,19 +181,10 @@ function renderSidebar() {
 }
 
 /**
- * Chức năng: Tiếp nhận dữ liệu đồ thị mới từ backend, đưa vào bộ vẽ Canvas và đồng bộ toàn bộ giao diện.
- * Đầu vào / Đầu ra:
- * - Nhận: `rawGraph` (đồ thị từ API), `opts` (tùy chọn: `extraFolders`, `preserveExpanded`,
- *   `selectNodeId` để tự động chọn sẵn 1 nút, `message` để hiện toast).
- * - Trả về: không trả về giá trị; cập nhật `state`, Canvas, Sidebar và Inspector.
- * Gọi đến đâu: gọi `ensureGraphStats`, `renderer.setGraph`, `renderSidebar`,
- *   `renderer.selectNodeById`, `renderInspector`, `showToast`.
- * Cách hoạt động:
- * - Bước 1: Chuẩn hóa thống kê rồi đưa đồ thị cho `renderer.setGraph` để sắp xếp tọa độ & vẽ.
- * - Bước 2: Lưu danh sách file thô vào `state.rawFiles` (phục vụ việc sửa code/tạo/xóa/xuất web sau này).
- * - Bước 3: Nếu không giữ trạng thái mở cũ, mặc định mở sẵn thư mục gốc và các thư mục cấp 1.
- * - Bước 4: Vẽ lại sidebar; nếu có `selectNodeId` hợp lệ thì nhảy tới nút đó, ngược lại đóng Inspector.
- * - Bước 5: Hiện thông báo toast nếu có `opts.message`.
+ * Làm gì: Đưa kết quả phân tích của máy chủ lên giao diện.
+ * Cách làm:
+ * 1. Cập nhật dữ liệu sơ đồ và các lựa chọn thư mục.
+ * 2. Nạp sơ đồ vào vùng vẽ rồi làm mới cây tệp và bảng chi tiết.
  */
 function applyBackendGraph(rawGraph, opts = {}) {
   const hydrated = renderer.setGraph(ensureGraphStats(rawGraph));
@@ -256,17 +205,12 @@ function applyBackendGraph(rawGraph, opts = {}) {
 }
 
 /**
- * Chức năng: Gửi toàn bộ danh sách file hiện tại trong bộ nhớ lên backend để phân tích lại
- *   mối liên kết sau khi người dùng thêm/sửa/xóa file hoặc thư mục trên sơ đồ.
- * Đầu vào / Đầu ra:
- * - Nhận: `selectNodeId` (ID nút cần tự chọn lại sau khi vẽ), `message` (thông báo thành công).
- * - Trả về: Promise hoàn tất sau khi cập nhật sơ đồ (hoặc hiện toast lỗi nếu thất bại).
- * Gọi đến đâu: gọi `analyzeWorkspace` (`graph_api_client.js` -> `POST /api/analyze`),
- *   `applyBackendGraph`, `showToast`.
- * Cách hoạt động:
- * - Bước 1: Gửi tên dự án, `state.rawFiles` và `state.extraFolders` lên API phân tích.
- * - Bước 2: Nhận đồ thị mới và áp dụng bằng `applyBackendGraph` (giữ nguyên các thư mục đang mở).
- * - Bước 3: Bắt lỗi mạng/backend và hiển thị thông báo dễ hiểu qua `showToast`.
+ * Làm gì: Gửi nội dung dự án hiện tại để máy chủ phân tích lại.
+ * Cách làm:
+ * 1. Thu thập tệp, thư mục và thông tin dự án đang sửa.
+ * 2. Gửi yêu cầu rồi áp dụng kết quả; báo lỗi nếu phân tích thất bại.
+ * Dùng đến:
+ * - frontend/public/code-analysis/api/graph_api_client.js: đọc và gửi dữ liệu giữa màn hình sơ đồ với phần phân tích mã nguồn trên máy.
  */
 async function reanalyzeOnBackend(selectNodeId, message) {
   try {
@@ -282,32 +226,23 @@ async function reanalyzeOnBackend(selectNodeId, message) {
 }
 
 /**
- * Chức năng: Ghép tên thư mục và tên file thành một đường dẫn chuẩn dùng dấu `/` và không dư dấu `/` đầu.
- * Đầu vào / Đầu ra: nhận `(dir, name)` -> trả về chuỗi đường dẫn đã làm sạch (vd: `src/app.js`).
- * Gọi đến đâu: dùng hàm xử lý chuỗi/regex chuẩn của JavaScript.
- * Cách hoạt động: lọc bỏ phần rỗng, nối bằng `/`, đổi `\` thành `/`, gộp nhiều `/` liên tiếp và cắt `/` đầu.
+ * Làm gì: Ghép tên thư mục và tên tệp thành một đường dẫn chuẩn dùng dấu / và không dư dấu / đầu.
  */
 const cleanJoin = (dir, name) => [dir, name].filter(Boolean).join('/').replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\/+/, '');
 
 /**
- * Chức năng: Lấy đường dẫn thư mục cha của một đường dẫn file/thư mục.
- * Đầu vào / Đầu ra: nhận chuỗi đường dẫn `p` -> trả về thư mục cha (hoặc chuỗi rỗng `''` nếu đang ở gốc).
- * Gọi đến đâu: dùng `String.prototype.includes` và `lastIndexOf`.
- * Cách hoạt động: cắt chuỗi từ đầu đến trước dấu `/` cuối cùng.
+ * Làm gì: Lấy đường dẫn thư mục cha của một đường dẫn tệp/thư mục.
  */
 const parentOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 
 /**
- * Chức năng: Thêm một file mới vào không gian làm việc mô phỏng trên sơ đồ rồi tính lại liên kết.
- * Đầu vào / Đầu ra:
- * - Nhận: `dir` (thư mục chứa), `name` (tên file mới).
- * - Trả về: Promise (kết thúc sau khi vẽ lại hoặc báo lỗi nếu tên rỗng/bị trùng).
- * Gọi đến đâu: gọi `cleanJoin`, `isBinaryPath` (`read_browser_files_service.js`), `parentOf`,
- *   `showToast`, `reanalyzeOnBackend`.
- * Cách hoạt động:
- * - Bước 1: Ghép đường dẫn đầy đủ và kiểm tra không rỗng, không trùng tên (không phân biệt hoa/thường).
- * - Bước 2: Sinh sẵn khung code mẫu nếu đuôi là `.php` hoặc `.html`, thêm vào `state.rawFiles`.
- * - Bước 3: Đánh dấu mở rộng tất cả thư mục cha trên cây để nhìn thấy file mới, rồi gọi backend phân tích lại.
+ * Làm gì: Thêm một tệp mới vào không gian làm việc mô phỏng trên sơ đồ rồi tính lại liên kết.
+ * Cách làm:
+ * 1. Ghép đường dẫn đầy đủ và kiểm tra không rỗng, không trùng tên (không phân biệt hoa/thường).
+ * 2. Sinh sẵn khung code mẫu nếu đuôi là.php hoặc.html, thêm vào state.thông tin cần.
+ * 3. Đánh dấu mở rộng tất cả thư mục cha trên cây để nhìn thấy tệp mới, rồi gọi phần máy chủ phân tích lại.
+ * Dùng đến:
+ * - frontend/public/code-analysis/workspace/read_browser_files_service.js: đọc những tệp hoặc thư mục người dùng chọn và kéo thả vào màn hình sơ đồ.
  */
 async function mutateCreateFile(dir, name) {
   const full = cleanJoin(dir, name);
@@ -324,13 +259,10 @@ async function mutateCreateFile(dir, name) {
 }
 
 /**
- * Chức năng: Tạo thêm một thư mục rỗng mới trên sơ đồ rồi yêu cầu backend dựng lại đồ thị.
- * Đầu vào / Đầu ra: nhận `(dir, name)` -> Promise hoàn tất sau khi cập nhật sơ đồ.
- * Gọi đến đâu: gọi `cleanJoin`, `parentOf`, `reanalyzeOnBackend`.
- * Cách hoạt động:
- * - Bước 1: Tạo đường dẫn đầy đủ; nếu rỗng thì dừng.
- * - Bước 2: Ghi nhận vào `state.extraFolders` (vì thư mục chưa có file nào) và mở rộng nhánh cha trên cây.
- * - Bước 3: Gọi `reanalyzeOnBackend` và tự chọn thư mục mới tạo.
+ * Làm gì: Tạo thư mục mới trong dự án đang xem.
+ * Cách làm:
+ * 1. Kiểm tra tên và đường dẫn để tránh trùng hoặc không hợp lệ.
+ * 2. Ghi nhận thư mục rỗng, mở nhánh cha và phân tích lại dự án.
  */
 async function mutateCreateFolder(dir, name) {
   const full = cleanJoin(dir, name);
@@ -341,13 +273,12 @@ async function mutateCreateFolder(dir, name) {
 }
 
 /**
- * Chức năng: Đổi tên một file trong sơ đồ và phân tích lại các liên kết phụ thuộc.
- * Đầu vào / Đầu ra: nhận `(oldPath, newName)` -> Promise hoàn tất sau khi cập nhật sơ đồ.
- * Gọi đến đâu: gọi `cleanJoin`, `parentOf`, `isBinaryPath`, `showToast`, `reanalyzeOnBackend`.
- * Cách hoạt động:
- * - Bước 1: Tính đường dẫn mới cùng thư mục cha; bỏ qua nếu rỗng hoặc không đổi.
- * - Bước 2: Kiểm tra xem tên mới có bị trùng với file khác không.
- * - Bước 3: Cập nhật `path` và cờ `isBinary` của file rồi gọi backend phân tích lại.
+ * Làm gì: Đổi tên hoặc đường dẫn một tệp trong dự án đang xem.
+ * Cách làm:
+ * 1. Kiểm tra đường dẫn mới và tìm tệp cần đổi tên.
+ * 2. Cập nhật đường dẫn, đánh dấu thay đổi rồi phân tích lại dự án.
+ * Dùng đến:
+ * - frontend/public/code-analysis/workspace/read_browser_files_service.js: đọc những tệp hoặc thư mục người dùng chọn và kéo thả vào màn hình sơ đồ.
  */
 async function mutateRenameFile(oldPath, newName) {
   const next = cleanJoin(parentOf(oldPath), newName);
@@ -361,13 +292,10 @@ async function mutateRenameFile(oldPath, newName) {
 }
 
 /**
- * Chức năng: Đổi tên một thư mục và tự động cập nhật đường dẫn của toàn bộ file/thư mục con bên trong.
- * Đầu vào / Đầu ra: nhận `(oldDir, newName)` -> Promise hoàn tất sau khi vẽ lại sơ đồ.
- * Gọi đến đâu: gọi `cleanJoin`, `parentOf`, `reanalyzeOnBackend`.
- * Cách hoạt động:
- * - Bước 1: Tính đường dẫn thư mục mới; nếu rỗng hoặc giống cũ thì dừng.
- * - Bước 2: Thay phần tiền tố `oldDir/` bằng `newDir/` cho mọi file trong `state.rawFiles` và `state.extraFolders`.
- * - Bước 3: Chuyển trạng thái đang mở trong `state.expanded` sang ID thư mục mới rồi gọi backend phân tích lại.
+ * Làm gì: Đổi tên thư mục cùng đường dẫn các tệp, thư mục con.
+ * Cách làm:
+ * 1. Kiểm tra tên mới và tránh trùng đường dẫn.
+ * 2. Thay phần đường dẫn gốc cho mọi mục bên trong rồi phân tích lại.
  */
 async function mutateRenameFolder(oldDir, newName) {
   const next = cleanJoin(parentOf(oldDir), newName);
@@ -380,10 +308,7 @@ async function mutateRenameFolder(oldDir, newName) {
 }
 
 /**
- * Chức năng: Xóa một file khỏi sơ đồ mô phỏng và tính lại toàn bộ liên kết còn lại.
- * Đầu vào / Đầu ra: nhận `filePath` -> Promise hoàn tất sau khi cập nhật sơ đồ.
- * Gọi đến đâu: gọi `reanalyzeOnBackend`.
- * Cách hoạt động: lọc bỏ file khỏi `state.rawFiles` rồi gửi lên backend phân tích lại.
+ * Làm gì: Xóa một tệp khỏi sơ đồ mô phỏng và tính lại toàn bộ liên kết còn lại.
  */
 async function mutateDeleteFile(filePath) {
   state.rawFiles = state.rawFiles.filter(f => f.path !== filePath);
@@ -391,13 +316,10 @@ async function mutateDeleteFile(filePath) {
 }
 
 /**
- * Chức năng: Xóa một thư mục cùng toàn bộ file và thư mục con bên trong khỏi sơ đồ mô phỏng.
- * Đầu vào / Đầu ra: nhận `dirPath` (đường dẫn thư mục) và `count` (số file bên trong) -> Promise.
- * Gọi đến đâu: dùng `window.confirm` hỏi xác nhận và gọi `reanalyzeOnBackend`.
- * Cách hoạt động:
- * - Bước 1: Nếu thư mục có chứa file (`count > 0`), hiện hộp thoại xác nhận; người dùng hủy thì dừng.
- * - Bước 2: Lọc bỏ mọi file và thư mục con bắt đầu bằng `dirPath/`, gỡ khỏi `state.expanded`.
- * - Bước 3: Gọi backend phân tích lại và thông báo đã xóa.
+ * Làm gì: Bỏ một thư mục cùng mọi mục bên trong khỏi dự án đang xem.
+ * Cách làm:
+ * 1. Xác nhận phạm vi thư mục cần bỏ.
+ * 2. Lọc các tệp và thư mục con, dọn trạng thái cây rồi phân tích lại.
  */
 async function mutateDeleteFolder(dirPath, count) {
   if (count > 0 && !confirm(`Xóa thư mục "${dirPath}" và ${count} file bên trong khỏi sơ đồ?`)) return;
@@ -409,15 +331,13 @@ async function mutateDeleteFolder(dirPath, count) {
 }
 
 /**
- * Chức năng: Yêu cầu backend quét một thư mục thật trên máy tính và vẽ sơ đồ kiến trúc của nó.
- * Đầu vào / Đầu ra:
- * - Nhận: `dir` (đường dẫn thư mục trên đĩa), `selectFile` (tùy chọn: đường dẫn file cần tự động chọn sẵn).
- * - Trả về: Promise hoàn tất sau khi vẽ xong hoặc báo lỗi qua toast.
- * Gọi đến đâu: gọi `showToast`, `scanLocalDirectory` (`POST /api/scan`), `ensureGraphStats`, `applyBackendGraph`.
- * Cách hoạt động:
- * - Bước 1: Hiện thông báo đang quét để người dùng biết hệ thống đang làm việc.
- * - Bước 2: Gọi `scanLocalDirectory(dir)` lấy đồ thị + danh sách thư mục rỗng.
- * - Bước 3: Áp dụng đồ thị lên giao diện; nếu có lỗi thì hiển thị toast lỗi.
+ * Làm gì: Yêu cầu phần máy chủ quét một thư mục thật trên máy tính và vẽ sơ đồ kiến trúc của nó.
+ * Cách làm:
+ * 1. Hiện thông báo đang quét để người dùng biết hệ thống đang làm việc.
+ * 2. Gọi lấy đồ thị + danh sách thư mục rỗng.
+ * 3. Áp dụng đồ thị lên giao diện; nếu có lỗi thì hiển thị toast lỗi.
+ * Dùng đến:
+ * - frontend/public/code-analysis/api/graph_api_client.js: đọc và gửi dữ liệu giữa màn hình sơ đồ với phần phân tích mã nguồn trên máy.
  */
 async function loadLocalPath(dir, selectFile = null) {
   showToast('Backend đang quét & phân tích...');
@@ -435,13 +355,13 @@ async function loadLocalPath(dir, selectFile = null) {
 }
 
 /**
- * Chức năng: Tải dự án mẫu dựng sẵn từ backend để người dùng trải nghiệm sơ đồ ngay cả khi chưa mở repo.
- * Đầu vào / Đầu ra: nhận `selectFile` (tùy chọn: file muốn chọn sẵn) -> Promise.
- * Gọi đến đâu: gọi `fetchDemoGraph` (`GET /api/demo`), `ensureGraphStats`, `applyBackendGraph`, `showToast`.
- * Cách hoạt động:
- * - Bước 1: Gọi API lấy đồ thị mẫu và đảm bảo đủ số liệu thống kê.
- * - Bước 2: Đưa đồ thị vào giao diện và hiện thông báo số lượng file/liên kết.
- * - Bước 3: Nếu mất kết nối backend thì hiện toast báo lỗi.
+ * Làm gì: Tải dự án mẫu dựng sẵn từ phần máy chủ để người dùng trải nghiệm sơ đồ ngay cả khi chưa mở kho.
+ * Cách làm:
+ * 1. Gọi API lấy đồ thị mẫu và đảm bảo đủ số liệu thống kê.
+ * 2. Đưa đồ thị vào giao diện và hiện thông báo số lượng tệp/liên kết.
+ * 3. Nếu mất kết nối phần máy chủ thì hiện toast báo lỗi.
+ * Dùng đến:
+ * - frontend/public/code-analysis/api/graph_api_client.js: đọc và gửi dữ liệu giữa màn hình sơ đồ với phần phân tích mã nguồn trên máy.
  */
 async function loadDemo(selectFile = null) {
   try {

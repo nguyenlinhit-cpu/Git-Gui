@@ -1,37 +1,12 @@
 <?php
+/**
+ * Làm gì: Làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * File này là "hộp đồ nghề dùng chung" (utility tĩnh) cho toàn bộ mô-đun phân
- * tích mã nguồn. Thay vì mỗi dịch vụ tự viết lại cách xử lý đường dẫn hay xóa
- * comment, tất cả đều dùng chung các hàm nhỏ, gọn và nhất quán tại đây:
- *   - Chuẩn hóa đường dẫn dạng POSIX (`a/b/c`), xử lý `.` và `..`, tách tên thư
- *     mục (`dirname`) và tên file (`basename`).
- *   - Nhận diện file nhị phân (ảnh, font, nén, video...) và đoán ngôn ngữ lập
- *     trình (`php`, `js`, `html`, `css`, `sql`, `other`) theo phần mở rộng.
- *   - Lọc bỏ các thư mục phụ thuộc/rác (`node_modules`, `.git`, `vendor`, `dist`...).
- *   - Xóa chú thích (comment) trong code nhưng vẫn giữ nguyên số dòng gốc để
- *     quy đổi vị trí byte sang số dòng 1-based chính xác tuyệt đối.
- *   - Kiểm tra URL bên ngoài (`http://`, `https://`, `ws://`, `wss://`) và cắt
- *     bỏ phần `?query` / `#hash` khỏi đường dẫn tham chiếu.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: Hầu như toàn bộ các lớp còn lại trong `backend/src/CodeAnalysis/`
- *   (`AnalyzeCodebaseService`, `ExtractReferencesService`, `ExtractJsReferencesService`,
- *   `ExtractPhpReferencesService`, `FolderRegistry`, `GraphBuilder`, `LinkGlobalJsService`,
- *   `LinkSqlQueriesService`, `ParseSqlSchemaService`, `ResolveReferenceService`,
- *   `ScanDirectoryService`, `SqlParserUtils`).
- * - Gọi tới: Chỉ dùng các hàm chuẩn có sẵn của PHP (không phụ thuộc lớp nào khác).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * Tập hợp các hằng số tra cứu nhanh (`BINARY_EXTENSIONS`, `IGNORED_DIRS`,
- * `EDGE_TYPE_LABELS`) và 11 hàm `public static` thuần túy (stateless — không
- * lưu trạng thái), nhận chuỗi đầu vào và trả về kết quả đã xử lý.
- * ============================================================================
- */
+
 
 namespace App\CodeAnalysis\Paths;
 
@@ -79,15 +54,11 @@ final class PathUtils
     ];
 
     /**
-     * Chức năng: Chuẩn hóa một đường dẫn bất kỳ (Windows hay Linux, có chứa `./` hoặc `../`) về dạng tương đối chuẩn chỉ dùng dấu `/`, không có `/` dư ở đầu.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $path (chuỗi đường dẫn cần chuẩn hóa, có thể null).
-     * - Đầu ra: Chuỗi đường dẫn sạch dạng `folder/sub/file.php` (hoặc rỗng `''`).
-     * Gọi đến đâu: Hàm PHP `str_replace()`, `ltrim()`, `explode()`, `array_pop()`, `implode()`.
-     * Cách hoạt động:
-     * - Bước 1: Đổi toàn bộ dấu gạch ngược `\` (Windows) thành `/` và bỏ các dấu `/` đầu chuỗi.
-     * - Bước 2: Tách theo dấu `/` và dùng ngăn xếp `$out`: bỏ qua đoạn rỗng và `.`, gặp `..` thì lùi lại 1 cấp (`array_pop`), còn lại thì đẩy vào `$out`.
-     * - Bước 3: Ghép các đoạn hợp lệ lại bằng dấu `/` rồi trả về.
+     * Làm gì: Thống nhất cách viết một đường dẫn bất kỳ (Windows hay Linux, có chứa./ hoặc../) về dạng tương đối chuẩn chỉ dùng dấu /, không có / dư ở đầu.
+     * Cách làm:
+     * 1. Đổi toàn bộ dấu gạch ngược \ (Windows) thành / và bỏ các dấu / đầu chuỗi.
+     * 2. Tách theo dấu / và dùng ngăn xếp out: bỏ qua đoạn rỗng và., gặp.. thì lùi lại 1 cấp (array_pop), còn lại thì đẩy vào out.
+     * 3. Ghép các đoạn hợp lệ lại bằng dấu / rồi đưa ra kết quả.
      */
     public static function normalizePath(?string $path): string
     {
@@ -114,13 +85,7 @@ final class PathUtils
     }
 
     /**
-     * Chức năng: Lấy phần đường dẫn thư mục cha của một đường dẫn chuẩn hóa (tương tự `dirname` nhưng luôn dùng `/` và trả về `''` cho file ở gốc).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $path (đường dẫn dạng `a/b/c.php` hoặc `app.php`).
-     * - Đầu ra: Đường dẫn thư mục cha (`a/b`), hoặc chuỗi rỗng `''` nếu không có dấu `/`.
-     * Gọi đến đâu: Hàm PHP `strrpos()`, `substr()`.
-     * Cách hoạt động:
-     * - Bước 1: Tìm vị trí dấu `/` cuối cùng; nếu không có thì trả về `''`, ngược lại cắt từ đầu đến ngay trước dấu `/` đó.
+     * Làm gì: Lấy phần đường dẫn thư mục cha của một đường dẫn thống nhất cách viết (tương tự dirname nhưng luôn dùng / và đưa ra kết quả '' cho tệp ở gốc).
      */
     public static function dirname(string $path): string
     {
@@ -129,13 +94,7 @@ final class PathUtils
     }
 
     /**
-     * Chức năng: Lấy phần tên file (hoặc tên thư mục cuối cùng) từ một đường dẫn chuẩn hóa.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $path (đường dẫn dạng `a/b/c.php` hoặc `app.php`).
-     * - Đầu ra: Tên mục cuối cùng (ví dụ `c.php` hoặc `app.php`).
-     * Gọi đến đâu: Hàm PHP `strrpos()`, `substr()`.
-     * Cách hoạt động:
-     * - Bước 1: Tìm vị trí dấu `/` cuối cùng; nếu không có thì trả về nguyên chuỗi, ngược lại cắt từ ngay sau dấu `/` đến hết.
+     * Làm gì: Lấy phần tên tệp (hoặc tên thư mục cuối cùng) từ một đường dẫn thống nhất cách viết.
      */
     public static function basename(string $path): string
     {
@@ -144,14 +103,10 @@ final class PathUtils
     }
 
     /**
-     * Chức năng: Kiểm tra xem một file có phải file nhị phân (ảnh, font, file nén, âm thanh, video, thực thi...) hay không dựa vào đuôi mở rộng của tên file.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $filePath (đường dẫn hoặc tên file).
-     * - Đầu ra: `true` nếu đuôi file nằm trong bảng `self::BINARY_EXTENSIONS`, ngược lại `false`.
-     * Gọi đến đâu: self::basename(), hằng số `self::BINARY_EXTENSIONS`.
-     * Cách hoạt động:
-     * - Bước 1: Lấy tên file, tìm dấu `.` cuối cùng (bỏ qua file không có đuôi hoặc file ẩn dạng `.gitignore` có dấu `.` ở vị trí 0).
-     * - Bước 2: Chuyển đuôi file sang chữ thường và tra cứu O(1) trong `self::BINARY_EXTENSIONS`.
+     * Làm gì: Kiểm tra xem một tệp có phải tệp nhị phân (ảnh, font, tệp nén, âm thanh, video, thực thi...) hay không dựa vào đuôi mở rộng của tên tệp.
+     * Cách làm:
+     * 1. Lấy tên tệp, tìm dấu. cuối cùng (bỏ qua tệp không có đuôi hoặc tệp ẩn dạng.gitignore có dấu. ở vị trí 0).
+     * 2. Chuyển đuôi tệp sang chữ thường và tra cứu trong self::BINARY_EXTENSIONS.
      */
     public static function isBinaryFile(string $filePath): bool
     {
@@ -165,14 +120,10 @@ final class PathUtils
     }
 
     /**
-     * Chức năng: Nhận diện nhóm ngôn ngữ lập trình của một file (`php`, `js`, `html`, `css`, `sql`, hoặc `other`) dựa vào đuôi file.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $filePath (đường dẫn hoặc tên file).
-     * - Đầu ra: Chuỗi mã ngôn ngữ (`'php'`, `'js'`, `'html'`, `'css'`, `'sql'`, hoặc `'other'`).
-     * Gọi đến đâu: self::basename(), hàm PHP `strrpos()`, `strtolower()`, `substr()`.
-     * Cách hoạt động:
-     * - Bước 1: Tách phần đuôi sau dấu `.` cuối cùng; nếu không có đuôi thì trả về `'other'`.
-     * - Bước 2: Ánh xạ các đuôi file tương đồng về đúng nhóm (ví dụ `.ts`, `.tsx`, `.jsx`, `.mjs` cùng nhóm `'js'`; `.scss`, `.less` cùng nhóm `'css'`; `.vue`, `.svelte` cùng nhóm `'html'`).
+     * Làm gì: Nhận diện nhóm ngôn ngữ lập trình của một tệp (php, js, html, css, sql, hoặc other) dựa vào đuôi tệp.
+     * Cách làm:
+     * 1. Tách phần đuôi sau dấu. cuối cùng; nếu không có đuôi thì đưa ra kết quả 'other'.
+     * 2. Ánh xạ các đuôi tệp tương đồng về đúng nhóm (ví dụ.ts,.tsx,.jsx,.mjs cùng nhóm 'js';.scss,.less cùng nhóm 'css';.vue,.svelte cùng nhóm 'html').
      */
     public static function detectLanguage(string $filePath): string
     {
@@ -194,13 +145,7 @@ final class PathUtils
     }
 
     /**
-     * Chức năng: Thay thế toàn bộ ký tự trong một chuỗi bằng dấu cách (` `) NHƯNG giữ nguyên tất cả ký tự xuống dòng (`\n`). Kỹ thuật này giúp xóa sạch comment mà không làm xê dịch số dòng gốc của file.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $str (đoạn chuỗi comment cần che trắng).
-     * - Đầu ra: Chuỗi có cùng số dòng và cùng độ dài byte (với ASCII) nhưng mọi nội dung đều là khoảng trắng.
-     * Gọi đến đâu: Hàm PHP `preg_replace()`.
-     * Cách hoạt động:
-     * - Bước 1: Dùng regex `/[^\n]/` thay mọi ký tự khác `\n` bằng một dấu cách.
+     * Làm gì: Thay thế toàn bộ ký tự trong một chuỗi bằng dấu cách ( ) NHƯNG giữ nguyên tất cả ký tự xuống dòng (\n).
      */
     public static function blankPreservingNewlines(string $str): string
     {
@@ -208,15 +153,10 @@ final class PathUtils
     }
 
     /**
-     * Chức năng: Xóa bỏ chú thích (comment) trong mã nguồn HTML, PHP, JS hoặc CSS nhưng vẫn giữ nguyên số lượng dòng và vị trí dòng để không bắt nhầm đoạn code đang bị comment.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $code (nội dung mã nguồn gốc), $lang (ngôn ngữ: `'html'` hoặc ngôn ngữ kiểu C như `'php'`, `'js'`, `'css'`).
-     * - Đầu ra: Chuỗi mã nguồn đã thay comment bằng khoảng trắng (giữ nguyên `\n`).
-     * Gọi đến đâu: self::blankPreservingNewlines(), hàm PHP `preg_replace_callback()`.
-     * Cách hoạt động:
-     * - Bước 1: Nếu là `'html'`, che trắng mọi comment HTML `<!-- ... -->` bằng `blankPreservingNewlines()` và trả về ngay.
-     * - Bước 2: Với PHP/JS/CSS, đầu tiên che trắng các comment khối nhiều dòng (mở bằng gạch-sao và đóng bằng sao-gạch).
-     * - Bước 3: Sau đó che trắng các comment một dòng bắt đầu bằng `//` — chú ý loại trừ trường hợp ngay trước `//` là dấu `:` (như `https://...`) hoặc `\` để không làm hỏng URL.
+     * Làm gì: Bỏ nội dung chú thích để không nhầm thành lời gọi thật.
+     * Cách làm:
+     * 1. Chọn dấu chú thích phù hợp với loại tệp đang đọc.
+     * 2. Thay nội dung chú thích nhưng giữ dấu xuống dòng để vị trí kết quả không bị lệch.
      */
     public static function stripComments(string $code, string $lang): string
     {
@@ -228,7 +168,7 @@ final class PathUtils
             );
         }
 
-        // Preserve newlines so regex match byte offsets map 1:1 to original 1-based line numbers
+        // Giữ dấu xuống dòng để vị trí tìm thấy vẫn khớp số dòng trong tệp gốc.
         $noBlock = (string) preg_replace_callback(
             '/\/\*.*?\*\//s',
             static fn (array $m): string => self::blankPreservingNewlines($m[0]),
@@ -244,14 +184,10 @@ final class PathUtils
     }
 
     /**
-     * Chức năng: Quy đổi một vị trí byte (offset) trong văn bản thành số thứ tự dòng (đánh số từ dòng 1 như trong trình soạn thảo code).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $text (nội dung văn bản), $byteOffset (vị trí byte cần xác định dòng).
-     * - Đầu ra: Số nguyên dương đại diện cho số dòng (bắt đầu từ 1).
-     * Gọi đến đâu: Hàm PHP `min()`, `strlen()`, `substr_count()`.
-     * Cách hoạt động:
-     * - Bước 1: Nếu `$byteOffset <= 0` trả về dòng 1.
-     * - Bước 2: Giới hạn offset không vượt quá độ dài chuỗi rồi đếm số ký tự xuống dòng `\n` xuất hiện trước vị trí đó, cộng thêm 1.
+     * Làm gì: Tính số dòng tương ứng với một vị trí trong nội dung tệp.
+     * Cách làm:
+     * 1. Lấy phần văn bản đứng trước vị trí cần tìm.
+     * 2. Đếm dấu xuống dòng rồi cộng dòng đầu tiên.
      */
     public static function lineAt(string $text, int $byteOffset): int
     {
@@ -263,13 +199,7 @@ final class PathUtils
     }
 
     /**
-     * Chức năng: Kiểm tra xem một chuỗi tham chiếu có phải địa chỉ URL bên ngoài (bắt đầu bằng `http://`, `https://`, `ws://`, hoặc `wss://`) hay không.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $ref (chuỗi đường dẫn/URL, có thể null).
-     * - Đầu ra: `true` nếu là URL ngoài; ngược lại `false`.
-     * Gọi đến đâu: Hàm PHP `preg_match()`, `trim()`.
-     * Cách hoạt động:
-     * - Bước 1: Cắt khoảng trắng hai đầu rồi kiểm tra tiền tố giao thức `http(s)://` hoặc `ws(s)://` không phân biệt hoa thường.
+     * Làm gì: Kiểm tra xem một chuỗi tham chiếu có phải địa chỉ URL bên ngoài (bắt đầu bằng http://, https://, ws://, hoặc wss://) hay không.
      */
     public static function isExternalUrl(?string $ref): bool
     {
@@ -277,13 +207,9 @@ final class PathUtils
     }
 
     /**
-     * Chức năng: Cắt bỏ phần tham số truy vấn (`?a=1&b=2`) và phần neo (`#section`) ra khỏi một đường dẫn tham chiếu để lấy phần đường dẫn file sạch.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $ref (chuỗi đường dẫn thô, ví dụ `/router.php?mode=live#top`).
-     * - Đầu ra: Chuỗi đường dẫn đã bỏ `?` và `#` (ví dụ `/router.php`).
-     * Gọi đến đâu: Hàm PHP `trim()`, `preg_split()`.
-     * Cách hoạt động:
-     * - Bước 1: Cắt khoảng trắng, tách chuỗi tại ký tự `?` hoặc `#` đầu tiên và trả về phần phía trước.
+     * Làm gì: Cắt bỏ phần thông tin đưa vào tìm trong dữ liệu (?a=1&b=2) và phần neo (#section) ra khỏi một đường dẫn tham chiếu để lấy phần đường dẫn tệp sạch.
+     * Cách làm:
+     * 1. Cắt khoảng trắng, tách chuỗi tại ký tự ? hoặc # đầu tiên và đưa ra kết quả phần phía trước.
      */
     public static function cleanRef(string $ref): string
     {
@@ -293,14 +219,10 @@ final class PathUtils
     }
 
     /**
-     * Chức năng: Kiểm tra xem một đường dẫn file/thư mục đã chuẩn hóa có nằm trong danh sách thư mục cần bỏ qua (như `node_modules`, `.git`, `vendor`, `dist`, `build`, `target`...) hay không.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $normalizedPath (đường dẫn đã chuẩn hóa dạng `a/b/c`).
-     * - Đầu ra: `true` nếu đường dẫn rỗng hoặc có bất kỳ cấp thư mục nào nằm trong `self::IGNORED_DIRS`; ngược lại `false`.
-     * Gọi đến đâu: Hàm PHP `explode()`, hằng số `self::IGNORED_DIRS`.
-     * Cách hoạt động:
-     * - Bước 1: Nếu chuỗi rỗng thì coi như bị bỏ qua (`true`).
-     * - Bước 2: Tách đường dẫn theo dấu `/` và kiểm tra từng đoạn; hễ có đoạn nào nằm trong `IGNORED_DIRS` thì trả về `true` ngay.
+     * Làm gì: Kiểm tra xem một đường dẫn tệp/thư mục đã thống nhất cách viết có nằm trong danh sách thư mục cần bỏ qua (như node_modules,.git, vendor, dist, build, target...) hay không.
+     * Cách làm:
+     * 1. Nếu chuỗi rỗng thì coi như bị bỏ qua (đúng).
+     * 2. Tách đường dẫn theo dấu / và kiểm tra từng đoạn; hễ có đoạn nào nằm trong IGNORED_DIRS thì đưa ra kết quả đúng ngay.
      */
     public static function isIgnoredPath(string $normalizedPath): bool
     {

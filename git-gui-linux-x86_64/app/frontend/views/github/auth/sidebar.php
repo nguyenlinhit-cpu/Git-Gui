@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị tài khoản GitHub và các lựa chọn đăng nhập, đăng xuất.
+ */
+?>
       <section id="side-github" class="side-section is-hidden">
         <div class="side-head">
           <span class="side-title">GITHUB</span>

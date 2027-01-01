@@ -1,37 +1,16 @@
 <?php
+/**
+ * Làm gì: Tạo các điểm và đường nối của sơ đồ từ tệp, địa chỉ gọi và bảng dữ liệu.
+ * Dùng đến:
+ * - backend/src/CodeAnalysis/Graph/FolderRegistry.php: ghi nhớ cây thư mục và cộng số tệp, số liên kết cho từng thư mục.
+ * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
+ * - backend/src/CodeAnalysis/Sql/SqlParserUtils.php: đọc từng phần câu lệnh SQL mà không nhầm dấu ngăn cách nằm trong ngoặc hoặc chuỗi chữ.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * File này là "xưởng lắp ráp đồ thị" (GraphBuilder) — nơi lưu trữ và xây dựng
- * dần mọi thành phần của bản đồ mã nguồn trong suốt quá trình phân tích:
- *   - Các nút (nodes): File mã nguồn, thư mục, endpoint API (nội bộ & bên ngoài),
- *     và bảng/view cơ sở dữ liệu.
- *   - Các cạnh nối (edges): Đường gọi phụ thuộc (import, API, SQL, khóa ngoại FK),
- *     đường cấu trúc cha-con giữa thư mục với thư mục, và giữa thư mục với file.
- *   - Số liệu thống kê: Số lượng file theo từng ngôn ngữ, số bậc vào/ra (`inDegree`,
- *     `outDegree`) của mỗi nút, tổng số bảng DB, khóa ngoại và lời gọi API.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: `AnalyzeCodebaseService::analyze()` và các dịch vụ con nhận
- *   callback `addDepRef` / `ensureDbTableNode` (`LinkGlobalJsService`,
- *   `ParseSqlSchemaService`, `LinkSqlQueriesService`).
- * - Gọi tới:
- *   + `FolderRegistry`: Quản lý cây thư mục, gán màu và cộng dồn số file.
- *   + `PathUtils`: Tách tên thư mục/file và kiểm tra URL ngoài.
- *   + `SqlParserUtils::cleanSqlIdent()`: Làm sạch tên bảng cơ sở dữ liệu.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * Bước 1: Khởi tạo cùng một `FolderRegistry` cho thư mục gốc.
- * Bước 2: Nhận thêm từng nút file (`addFileNode`), nút API (`ensureApiNode`),
- *         nút bảng DB (`ensureDbTableNode`) và nối các cạnh phụ thuộc (`addDepRef`).
- * Bước 3: Khi phân tích xong, `finalize()` đồng bộ dữ liệu DB, tô màu thư mục,
- *         tạo thêm nút & cạnh cấu trúc cho thư mục, tính toàn bộ bảng thống kê
- *         và trả về mảng JSON hoàn chỉnh.
- * ============================================================================
- */
+
 
 namespace App\CodeAnalysis\Graph;
 
@@ -58,13 +37,7 @@ final class GraphBuilder
     private int $apiNodeCount = 0;
 
     /**
-     * Chức năng: Khởi tạo đối tượng xây dựng đồ thị mới gắn với tên thư mục gốc của dự án.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $rootName (tên dự án / thư mục gốc).
-     * - Đầu ra: Không trả về giá trị (hàm khởi tạo đối tượng).
-     * Gọi đến đâu: `new FolderRegistry($rootName)`.
-     * Cách hoạt động:
-     * - Bước 1: Tạo sổ quản lý thư mục `FolderRegistry` làm khung chứa cho toàn bộ các nút sẽ được thêm vào sau đó.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để tạo các điểm và đường nối của sơ đồ từ tệp, địa chỉ gọi và bảng dữ liệu.
      */
     public function __construct(string $rootName)
     {
@@ -72,15 +45,13 @@ final class GraphBuilder
     }
 
     /**
-     * Chức năng: Thêm một file mã nguồn đã chuẩn hóa thành một nút (`kind = 'file'`) trên đồ thị và gắn nó vào đúng thư mục chứa nó.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $f (mảng thông tin file gồm `path`, `content`, `size`, `isBinary`, `lang`).
-     * - Đầu ra: Không trả về giá trị; cập nhật `$this->nodeMap` và đăng ký file vào `$this->registry`.
-     * Gọi đến đâu: $this->registry->ensureFolder(), PathUtils::dirname(), PathUtils::basename(), $this->registry->getDepth(), $this->registry->addDirectFile().
-     * Cách hoạt động:
-     * - Bước 1: Đảm bảo thư mục cha của file đã tồn tại trong `FolderRegistry`.
-     * - Bước 2: Tạo nút file với ID dạng `'file:' . $path`, đếm số dòng code (`substr_count("\n") + 1`), đặt sẵn `inDegree = 0` và `outDegree = 0`.
-     * - Bước 3: Ghi nhận file vào danh sách con trực tiếp của thư mục cha.
+     * Làm gì: Thêm một tệp vào sơ đồ và gắn vào thư mục chứa tệp.
+     * Cách làm:
+     * 1. Tạo thông tin nhận diện, loại tệp và số dòng.
+     * 2. Thêm điểm đại diện cho tệp và ghi nhận vào đúng thư mục.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
+     * - backend/src/CodeAnalysis/Graph/FolderRegistry.php: ghi nhớ cây thư mục và cộng số tệp, số liên kết cho từng thư mục.
      *
      * @param array{path: string, content: string, size: int, isBinary: bool, lang: string} $f
      */
@@ -107,20 +78,10 @@ final class GraphBuilder
     }
 
     /**
-     * Chức năng: Thêm một tham chiếu phụ thuộc (đường nối có hướng) từ nút nguồn sang nút đích; nếu cặp nguồn-đích đã có cạnh nối thì gộp thêm chi tiết dòng gọi vào cạnh đó thay vì vẽ chồng nhiều cạnh.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào:
-     *   + $sourceId: ID nút nguồn (ví dụ `file:app.php` hoặc `db:orders`).
-     *   + $targetId: ID nút đích (ví dụ `file:router.php`, `api:...`, `db:users`).
-     *   + $refObj: Thông tin chi tiết lần gọi (số dòng `line`, chuỗi thô `raw`, loại cạnh `edgeType`, `method`, `endpoint`).
-     *   + $isApi: Đánh dấu cạnh này có phải lời gọi API/Form hay không (mặc định `false`).
-     * - Đầu ra: Không trả về giá trị; cập nhật `$this->edges`, `$this->depEdgeIndex`, và tăng `outDegree`/`inDegree` cho hai nút đầu mút.
-     * Gọi đến đâu: Chỉ thao tác trên mảng nội bộ `$this->edges`, `$this->depEdgeIndex`, `$this->nodeMap`.
-     * Cách hoạt động:
-     * - Bước 1: Tạo khóa cặp hướng `"{$sourceId}->{$targetId}"`.
-     * - Bước 2: Nếu cặp này chưa có cạnh nối -> tạo cạnh mới trong `$this->edges`, lưu chỉ số vào `$this->depEdgeIndex`, đồng thời tăng `outDegree` của nút nguồn và `inDegree` của nút đích lên 1.
-     * - Bước 3: Nếu cạnh đã tồn tại và lần thêm mới là gọi API (`$isApi === true`), nâng cấp cạnh đó lên loại `'api-call'` để nổi bật trên sơ đồ.
-     * - Bước 4: Kiểm tra tránh ghi trùng cùng một dòng + chuỗi gọi + phương thức vào mảng `refs`, nếu chưa có thì thêm `$refObj` vào `refs`.
+     * Làm gì: Ghi đường nối từ phần gọi đến phần được.
+     * Cách làm:
+     * 1. Xác định điểm đầu, điểm cuối và vị trí lời.
+     * 2. Nếu đường nối đã có thì gom thêm chi tiết, tránh vẽ chồng đường giống nhau.
      *
      * @param array<string, mixed> $refObj
      */
@@ -162,16 +123,14 @@ final class GraphBuilder
     }
 
     /**
-     * Chức năng: Tạo mới (hoặc cập nhật nếu đã có) một nút đại diện cho API endpoint (có thể là API ngoài như `api.github.com` hoặc route nội bộ chưa khớp file) và gom nó vào thư mục ảo `external_api/<host>` hoặc `api_endpoints`.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $endpoint (chuỗi URL/đường dẫn API), $method (phương thức HTTP như `GET`/`POST`, có thể null).
-     * - Đầu ra: Chuỗi ID của nút API vừa tạo hoặc đã tồn tại (`'api:...'`).
-     * Gọi đến đâu: self::parseApiEndpointLabel(), $this->registry->ensureFolder(), $this->registry->getDepth(), $this->registry->addDirectFile().
-     * Cách hoạt động:
-     * - Bước 1: Gọi `parseApiEndpointLabel()` để tách tên miền `$host`, nhãn hiển thị ngắn `$label` và cờ `$isExternal`.
-     * - Bước 2: Sinh ID duy nhất dạng `api:<host>:<label>` (nếu API ngoài) hoặc `api:route:<label>` (nếu route nội bộ).
-     * - Bước 3: Nếu nút API này đã tồn tại -> bổ sung thêm phương thức HTTP và chuỗi endpoint chưa có rồi trả về ID.
-     * - Bước 4: Nếu chưa tồn tại -> tạo thư mục ảo phù hợp, tạo nút `kind = 'api'`, tăng bộ đếm `$this->apiNodeCount`, gắn vào thư mục ảo và trả về ID.
+     * Làm gì: Tạo mới (hoặc cập nhật nếu đã có) một nút đại diện cho API địa chỉ gọi (có thể là API ngoài như api.github.com hoặc route nội bộ chưa khớp tệp) và gom nó vào thư mục ảo external_api/<host> hoặc api_endpoints.
+     * Cách làm:
+     * 1. Gọi để tách tên miền host, nhãn hiển thị ngắn label và cờ thông tin cần.
+     * 2. Sinh ID duy nhất dạng api:<host>:<label> (nếu API ngoài) hoặc api:route:<label> (nếu route nội bộ).
+     * 3. Nếu nút API này đã tồn tại -> bổ sung thêm phương thức HTTP và chuỗi địa chỉ gọi chưa có rồi đưa ra kết quả ID.
+     * 4. Nếu chưa tồn tại -> tạo thư mục ảo phù hợp, tạo nút kind = 'api', tăng bộ đếm phần hỗ trợ đang dùng, gắn vào thư mục ảo và đưa ra kết quả ID.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Graph/FolderRegistry.php: ghi nhớ cây thư mục và cộng số tệp, số liên kết cho từng thư mục.
      */
     public function ensureApiNode(string $endpoint, ?string $method): string
     {
@@ -217,17 +176,13 @@ final class GraphBuilder
     }
 
     /**
-     * Chức năng: Tạo mới (hoặc cập nhật thông tin nếu đã có) một nút đại diện cho bảng hoặc View trong cơ sở dữ liệu và đặt nó vào thư mục ảo `database`.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào:
-     *   + $rawName: Tên bảng thô (có thể kèm schema hoặc dấu ngoặc như `` `public`.`users` ``).
-     *   + $opts: Tùy chọn bổ sung như `dialect` (`MySQL`/`PostgreSQL`/`SQL`), `dbKind` (`TABLE`/`VIEW`), `sqlFile` (đường dẫn file .sql định nghĩa bảng).
-     * - Đầu ra: Khóa chữ thường của bảng trong `$this->dbTableMap` (ví dụ `'users'`), hoặc `null` nếu tên bảng không hợp lệ.
-     * Gọi đến đâu: SqlParserUtils::cleanSqlIdent(), $this->registry->ensureFolder(), $this->registry->getDepth(), $this->registry->addDirectFile().
-     * Cách hoạt động:
-     * - Bước 1: Làm sạch tên bảng bằng `SqlParserUtils::cleanSqlIdent()`; nếu rỗng thì trả về `null`.
-     * - Bước 2: Chuyển tên về chữ thường làm khóa tra cứu `$key`. Nếu bảng đã tồn tại trong `$this->dbTableMap`, cập nhật bổ sung `dialect`, `dbKind` (nếu là VIEW), danh sách `sqlFiles` rồi trả về `$key`.
-     * - Bước 3: Nếu chưa tồn tại, tạo thư mục ảo `'database'`, tạo nút `kind = 'db'` với danh sách cột/khóa chính/khóa ngoại rỗng ban đầu, lưu vào cả `$this->dbTableMap` lẫn `$this->nodeMap`, gắn vào thư mục và trả về `$key`.
+     * Làm gì: Tạo hoặc bổ sung điểm đại diện cho bảng dữ liệu.
+     * Cách làm:
+     * 1. Tìm bảng đã biết hoặc tạo bảng mới trong nhóm dữ liệu.
+     * 2. Gom thông tin về cột, khóa và nơi tạo bảng để hiển thị.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Sql/SqlParserUtils.php: đọc từng phần câu lệnh SQL mà không nhầm dấu ngăn cách nằm trong ngoặc hoặc chuỗi chữ.
+     * - backend/src/CodeAnalysis/Graph/FolderRegistry.php: ghi nhớ cây thư mục và cộng số tệp, số liên kết cho từng thư mục.
      *
      * @param array<string, mixed> $opts
      */
@@ -283,17 +238,13 @@ final class GraphBuilder
     }
 
     /**
-     * Chức năng: Hoàn tất việc dựng đồ thị sau khi tất cả các bộ phân tích đã chạy xong: đồng bộ thông tin cột/khóa của bảng DB, tô màu cụm thư mục, thêm nút và cạnh cấu trúc cây thư mục, rồi tổng hợp toàn bộ số liệu thống kê.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $rootName (tên dự án), $files (danh sách file đã chuẩn hóa).
-     * - Đầu ra: Mảng kết quả đồ thị hoàn chỉnh gồm `projectName`, `rootFolderId`, `folders`, `nodes`, `edges`, `normalizedFiles` và `stats`.
-     * Gọi đến đâu: $this->registry->assignColors(), $this->registry->aggregate(), $this->registry->all().
-     * Cách hoạt động:
-     * - Bước 1: Đồng bộ ngược các thay đổi cột/khóa chính/khóa ngoại từ `$this->dbTableMap` vào `$this->nodeMap` (vì mảng PHP được sao chép theo giá trị) trong khi vẫn giữ nguyên `inDegree` và `outDegree` đã đếm được trên `$this->nodeMap`.
-     * - Bước 2: Gọi `assignColors()` và `aggregate()` để tô màu và đếm tổng file cho toàn bộ cây thư mục.
-     * - Bước 3: Biến mỗi thư mục thành một nút `kind = 'folder'` trong `$this->nodeMap` và tạo các cạnh cấu trúc (`hierarchy` giữa thư mục cha-con, `contain` giữa thư mục và các nút con trực tiếp).
-     * - Bước 4: Đếm số file theo từng ngôn ngữ (`langCounts`), tổng số cạnh phụ thuộc, tổng số lời gọi API và tổng số khóa ngoại (`db-fk`).
-     * - Bước 5: Đóng gói tất cả thành mảng kết quả trả về cho API.
+     * Làm gì: Hoàn tất cây thư mục và thống kê của sơ đồ.
+     * Cách làm:
+     * 1. Đồng bộ thông tin bảng dữ liệu sau khi các phần phân tích đã chạy.
+     * 2. Gán màu thư mục và tạo đường nối thể hiện cây thư mục.
+     * 3. Gom các điểm, đường nối và số lượng thành kết quả cuối.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Graph/FolderRegistry.php: ghi nhớ cây thư mục và cộng số tệp, số liên kết cho từng thư mục.
      *
      * @param list<array{path: string, content: string, size: int, isBinary: bool, lang: string}> $files
      * @return array<string, mixed>
@@ -394,15 +345,13 @@ final class GraphBuilder
     }
 
     /**
-     * Chức năng: Phân tích một chuỗi endpoint API thành 3 thông tin gọn gàng để hiển thị trên sơ đồ: tên miền (`$host`), nhãn ngắn gọn tối đa 36 ký tự (`$label`), và cờ phân biệt API bên ngoài hay nội bộ (`$isExternal`).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $cleanEp (chuỗi URL hoặc đường dẫn API đã cắt khoảng trắng).
-     * - Đầu ra: Mảng 3 phần tử `[$host, $label, $isExternal]`.
-     * Gọi đến đâu: PathUtils::isExternalUrl(), hàm PHP `preg_replace()`, `parse_url()`, `mb_strlen()`/`mb_substr()` (hoặc `strlen()`/`substr()`).
-     * Cách hoạt động:
-     * - Bước 1: Nếu là URL bên ngoài (`http://`, `https://`, `ws://`, `wss://`), tạm thay biểu thức `${...}` bằng `'param'` để `parse_url()` tách được `host` (+ `port` nếu có) và `path`; đánh dấu `$isExternal = true`.
-     * - Bước 2: Nếu là đường dẫn nội bộ, cắt bỏ phần query `?a=1` để lấy phần đường dẫn làm nhãn.
-     * - Bước 3: Nếu nhãn dài hơn 36 ký tự (ưu tiên tính theo ký tự UTF-8 nếu có extension `mbstring`), rút gọn còn 33 ký tự kèm dấu `…` để không làm tràn chữ trên canvas.
+     * Làm gì: Rút gọn một địa chỉ gọi thành nhãn dễ đọc trên sơ đồ.
+     * Cách làm:
+     * 1. Tách tên máy và phần đường dẫn, nhận biết địa chỉ bên ngoài dự án.
+     * 2. Bỏ phần tìm kiếm và rút ngắn nhãn quá dài.
+     * 3. Giữ thông tin địa chỉ đầy đủ để phần xem chi tiết vẫn dùng được.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      *
      * @return array{0: string, 1: string, 2: bool}
      */

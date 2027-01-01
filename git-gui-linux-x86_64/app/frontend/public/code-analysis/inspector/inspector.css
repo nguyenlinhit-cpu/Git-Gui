@@ -1,25 +1,7 @@
-/*
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Định dạng ngăn kéo Chi tiết (`.inspector`) nổi ở cạnh phải màn hình, gồm:
- *   + Khung xem và chỉnh sửa mã nguồn (`.code-box`, `.code-editor`), tô sáng
- *     dòng code có liên kết (`.code-line.linked`) và hiệu ứng chớp vàng (`.flash`).
- *   + Danh sách các nút liên kết (`.dep-link`) và viên thuốc màu phân biệt
- *     phương thức HTTP/SQL (`.method-pill.m-get`, `m-post`, `m-delete`...).
- *   + Thẻ chi tiết điểm cuối API (`.api-card`) và thẻ lược đồ cột bảng CSDL (`.db-card`).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được nạp bởi `./index.html`, kế thừa các biến CSS từ `./base.css`.
- * - Các class trong file được tạo và bật/tắt bởi `./render_inspector_ui.js` và
- *   `./render_code_viewer_ui.js`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Mặc định `.inspector` ẩn (`display: none`), chỉ hiện khi có `.visible` và tự
- *    nới rộng từ 316px lên 500px khi đang xem file mã nguồn (`.is-file`).
- * 2. Vùng nội dung `.inspector-scroll` cuộn độc lập trong khi tiêu đề và thống kê giữ nguyên ở trên.
- * 3. Mỗi loại thẻ (Code, Dependency, API, Database) có bảng màu nhấn riêng dễ phân biệt ngay lập tức.
- * ==============================================================================
+/**
+ * Làm gì: Định dạng bảng chi tiết tệp, các liên kết và cửa sổ xem mã nguồn.
  */
+
 /* Right floating Inspector, Code Viewer, DB Schema Card, and API Endpoint Card */
 
 /* --- Khung ngăn kéo Inspector nổi bên phải (chừa chỗ cho Minimap phía dưới) --- */

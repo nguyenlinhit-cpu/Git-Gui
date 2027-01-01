@@ -1,36 +1,16 @@
 <?php
+/**
+ * Làm gì: Đọc kết quả kiểm tra tự động của bản lưu GitHub và báo rõ khi thiếu quyền xem.
+ * Dùng đến:
+ * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
+ * - backend/src/GitHub/History/CommitData.php: kiểm tra mã nhận diện bản lưu và gom thông tin bản lưu GitHub theo một cách thống nhất.
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ */
+
 
 declare(strict_types=1);
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - File này dùng để lấy danh sách các bước kiểm tra tự động (CI/CD checks và
- *   commit status, ví dụ: GitHub Actions chạy test, lint, build...) của một commit
- *   cụ thể trên GitHub và tổng hợp thành một trạng thái chung (thành công, thất bại,
- *   đang chạy, không xác định hoặc không có).
- * - Hiểu nôm na giống như xem "bảng điểm kiểm định chất lượng" (dấu tích xanh,
- *   dấu X đỏ, vòng tròn vàng) gắn cạnh mỗi commit trên GitHub.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: controller / endpoint xử lý API lấy checks của commit trên backend
- *   (ví dụ khi người dùng bấm xem chi tiết commit trên giao diện Git GUI).
- * - Gọi tới:
- *   + `CommitData::sha()` để kiểm tra tính hợp lệ của mã commit.
- *   + `App\GitHub\Repository\RepositoryAccess` (`open()`, `get()`) để gọi 2 API GitHub:
- *     `commits/{sha}/status` và `commits/{sha}/check-runs`.
- *   + `App\GitHub\GitHubException` khi gặp lỗi xác thực hoặc dữ liệu sai định dạng.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Kiểm tra mã SHA và mở ngữ cảnh truy cập kho lưu trữ (`$scope`).
- * 2. Lần lượt tải toàn bộ các trang từ 2 nguồn của GitHub: `status` (hệ thống cũ)
- *    và `check-runs` (hệ thống mới như GitHub Actions).
- * 3. Quy đổi trạng thái của từng bước về 3 mức thống nhất: `success`, `failure`, `pending`.
- * 4. Nếu 1 trong 2 nguồn lỗi (trừ lỗi 401 hết phiên đăng nhập), ghi vào mảng `warnings`
- *    thay vì làm hỏng toàn bộ kết quả.
- * 5. Tổng hợp ra trạng thái chung `state`, số bài đạt (`passed`) và tổng số (`total`).
- * ============================================================================
- */
+
 namespace App\GitHub\History;
 use App\GitHub\GitHubException;
 use App\GitHub\Repository\RepositoryAccess;
@@ -38,54 +18,20 @@ use App\GitHub\Repository\RepositoryAccess;
 final class GetCommitChecks
 {
     /**
-     * Chức năng:
-     * - Khởi tạo đối tượng `GetCommitChecks` với công cụ truy cập kho GitHub.
-     *
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: `$access` (tùy chọn, mặc định tự tạo `new RepositoryAccess()`).
-     * - Đầu ra: Không trả về giá trị (hàm khởi tạo).
-     *
-     * Gọi đến đâu:
-     * - Sử dụng `App\GitHub\Repository\RepositoryAccess` để thực hiện các lệnh gọi API GitHub.
-     *
-     * Cách hoạt động:
-     * - Bước 1: Nhận đối tượng `RepositoryAccess` (cho phép truyền bản giả lập khi chạy test)
-     *   và lưu vào thuộc tính chỉ đọc `$this->access`.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để đọc kết quả kiểm tra tự động của bản lưu GitHub và báo rõ khi thiếu quyền xem.
      */
     public function __construct(private readonly RepositoryAccess $access = new RepositoryAccess()) {}
 
     /**
-     * Chức năng:
-     * - Tải toàn bộ danh sách kiểm tra tự động (Commit Statuses + Check Runs) của một commit
-     *   và tính ra trạng thái tổng hợp cùng số lượng kiểm tra đạt/tổng.
-     *
-     * Đầu vào / Đầu ra:
-     * - Đầu vào:
-     *   + `$owner`: tên chủ sở hữu kho trên GitHub (tài khoản hoặc tổ chức).
-     *   + `$repo`: tên kho lưu trữ.
-     *   + `$sha`: mã định danh commit (40 hoặc 64 ký tự hexa).
-     * - Đầu ra: Mảng gồm `items` (danh sách `[name, state]`), `state` (`failure`/`unknown`/
-     *   `pending`/`success`/`none`), `passed` (số check đạt), `total` (tổng số check),
-     *   và `warnings` (danh sách cảnh báo nếu một nguồn không tải được).
-     *
-     * Gọi đến đâu:
-     * - Gọi `CommitData::sha($sha)` để xác thực mã SHA.
-     * - Gọi `$this->access->open($owner, $repo)` để xác thực quyền truy cập repo.
-     * - Gọi `$this->access->get($scope, 'commits/{sha}/status?...')` và
-     *   `$this->access->get($scope, 'commits/{sha}/check-runs?...')`.
-     * - Ném `App\GitHub\GitHubException` nếu lỗi 401 hoặc dữ liệu trả về sai chuẩn.
-     *
-     * Cách hoạt động:
-     * - Bước 1: Kiểm tra `$sha` hợp lệ và mở `$scope` của kho `$owner/$repo`.
-     * - Bước 2: Duyệt lần lượt 2 nguồn API (`status` lấy trường `statuses`, `check-runs`
-     *   lấy trường `check_runs`), phân trang từng đợt 100 mục cho đến khi hết trang.
-     * - Bước 3: Với từng mục kiểm tra, chuẩn hóa trạng thái về 3 giá trị: `success`,
-     *   `failure`, hoặc `pending` (riêng `check-runs` chỉ tính đạt nếu đã `completed` và
-     *   kết luận là `success`/`neutral`/`skipped`).
-     * - Bước 4: Nếu gặp lỗi khi gọi 1 nguồn: lỗi 401 (chưa đăng nhập/hết token) sẽ ném ra ngay;
-     *   các lỗi khác được gom vào `$warnings` để nguồn còn lại vẫn hiển thị bình thường.
-     * - Bước 5: Tính trạng thái tổng thể theo thứ tự ưu tiên: có lỗi (`failure`) -> có cảnh báo
-     *   (`unknown`) -> có mục đang chạy (`pending`) -> có mục và đều đạt (`success`) -> trống (`none`).
+     * Làm gì: Đọc kết quả kiểm tra tự động của bản lưu GitHub và báo rõ khi thiếu quyền xem.
+     * Cách làm:
+     * 1. Xác định kho và những thông tin cần xử lý.
+     * 2. Đọc kết quả kiểm tra tự động của bản lưu GitHub và báo rõ khi thiếu quyền xem.
+     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
+     * Dùng đến:
+     * - backend/src/GitHub/History/CommitData.php: kiểm tra mã nhận diện bản lưu và gom thông tin bản lưu GitHub theo một cách thống nhất.
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Repository/RepositoryAccess.php: kiểm tra tài khoản, quyền trên kho và cung cấp cách đọc hoặc sửa dữ liệu GitHub.
      */
     public function run(string $owner, string $repo, string $sha): array
     {

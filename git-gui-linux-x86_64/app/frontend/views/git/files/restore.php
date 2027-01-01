@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị lựa chọn khôi phục một tệp, nhiều tệp hoặc toàn bộ kho.
+ */
+?>
       <section id="view-restore" class="view-pane is-hidden">
         <form id="restore-form" class="toolbar">
           <select id="restore-scope">

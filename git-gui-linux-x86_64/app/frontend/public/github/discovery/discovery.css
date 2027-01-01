@@ -1,24 +1,7 @@
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (discovery/discovery.css)
- * ============================================================================
- * - Định kiểu giao diện cho thanh tìm kiếm GitHub mở rộng, bảng gợi ý thả xuống
- *   (tài khoản, tổ chức, repository), thẻ thông tin hồ sơ người dùng và nút
- *   "Xem thêm" ở cuối danh sách repository công khai.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được nạp cùng giao diện GitHub và tạo kiểu cho các phần tử do
- *   `discovery/find-github.js` điều khiển (`#gh-discovery-form`,
- *   `#gh-discovery-popup`, `#gh-profile`, `#gh-profile-more`).
- * - Dùng biến chủ đề chung: `--border`, `--panel`, `--panel-2`, `--text`,
- *   `--muted`, `--accent`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * - Gồm 4 nhóm kiểu dáng: (1) Thanh form tìm kiếm gắn ở đầu danh sách repo,
- *   (2) Popup gợi ý nổi với hiệu ứng hover/chọn bằng bàn phím, (3) Khung hồ sơ
- *   người dùng với ảnh đại diện tròn + nút tải thêm, và (4) Responsive dưới 600px.
- * ============================================================================
+/**
+ * Làm gì: Định dạng ô tìm kiếm GitHub, gợi ý kết quả và trang tài khoản.
  */
+
 
 /* --- 1. Thanh nhập liệu và nút tìm kiếm GitHub --- */
 .gh-repos-header { position:relative; }

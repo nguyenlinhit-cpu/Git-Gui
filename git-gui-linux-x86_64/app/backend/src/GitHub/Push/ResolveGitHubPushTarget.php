@@ -1,37 +1,17 @@
 <?php
+/**
+ * Làm gì: Chọn đúng kho nhận thay đổi trên GitHub và chuẩn bị quyền gửi cần thiết.
+ * Dùng đến:
+ * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+ * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * TỔNG QUAN FILE: ResolveGitHubPushTarget.php
- * ============================================================================
- *
- * 1. CHỨC NĂNG CỦA FILE:
- *    - Đóng vai trò "người dẫn đường trước khi đẩy code (git push)" lên một kho lưu trữ GitHub.
- *    - Tự động xác định địa chỉ đích HTTPS, tên remote tương ứng trong kho Git trên máy
- *      (tái sử dụng remote có sẵn nếu đã trỏ đúng repo đó, hoặc đặt tên namespace riêng để
- *      không làm lẫn với remote gốc), và chuẩn bị biến môi trường xác thực tạm thời cho lệnh git.
- *
- * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *    - Được gọi từ `App\Http\ApiController` trong 3 API:
- *      `GET /api/github/push-status`, `POST /api/github/push-preview`, `POST /api/github/push`.
- *    - Gọi tới:
- *      + `App\Git\GitRepository::runOrFail()`: chạy lệnh `git remote` và `git remote get-url`.
- *      + `GitHubSessionStore::loadToken()` & `path()`: kiểm tra phiên đăng nhập và đọc token.
- *      + `GitHubCliClient::readAuthToken()`: lấy OAuth token thực khi phiên là `gh-cli`.
- *      + `GitHubException`: báo lỗi 400 (tên repo sai) hoặc 401 (chưa đăng nhập / hết phiên).
- *
- * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *    - Bước 1: Kiểm tra tên tài khoản `$owner` và tên kho `$name` có hợp lệ không.
- *    - Bước 2: Kiểm tra người dùng đã đăng nhập GitHub chưa.
- *    - Bước 3: Quét toàn bộ remote hiện có trong repo local xem có remote nào đang trỏ đúng tới
- *      `owner/name` (dù bằng HTTPS hay SSH) để tái sử dụng; nếu chưa có thì dùng tên riêng `git-gui/<owner>/<name>`.
- *    - Bước 4: Nếu `$authenticate` bật (khi thật sự kết nối mạng để xem trước hoặc push),
- *      tạo biến môi trường `GIT_CONFIG_*` đính kèm header xác thực tạm thời (không ghi token vào đĩa)
- *      và vô hiệu hóa `credential.helper` để Git không tự bật cửa sổ hỏi mật khẩu.
- * ============================================================================
- */
+
 
 namespace App\GitHub\Push;
 
@@ -45,30 +25,21 @@ use App\Git\GitRepository;
 final class ResolveGitHubPushTarget
 {
     /**
-     * Chức năng: Khởi tạo dịch vụ xác định đích push GitHub với bộ lưu phiên và CLI client tùy chọn.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$store` (`GitHubSessionStore`), `$cli` (`?GitHubCliClient`, tùy chọn).
-     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `ResolveGitHubPushTarget`).
-     * Gọi đến đâu: Tự khởi tạo mặc định `new GitHubSessionStore()` nếu không truyền vào.
-     * Cách hoạt động:
-     *   - Lưu sẵn các phụ thuộc vào thuộc tính `readonly`.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để chọn đúng kho nhận thay đổi trên GitHub và chuẩn bị quyền gửi cần thiết.
      */
     public function __construct(private readonly GitHubSessionStore $store = new GitHubSessionStore(), private readonly ?GitHubCliClient $cli = null) {}
 
     /**
-     * Chức năng: Tính toán đầy đủ thông tin đích push (URL HTTPS, tên remote theo dõi, và biến môi trường xác thực tạm thời).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$repository` (kho Git local đang mở), `$owner` (tên chủ repo GitHub), `$name` (tên repo GitHub),
-     *     `$authenticate` (`true` nếu cần kèm thông tin đăng nhập để gọi mạng thật, `false` nếu chỉ đọc trạng thái local).
-     *   - Đầu ra: Mảng `['url' => string, 'remote' => string, 'env' => array<string, string>]`.
-     * Gọi đến đâu: `$this->store->loadToken()`, `$this->store->path()`, `$repository->runOrFail()` (`git remote`, `git remote get-url`),
-     *   `GitHubCliClient::readAuthToken()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Xác thực định dạng `$owner` (chữ, số, gạch ngang) và `$name` (chữ, số, `.`, `_`, `-`, không phải `.`/`..`).
-     *   - Bước 2: Đảm bảo đã có phiên đăng nhập GitHub; chưa có thì ném lỗi 401.
-     *   - Bước 3: Liệt kê các remote của repo local và so khớp URL push với `github.com/<owner>/<name>` (hỗ trợ cả HTTPS và SSH, không phân biệt hoa thường).
-     *   - Bước 4: Nếu chưa có remote nào khớp, dùng tên remote ảo `git-gui/<owner>/<name>` để tách biệt tracking refs.
-     *   - Bước 5: Nếu `$authenticate` là `true`, giải mã token thật (kể cả khi dùng `gh-cli`) và dựng bộ biến môi trường `GIT_CONFIG_*` truyền header Basic Auth chỉ trong phiên chạy lệnh Git đó.
+     * Làm gì: Chọn đúng kho nhận thay đổi trên GitHub và chuẩn bị quyền gửi cần thiết.
+     * Cách làm:
+     * 1. Xác định kho và những thông tin cần xử lý.
+     * 2. Chọn đúng kho nhận thay đổi trên GitHub và chuẩn bị quyền gửi cần thiết.
+     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
      */
     public function run(GitRepository $repository, string $owner, string $name, bool $authenticate): array
     {
@@ -91,7 +62,7 @@ final class ResolveGitHubPushTarget
                 break;
             }
         }
-        // Keep tracking refs for an unrelated destination separate from the source repository's remotes.
+        // Ghi nhớ nhánh của nơi nhận riêng để không lẫn với các kho mà nguồn đang kết nối.
         $remote ??= 'git-gui/' . strtolower($owner . '/' . $name);
         $env = [];
         if ($authenticate) {

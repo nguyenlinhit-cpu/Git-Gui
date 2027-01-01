@@ -1,50 +1,22 @@
+/**
+ * Làm gì: Hiển thị cây tệp, nội dung thay đổi và kết quả tìm chữ trong một bản lưu GitHub.
+ * Dùng đến:
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/git/history/render-diff.js: dựng bảng nội dung trước và sau khi thay đổi mà không tạo quá nhiều dòng cùng lúc.
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/github/history/commit-detail.js: mở chi tiết một bản lưu GitHub cùng thông tin người tạo và các tệp thay đổi.
+ * - frontend/public/github/history/read-history.js: hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 'use strict';
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (history/commit-files.js)
- * ============================================================================
- * - Xử lý toàn bộ phần xem thay đổi tệp (diff) bên trong màn hình chi tiết một
- *   commit GitHub: phân tích patch diff, vẽ từng tệp ở chế độ hai cột (split)
- *   hoặc một cột (unified), thu gọn các tệp diff lớn để tránh lag, dựng cây
- *   thư mục tệp bên trái, lọc tệp theo tên/trạng thái và tìm kiếm mã nguồn
- *   trong các patch đã tải (kèm nhảy tới từng dòng khớp trước/sau).
- * - Hình dung đơn giản: Giống khu vực "Files changed" của GitHub — bên trái là
- *   cây thư mục các tệp thay đổi, bên phải là danh sách diff chi tiết có nút
- *   sao chép đường dẫn, chuyển chế độ diff, mở xem toàn bộ tệp và ô tìm kiếm
- *   từng dòng code bị sửa.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `history/commit-detail.js`: `appendGitHubCommitFile()` và
- *   `applyGitHubCommitFileFilters()`.
- * - Gọi lại `history/commit-detail.js`: `updateGitHubCommitSummary()`,
- *   `browseGitHubCommitFiles()`.
- * - Gọi hàm dùng chung: `renderFileDiff()` (vẽ bảng diff hai cột),
- *   `buildFileTree()`, `createTreeItem()`, `fileIconCode()`, `branchSearchText()`
- *   (từ `branch-picker.js`), `copyGitHubHistoryText()` (từ `read-history.js`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Mỗi tệp tải về được `appendGitHubCommitFile()` tạo khung; tệp lớn (>60KB
- *    hoặc >400 dòng) hoặc nằm sau tệp thứ 20 sẽ hiện nút "Load diff" để tránh
- *    treo giao diện.
- * 2. `renderGitHubCommitFile()` phân tích patch qua `parseGitHubCommitPatch()`
- *    rồi vẽ diff unified hoặc diff hai cột kèm các nút thao tác ở thanh tiêu đề.
- * 3. `renderGitHubCommitTree()` dựng cây thư mục có thể đóng/mở và bấm nhảy tới
- *    từng tệp (`focusGitHubCommitFile`).
- * 4. `searchGitHubCommitCode()` duyệt các dòng trong patch đang hiển thị, gom
- *    danh sách khớp và tô sáng từng dòng khớp qua `showGitHubCommitSearchMatch()`.
- * ============================================================================
- */
+
 
 /**
- * Chức năng: Phân tích chuỗi unified diff (`patch`) của một tệp do GitHub trả về thành danh sách các khối thay đổi (`hunks`) và từng dòng kèm số dòng bên cũ/bên mới.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `patch` (chuỗi văn bản unified diff bắt đầu bằng các dòng `@@ -old,+new @@`).
- *   - Đầu ra: Đối tượng `{ hunks, lines }` trong đó mỗi `line` gồm `{ raw, text, side: 'old' | 'new', number }`.
- * Gọi đến đâu: Chỉ dùng biểu thức chính quy và mảng thuần JavaScript.
- * Cách hoạt động:
- *   - Bước 1: Duyệt từng dòng của `patch`; nếu gặp dòng đầu khối `@@ -X,... +Y,... @@`, cập nhật bộ đếm `oldLine`, `newLine` và lưu vào `hunks`.
- *   - Bước 2: Bỏ qua các dòng trước hunk đầu tiên; với dòng `-` ghi nhận bên `old` và tăng `oldLine`, dòng `+` ghi nhận bên `new` và tăng `newLine`, dòng khoảng trắng `' '` (ngữ cảnh) tăng cả hai bộ đếm.
+ * Làm gì: Tách phần thay đổi của GitHub thành các dòng trước và sau.
+ * Cách làm:
+ * 1. Đọc từng đoạn thay đổi để xác định số dòng bắt đầu.
+ * 2. Phân loại dòng thêm, xóa, giữ nguyên và cập nhật số dòng cho mỗi bên.
  */
 function parseGitHubCommitPatch(patch) {
     const hunks=[];const lines=[];let oldLine=null;let newLine=null;
@@ -61,15 +33,14 @@ function parseGitHubCommitPatch(patch) {
 }
 
 /**
- * Chức năng: Trang trí thanh tiêu đề (`<summary>`) của mỗi khung tệp diff với số dòng `+thêm`/`−xóa` tô màu và 3 nút nhanh (chép đường dẫn, chuyển kiểu diff split/unified, mở xem tệp tại commit).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `record` (bản ghi tệp trong `detail.fileMap`), `summary` (phần tử `<summary>` của khung tệp).
- *   - Đầu ra: Cập nhật vùng đếm dòng và gắn nhóm nút `.gh-commit-file-actions` vào `summary`.
- * Gọi đến đâu: Gọi `copyGitHubHistoryText()`, `renderGitHubCommitFile()`, `showGitHubCommitSearchMatch()`, `browseGitHubCommitFiles()`.
- * Cách hoạt động:
- *   - Bước 1: Thay phần `.muted` thành 2 thẻ `<span>` màu xanh (`+additions`) và đỏ (`−deletions`).
- *   - Bước 2: Tạo 3 nút biểu tượng; tự khóa nút đổi chế độ diff nếu GitHub không có patch, và khóa nút mở tệp nếu tệp đã bị xóa nhưng không có commit cha.
- *   - Bước 3: Chặn nổi bọt (`preventDefault` + `stopPropagation`) để bấm nút trên `<summary>` không làm đóng/mở khung `<details>` ngoài ý muốn.
+ * Làm gì: Dựng hàng tiêu đề cho một tệp trong bản lưu.
+ * Cách làm:
+ * 1. Tạo tên tệp, trạng thái và số dòng thêm, xóa.
+ * 2. Gắn các nút thao tác phù hợp với tệp đó.
+ * Dùng đến:
+ * - frontend/public/github/history/commit-detail.js: mở chi tiết một bản lưu GitHub cùng thông tin người tạo và các tệp thay đổi.
+ * - frontend/public/github/history/read-history.js: hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function commitFileHeader(record,summary) {
     const file=record.file;
@@ -88,16 +59,13 @@ function commitFileHeader(record,summary) {
 }
 
 /**
- * Chức năng: Vẽ hoàn chỉnh nội dung diff cho một tệp (`record`) theo chế độ đang chọn (unified một cột hoặc split hai cột qua `renderFileDiff`).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `record` (bản ghi tệp trong `detail.fileMap`).
- *   - Đầu ra: Thay thế nội dung bên trong `record.container`, đánh dấu `record.rendered = true` và cập nhật lại tóm tắt commit.
- * Gọi đến đâu: Gọi `parseGitHubCommitPatch()`, `renderFileDiff()`, `commitFileHeader()`, `updateGitHubCommitSummary()`.
- * Cách hoạt động:
- *   - Bước 1: Phân tích patch nếu chưa phân tích (`record.parsed`), giữ nguyên trạng thái đang mở/đóng (`wasOpen`).
- *   - Bước 2: Nếu đang chọn chế độ `unified` và có patch, dựng `<pre class="gh-commit-unified">` với từng dòng gắn `data-side` và `data-line` (để tìm kiếm code có thể nhảy tới chính xác).
- *   - Bước 3: Ngược lại, gọi `renderFileDiff()` để dựng bảng diff hai cột (hoặc hiện thông báo tệp nhị phân/tệp lớn không có patch).
- *   - Bước 4: Gắn thanh hành động bằng `commitFileHeader()`, đưa vào DOM và cập nhật thống kê commit.
+ * Làm gì: Hiển thị nội dung thay đổi của một tệp trên GitHub.
+ * Cách làm:
+ * 1. Chuẩn bị vùng xem và đọc các dòng thay đổi.
+ * 2. Dựng cách xem phù hợp, hoặc thông báo khi không có phần thay đổi dạng văn bản.
+ * Dùng đến:
+ * - frontend/public/git/history/render-diff.js: dựng bảng nội dung trước và sau khi thay đổi mà không tạo quá nhiều dòng cùng lúc.
+ * - frontend/public/github/history/commit-detail.js: mở chi tiết một bản lưu GitHub cùng thông tin người tạo và các tệp thay đổi.
  */
 function renderGitHubCommitFile(record) {
     const file=record.file;const patch=file.patch||'';
@@ -116,15 +84,12 @@ function renderGitHubCommitFile(record) {
 }
 
 /**
- * Chức năng: Thêm một tệp thay đổi vào danh sách diff của commit; tự động trì hoãn vẽ (hiện nút "Load diff") với các tệp diff quá lớn hoặc từ tệp thứ 21 trở đi để giữ giao diện mượt mà.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `detail` (`ghHistoryContext.detail`), `file` (dữ liệu một tệp thay đổi từ API `/api/github/commit`).
- *   - Đầu ra: Lưu bản ghi mới vào `detail.fileMap` và gắn khung tệp vào `#gh-history-detail-files`.
- * Gọi đến đâu: Gọi `commitFileHeader()` và `renderGitHubCommitFile()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu `file.path` đã tồn tại trong `detail.fileMap`.
- *   - Bước 2: Tạo `container` và `record`, đưa vào `fileMap` và DOM.
- *   - Bước 3: Kiểm tra nếu patch lớn (> 60.000 ký tự hoặc > 400 dòng) hoặc tổng số tệp đã vượt 20 -> chỉ vẽ khung rút gọn kèm nút "Load diff"; ngược lại gọi `renderGitHubCommitFile()` vẽ ngay.
+ * Làm gì: Thêm một tệp của bản lưu vào màn hình chi tiết.
+ * Cách làm:
+ * 1. Tạo vùng chứa, tiêu đề và nội dung cho tệp.
+ * 2. Lưu thông tin hàng vừa dựng để lọc, tìm kiếm và cuộn tới sau này.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function appendGitHubCommitFile(detail,file) {
     if(detail.fileMap.has(file.path))return;
@@ -140,14 +105,13 @@ function appendGitHubCommitFile(detail,file) {
 }
 
 /**
- * Chức năng: Trả về danh sách các bản ghi tệp đang khớp với cả bộ lọc từ khóa đường dẫn lẫn bộ lọc trạng thái tệp (added / modified / removed / renamed).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: Không có tham số (đọc `#gh-history-detail-filter`, `#gh-history-detail-file-state` và `ghHistoryContext.detail`).
- *   - Đầu ra: Mảng các `record` hợp lệ để hiển thị.
- * Gọi đến đâu: Gọi `branchSearchText()` (từ `branch-picker.js`).
- * Cách hoạt động:
- *   - Bước 1: Đọc từ khóa lọc (chuẩn hóa không dấu) và trạng thái tệp đang chọn.
- *   - Bước 2: Lọc `detail.fileMap.values()` theo `file.status` và kiểm tra `file.path` cùng `file.oldPath` (tên cũ nếu bị đổi tên) có chứa từ khóa không.
+ * Làm gì: Lấy các tệp của bản lưu đang được phép hiện theo bộ lọc.
+ * Cách làm:
+ * 1. Đọc lựa chọn lọc tệp hiện tại.
+ * 2. Chọn các mục phù hợp trong danh sách đã tải.
+ * Dùng đến:
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function visibleGitHubCommitFiles() {
     const detail=ghHistoryContext?.detail;if(!detail)return [];
@@ -156,18 +120,26 @@ function visibleGitHubCommitFiles() {
 }
 
 /**
- * Chức năng: Vẽ cây thư mục tệp thay đổi ở thanh bên trái (`#gh-history-detail-tree`), hỗ trợ đóng/mở từng thư mục, biểu tượng tệp, huy hiệu trạng thái (+/−/R/M) và tự động bung thư mục khi gõ lọc.
- * Đầu vào / Đầu ra: Không nhận tham số; dựng lại toàn bộ DOM bên trong `#gh-history-detail-tree` và ẩn/hiện dòng rỗng.
- * Gọi đến đâu: Gọi `visibleGitHubCommitFiles()`, `buildFileTree()`, `createTreeItem()`, `fileIconCode()`, `focusGitHubCommitFile()`.
- * Cách hoạt động:
- *   - Bước 1: Lấy danh sách tệp đang hiển thị và dựng cấu trúc cây phân cấp bằng `buildFileTree()`.
- *   - Bước 2: Dùng hàm đệ quy nội bộ `render(node, depth)` để sắp xếp tệp và thư mục theo bảng chữ cái tiếng Việt, gắn huy hiệu trạng thái cho tệp và nút đóng/mở cho thư mục.
- *   - Bước 3: Tự mở các thư mục mới phát hiện hoặc khi từ khóa lọc vừa thay đổi để người dùng nhìn thấy ngay kết quả khớp.
+ * Làm gì: Vẽ cây thư mục tệp thay đổi ở thanh bên trái (#gh-history-detail-tree), hỗ trợ đóng/mở từng thư mục, biểu tượng tệp, huy hiệu trạng thái (+/−/R/M) và tự động bung thư mục khi gõ lọc.
+ * Cách làm:
+ * 1. Lấy danh sách tệp đang hiển thị và dựng cấu trúc cây phân cấp.
+ * 2. Dùng hàm đi tiếp lần lượt vào các phần con nội bộ để sắp xếp tệp và thư mục theo bảng chữ cái tiếng Việt, gắn huy hiệu trạng thái cho tệp và nút đóng/mở cho thư mục.
+ * 3. Tự mở các thư mục mới phát hiện hoặc khi từ khóa lọc vừa thay đổi để người dùng nhìn thấy ngay kết quả khớp.
+ * Dùng đến:
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function renderGitHubCommitTree() {
     const detail=ghHistoryContext?.detail;if(!detail)return;
     const files=visibleGitHubCommitFiles();const tree=buildFileTree(files.map(record=>record.file.path));const query=$('gh-history-detail-filter').value.trim();const changedQuery=detail.treeQuery!==query;detail.treeQuery=query;
-    // Hàm đệ quy dựng danh sách <ul> cho một nút thư mục ở độ sâu `depth`.
+    /**
+     * Làm gì: Dựng một nhánh của cây tệp thay đổi trong bản lưu GitHub.
+     * Cách làm:
+     * 1. Xếp các thư mục và tệp trong phần đang xét.
+     * 2. Gắn từng dòng vào cây và nối thao tác chọn để mở phần so sánh đúng tệp.
+     * Dùng đến:
+     * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+     */
     function render(node,depth) {
         const list=document.createElement('ul');
         for(const file of [...node.files].sort((a,b)=>a.name.localeCompare(b.name,'vi'))) {
@@ -188,15 +160,10 @@ function renderGitHubCommitTree() {
 }
 
 /**
- * Chức năng: Chọn và mở rộng một tệp diff cụ thể (tự nạp diff nếu trước đó đang bị thu gọn, bung mọi thư mục cha trên cây và tùy chọn cuộn màn hình tới đúng tệp đó).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `record` (bản ghi tệp cần chọn), `scroll` (boolean, mặc định `true` để cuộn tới đầu khung diff).
- *   - Đầu ra: Cập nhật `detail.selectedPath`, vẽ lại cây tệp và cuộn/focus tới tệp.
- * Gọi đến đâu: Gọi `renderGitHubCommitFile()` và `renderGitHubCommitTree()`.
- * Cách hoạt động:
- *   - Bước 1: Nếu tệp chưa được vẽ diff (`!record.rendered`), gọi `renderGitHubCommitFile(record)` ngay.
- *   - Bước 2: Đánh dấu mở tất cả thư mục cha trong `detail.expandedDirs`, lưu `selectedPath`, mở `<details>` và vẽ lại cây.
- *   - Bước 3: Nếu `scroll = true`, focus vào thanh `<summary>` và cuộn khung diff lên đầu vùng nhìn.
+ * Làm gì: Đưa một tệp của bản lưu vào vị trí đang xem.
+ * Cách làm:
+ * 1. Mở phần nội dung tệp nếu đang thu gọn.
+ * 2. Cập nhật lựa chọn rồi cuộn đến vùng chứa tệp.
  */
 function focusGitHubCommitFile(record,scroll=true) {
     const detail=ghHistoryContext?.detail;if(!detail)return;
@@ -207,12 +174,12 @@ function focusGitHubCommitFile(record,scroll=true) {
 }
 
 /**
- * Chức năng: Áp dụng bộ lọc tệp hiện tại: ẩn/hiện từng khung diff bên phải, vẽ lại cây tệp bên trái, cập nhật dòng thống kê số tệp khớp và chạy lại tìm kiếm mã nguồn (nếu đang có từ khóa tìm code).
- * Đầu vào / Đầu ra: Không nhận tham số; cập nhật `hidden` trên từng `record.container`, cây tệp và `#gh-history-detail-filter-status`.
- * Gọi đến đâu: Gọi `visibleGitHubCommitFiles()`, `renderGitHubCommitTree()`, `searchGitHubCommitCode()`.
- * Cách hoạt động:
- *   - Bước 1: Tạo tập `Set` các đường dẫn tệp thỏa mãn bộ lọc và bật/tắt `container.hidden` tương ứng.
- *   - Bước 2: Vẽ lại cây thư mục, hiện số tệp khớp bộ lọc và chạy lại tìm code nếu ô tìm code không rỗng.
+ * Làm gì: Áp dụng bộ lọc tệp hiện tại: ẩn/hiện từng khung diff bên phải, vẽ lại cây tệp bên trái, cập nhật dòng thống kê số tệp khớp và chạy lại tìm kiếm mã nguồn (nếu đang có từ khóa tìm code).
+ * Cách làm:
+ * 1. Tạo tập Set các đường dẫn tệp thỏa mãn bộ lọc và bật/tắt container.hidden tương ứng.
+ * 2. Vẽ lại cây thư mục, hiện số tệp khớp bộ lọc và chạy lại tìm code nếu ô tìm code không rỗng.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function applyGitHubCommitFileFilters() {
     const detail=ghHistoryContext?.detail;if(!detail)return;
@@ -225,12 +192,12 @@ function applyGitHubCommitFileFilters() {
 }
 
 /**
- * Chức năng: Xóa toàn bộ kết quả và tô sáng của lần tìm kiếm mã nguồn trước đó trong commit.
- * Đầu vào / Đầu ra: Không có tham số; đặt lại `detail.matches`, gỡ lớp `.gh-commit-code-match` và khóa hai nút Trước/Sau.
- * Gọi đến đâu: Thao tác DOM qua `$()`.
- * Cách hoạt động:
- *   - Bước 1: Đặt mảng `matches` rỗng và `matchIndex = -1`.
- *   - Bước 2: Gỡ tô sáng trên mọi dòng code cũ, xóa dòng trạng thái tìm kiếm và khóa nút nhảy Trước/Sau.
+ * Làm gì: Xóa kết quả tìm kiếm trong các tệp của bản lưu.
+ * Cách làm:
+ * 1. Bỏ các dòng đang được đánh dấu.
+ * 2. Đặt lại danh sách kết quả, vị trí hiện tại và thông báo tìm kiếm.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function clearGitHubCommitSearch() {
     const detail=ghHistoryContext?.detail;
@@ -240,13 +207,12 @@ function clearGitHubCommitSearch() {
 }
 
 /**
- * Chức năng: Tìm kiếm chuỗi mã nguồn bên trong các dòng patch của những tệp đang hiển thị (có tùy chọn phân biệt chữ HOA/thường `Match case`) và nhảy tới kết quả đầu tiên.
- * Đầu vào / Đầu ra: Không nhận tham số; điền `detail.matches`, bật/tắt nút Trước/Sau và gọi `showGitHubCommitSearchMatch()`.
- * Gọi đến đâu: Gọi `clearGitHubCommitSearch()`, `visibleGitHubCommitFiles()`, `parseGitHubCommitPatch()`, `showGitHubCommitSearchMatch()`.
- * Cách hoạt động:
- *   - Bước 1: Xóa kết quả cũ và đọc từ khóa ở `#gh-history-detail-search`; nếu trống thì dừng.
- *   - Bước 2: Duyệt qua các tệp đang hiển thị có patch; phân tích patch nếu chưa có và thu thập mọi dòng khớp từ khóa vào `detail.matches`.
- *   - Bước 3: Nếu không tìm thấy thì báo "No matches in loaded patches."; ngược lại chọn kết quả đầu tiên (`matchIndex = 0`) và gọi `showGitHubCommitSearchMatch()`.
+ * Làm gì: Tìm nội dung trong những dòng thay đổi đã tải.
+ * Cách làm:
+ * 1. Đọc từ cần tìm và duyệt các tệp phù hợp bộ lọc.
+ * 2. Gom các dòng khớp rồi chuyển đến kết quả đầu tiên nếu có.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function searchGitHubCommitCode() {
     const detail=ghHistoryContext?.detail;if(!detail)return;
@@ -263,13 +229,12 @@ function searchGitHubCommitCode() {
 }
 
 /**
- * Chức năng: Tô sáng và cuộn màn hình đến đúng dòng mã nguồn tương ứng với kết quả tìm kiếm hiện tại (`detail.matchIndex`).
- * Đầu vào / Đầu ra: Không nhận tham số; tự động bung tệp diff chứa dòng khớp, tô sáng dòng khớp và cập nhật bộ đếm `X / Y matching lines`.
- * Gọi đến đâu: Gọi `focusGitHubCommitFile()` và dùng `querySelector` + `scrollIntoView()`.
- * Cách hoạt động:
- *   - Bước 1: Gỡ lớp tô sáng cũ và gọi `focusGitHubCommitFile(match.record, false)` để bảo đảm khung diff của tệp đó đã được vẽ và mở ra.
- *   - Bước 2: Tìm đúng phần tử dòng theo `[data-side][data-line]` (ở chế độ 2 cột, nội dung code là ô kế tiếp `nextElementSibling` của ô số dòng).
- *   - Bước 3: Gắn lớp `.gh-commit-code-match`, cuộn dòng đó vào giữa màn hình và cập nhật dòng trạng thái `X / Y`.
+ * Làm gì: Đánh dấu và cuộn tới một dòng khớp tìm kiếm.
+ * Cách làm:
+ * 1. Lấy kết quả hiện tại và mở tệp chứa dòng đó.
+ * 2. Tìm ô nội dung tương ứng, làm nổi bật và cập nhật số thứ tự kết quả.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function showGitHubCommitSearchMatch() {
     const detail=ghHistoryContext?.detail;const match=detail?.matches[detail.matchIndex];if(!match)return;

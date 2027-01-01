@@ -1,35 +1,14 @@
 /**
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Bộ mô phỏng vật lý lực lò xo & lực đẩy (Force-Directed Physics) giúp các cụm
- *   thư mục và các nút file tự động dàn đều, tách khỏi nhau gọn gàng mà không bị
- *   đè chồng lên nhau.
- * - Có thể hình dung mỗi đường nối là một sợi lò xo giữ khoảng cách vừa phải, còn
- *   các cụm thư mục không phải cha-con và các nút gần nhau giống như nam châm cùng
- *   cực tự đẩy nhẹ ra xa cho thoáng mắt.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi lặp lại từ `./constellation_graph.js` (lúc mới nạp đồ thị chạy trước
- *   140 nhịp, và chạy nhẹ trong vòng lặp `_loop` khi người dùng kéo nút).
- * - Không gọi ra ngoài file nào khác (thuần tính toán vector 2D).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * - Mỗi lần gọi `stepClusterPhysics(graph, radii, alpha)` thực hiện đúng 4 lực:
- *   1. Lực lò xo theo cạnh: kéo file quanh thư mục chứa nó, giữ khoảng cách cha-con,
- *      và kéo nhẹ các file có gọi lẫn nhau lại gần hơn.
- *   2. Lực đẩy giữa 2 cụm thư mục không phải tổ tiên của nhau để các cụm tách bạch.
- *   3. Lực đẩy chống va chạm giữa từng cặp nút đang hiện để không có 2 nút đè nhau.
- *   4. Kéo nhẹ nút gốc về tâm `(0, 0)`, hãm vận tốc (ma sát 0.80), giới hạn tốc độ
- *      tối đa (22px/nhịp) rồi cộng vận tốc vào tọa độ `(x, y)`.
- * ==============================================================================
+ * Làm gì: Điều chỉnh vị trí các điểm để các cụm trên sơ đồ ít chồng lên nhau.
  */
+
 // Runs one tick of hierarchical force-directed cluster physics.
 
 /**
- * Chức năng: Kiểm tra thư mục `ancId` có phải là thư mục tổ tiên (cha, ông...) của `descId` hay không.
- * Đầu vào / Đầu ra: nhận `folderMap`, `ancId`, `descId` -> trả về `true` nếu là cha-con/tổ tiên, ngược lại `false`.
- * Gọi đến đâu: chỉ tra cứu `folderMap`.
- * Cách hoạt động: lần ngược chuỗi `parentId` từ `descId` lên gốc; nếu gặp `ancId` thì trả `true`.
+ * Làm gì: Kiểm tra một thư mục có nằm phía trên thư mục khác trong cây hay không.
+ * Cách làm:
+ * 1. Đi lần lượt từ thư mục con lên các thư mục cha.
+ * 2. Dừng khi gặp thư mục cần tìm hoặc đã đến gốc.
  */
 function isAncestor(folderMap, ancId, descId) {
   let cur = folderMap.get(descId)?.parentId;
@@ -41,19 +20,11 @@ function isAncestor(folderMap, ancId, descId) {
 }
 
 /**
- * Chức năng: Chạy 1 nhịp mô phỏng vật lý để cập nhật vận tốc `(vx, vy)` và vị trí `(x, y)` của các nút
- *   không bị ghim (`_pinned`), theo mức năng lượng hiện tại `alpha`.
- * Đầu vào / Đầu ra:
- * - Nhận: `graph` (đồ thị), `radii` (`Map<folderId, number>` bán kính từng cụm), `alpha` (hệ số giảm dần từ 1 -> 0).
- * - Trả về: không trả về giá trị; cập nhật trực tiếp `x, y, vx, vy` trên các nút đang hiện trong `graph.nodes`.
- * Gọi đến đâu: gọi `isAncestor` và các phép toán `Math.hypot`, `Math.sqrt`.
- * Cách hoạt động:
- * - Bước 1 (Lò xo): Duyệt mọi cạnh `contain` (thư mục-file), `hierarchy` (thư mục cha-con), `dependency` (file gọi nhau)
- *   và áp lực kéo/đẩy hướng tới khoảng cách mục tiêu `targetDist`.
- * - Bước 2 (Đẩy cụm): Với mọi cặp thư mục không phải gốc và không phải tổ tiên của nhau, nếu gần hơn `minGap` thì đẩy ra.
- * - Bước 3 (Chống đè nút): Với mọi cặp nút đang hiện quá sát nhau, tạo lực đẩy tỉ lệ nghịch khoảng cách.
- * - Bước 4 (Hội tụ & Tích phân): Hút nhẹ tâm gốc về `(0, 0)`, giảm vận tốc 20% mỗi nhịp (damping),
- *   kẹp vận tốc tối đa 22 để chống rung lắc, rồi cộng `vx, vy` vào `x, y`.
+ * Làm gì: Chạy 1 nhịp mô phỏng vật lý để cập nhật vận tốc (vx, vy) và vị trí (x, y) của các nút không bị ghim (_pinned), theo mức năng lượng hiện tại alpha.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Chạy 1 nhịp mô phỏng vật lý để cập nhật vận tốc (vx, vy) và vị trí (x, y) của các nút không bị ghim (_pinned), theo mức năng lượng hiện tại alpha.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
  */
 export function stepClusterPhysics(graph, radii, alpha) {
   const { nodes, edges, folderMap, nodeMap, rootFolderId } = graph;

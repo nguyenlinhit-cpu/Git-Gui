@@ -147,16 +147,63 @@ $('restore-form').addEventListener('submit', (e) => {
     }));
     $('restore-dialog').showModal();
 });
+/**
+ * Làm gì: Kiểm tra tệp đang mở trong Code & Blame có nằm trong phạm vi vừa khôi phục hay không.
+ */
+function isRestoredCodeFile(request, file) {
+    if (!file) return false;
+    if (request.scope === 'repo') return true;
+    if (request.scope === 'file') return request.file === file;
+    return request.scope === 'files' && Array.isArray(request.files) && request.files.includes(file);
+}
+
+/**
+ * Làm gì: Đồng bộ lại trạng thái thay đổi, cây tệp Explorer và khung Code & Blame sau khi khôi phục.
+ */
+async function refreshViewsAfterRestore(request) {
+    await loadCommitState();
+    if (repoCwd !== request.cwd) return;
+    if (typeof loadExplorerList === 'function') {
+        await loadExplorerList().catch((err) => {
+            if ($('explorer-error')) showMsg($('explorer-error'), err.message, true);
+        });
+    }
+    if (repoCwd !== request.cwd) return;
+    const openFile = typeof currentCodeFile === 'string' ? currentCodeFile : null;
+    if (!openFile || !isRestoredCodeFile(request, openFile)) return;
+    const removedByRepoRestore = request.scope === 'repo'
+        && typeof explorerLoadedOnce === 'boolean' && explorerLoadedOnce
+        && Array.isArray(explorerFiles) && !explorerFiles.includes(openFile);
+    if (removedByRepoRestore) {
+        if (selectedFile === openFile) {
+            selectedFile = null;
+            if (typeof renderExplorer === 'function') renderExplorer();
+        }
+        if ($('code-file')) $('code-file').value = '';
+        if ($('code-body')) $('code-body').replaceChildren();
+        if ($('code-meta')) $('code-meta').textContent = 'Chọn một tệp trong Explorer để xem mã nguồn và tác giả từng dòng.';
+        if (typeof resetCodeEditorState === 'function') resetCodeEditorState();
+        return;
+    }
+    if (typeof loadCode === 'function') {
+        $('code-file').value = openFile;
+        await loadCode().catch((err) => {
+            if ($('code-error')) showMsg($('code-error'), err.message, true);
+        });
+    }
+}
+
 $('rd-cancel').addEventListener('click', () => { pendingRestore = null; $('restore-dialog').close(); });
 $('rd-confirm').addEventListener('click', async () => {
     if (!pendingRestore) return;
+    const request = pendingRestore;
     $('rd-confirm').disabled = true;
     try {
-        await api('/api/restore', pendingRestore);
+        await api('/api/restore', request);
         pendingRestore = null;
         $('restore-dialog').close();
         showMsg($('restore-result'), 'Đã khôi phục thành công.', false);
-        await loadCommitState();
+        if (repoCwd === request.cwd) await refreshViewsAfterRestore(request);
         setStatus('ok', 'Đã khôi phục.');
     } catch (e) {
         $('restore-dialog').close();

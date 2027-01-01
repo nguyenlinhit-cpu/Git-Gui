@@ -1,4 +1,13 @@
 <?php
+/**
+ * Làm gì: Nhận yêu cầu tải kho GitHub về máy dưới dạng kho Git hoặc tệp nén.
+ * Dùng đến:
+ * - backend/src/GitHub/Repository/ReadGitHubRepository.php: chuyển việc xem kho, đọc tệp, tải tệp nén và tải kho về máy cho đúng phần xử lý.
+ * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+ * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
+ * - backend/src/Machine/Directories/PathGuard.php: giới hạn các thư mục mà ứng dụng được phép đọc hoặc thay đổi.
+ */
+
 
 declare(strict_types=1);
 
@@ -16,6 +25,18 @@ final class DownloadController extends EndpointController
         '/api/github/zip' => 'githubZip',
     ];
 
+    /**
+     * Làm gì: Nhận yêu cầu tải nhánh GitHub thành kho Git trên máy.
+     * Cách làm:
+     * 1. Kiểm tra cách gửi yêu cầu và đọc thông tin người dùng cung cấp.
+     * 2. Nhờ phần xử lý tương ứng tải nhánh GitHub thành kho Git trên máy.
+     * 3. Đưa kết quả cho phần gửi phản hồi, hoặc báo lỗi khi không làm được.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/ReadGitHubRepository.php: chuyển việc xem kho, đọc tệp, tải tệp nén và tải kho về máy cho đúng phần xử lý.
+     * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+     * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
+     * - backend/src/Machine/Directories/PathGuard.php: giới hạn các thư mục mà ứng dụng được phép đọc hoặc thay đổi.
+     */
     public function githubClone(): array
     {
         $this->context->request->requireMethod('POST');
@@ -36,6 +57,16 @@ final class DownloadController extends EndpointController
         )];
     }
 
+    /**
+     * Làm gì: Tìm thư mục nhận kho được tải về và giữ trong vùng được phép.
+     * Cách làm:
+     * 1. Thử thư mục tải xuống từ cài đặt máy, thư mục cá nhân và thư mục mặc định.
+     * 2. Chọn thư mục có sẵn hoặc tạo thư mục con nếu thư mục cha được phép.
+     * 3. Nếu chưa tìm được thì dùng thư mục mặc định đã được kiểm tra.
+     * Dùng đến:
+     * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+     * - backend/src/Machine/Directories/PathGuard.php: giới hạn các thư mục mà ứng dụng được phép đọc hoặc thay đổi.
+     */
     private function resolveDownloadsDirectory(): string
     {
         $candidates = [];
@@ -80,6 +111,17 @@ final class DownloadController extends EndpointController
         return $this->context->guard->resolve($this->context->defaultCwd);
     }
 
+    /**
+     * Làm gì: Nhận yêu cầu tải nhánh GitHub thành tệp nén ZIP.
+     * Cách làm:
+     * 1. Kiểm tra cách gửi yêu cầu và đọc thông tin người dùng cung cấp.
+     * 2. Nhờ phần xử lý tương ứng tải nhánh GitHub thành tệp nén ZIP.
+     * 3. Đưa kết quả cho phần gửi phản hồi, hoặc báo lỗi khi không làm được.
+     * Dùng đến:
+     * - backend/src/GitHub/Repository/ReadGitHubRepository.php: chuyển việc xem kho, đọc tệp, tải tệp nén và tải kho về máy cho đúng phần xử lý.
+     * - backend/src/Http/ApiContext.php: giữ các phần hỗ trợ dùng chung trong một lần nhận yêu cầu từ giao diện.
+     * - backend/src/Http/Request.php: đọc và kiểm tra thông tin mà giao diện gửi lên máy chủ.
+     */
     public function githubZip(): array
     {
         $this->context->request->requireMethod('GET');

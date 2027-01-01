@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị danh sách bản lưu Git và nút tải thêm lịch sử.
+ */
+?>
       <section id="side-history" class="side-section is-hidden">
         <div class="side-head">
           <span class="side-title">HISTORY</span>

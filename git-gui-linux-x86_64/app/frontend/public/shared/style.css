@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Đặt màu sáng tối, bố cục chung, nút bấm và các hộp thoại của ứng dụng.
+ */
 /* --- 1. Bảng màu giao diện (Tối mặc định & Sáng) và thiết lập cơ bản toàn trang --- */
     :root {
       color-scheme: dark;

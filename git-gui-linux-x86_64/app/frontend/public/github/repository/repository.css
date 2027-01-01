@@ -1,3 +1,6 @@
+/**
+ * Làm gì: Định dạng trang chi tiết kho GitHub, cây tệp và phần giới thiệu kho.
+ */
 /* --- 13. Màn hình chi tiết kho GitHub (Header, cây tệp, README, cột Giới thiệu/Ngôn ngữ, menu Code) --- */
     .gh-detail-header {
       display: flex;

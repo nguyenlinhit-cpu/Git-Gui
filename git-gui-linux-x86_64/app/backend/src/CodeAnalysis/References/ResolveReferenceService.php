@@ -1,38 +1,20 @@
 <?php
+/**
+ * Làm gì: Tìm tệp trong dự án tương ứng với đường dẫn hoặc tên được gọi trong mã nguồn.
+ * Dùng đến:
+ * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * File này là "danh bạ tra cứu đích đến" (resolver) của dự án.
- * Khi `ExtractReferencesService` tìm thấy một chuỗi tham chiếu trong code — ví
- * dụ `../utils/helper`, `App\DataAccess\GitRepository`, hay `/api/status` — thì
- * đó mới chỉ là một "địa chỉ viết tay". File này sẽ lập chỉ mục toàn bộ các
- * file, class PHP và định nghĩa route `/api/...` của dự án, rồi tra cứu xem
- * chuỗi tham chiếu đó thực sự trỏ tới file thật nào trong dự án.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: `AnalyzeCodebaseService::resolveCodeDependencies()`.
- * - Gọi tới:
- *   + `PathUtils::basename()`, `PathUtils::dirname()`, `PathUtils::normalizePath()`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * Bước 1: Trong `__construct()`, duyệt toàn bộ danh sách file để dựng 6 bảng tra cứu nhanh:
- *         đường dẫn chính xác, đường dẫn chữ thường, tên file (basename), tên đầy đủ class PHP (FQCN),
- *         tên ngắn class PHP và bảng route `/api/...` định nghĩa trong PHP.
- * Bước 2: Khi nhận yêu cầu `resolve($sourcePath, $ref)`, tùy loại tham chiếu:
- *         - `'route'`: Tra trực tiếp trong bảng route PHP.
- *         - `'symbol'`: Khớp FQCN -> khớp theo chuẩn PSR-4 -> khớp tên class ngắn (ưu tiên cùng thư mục/cùng nhánh).
- *         - `'path'`: Thử đường dẫn tương đối -> từ gốc dự án -> thử thêm tiền tố phổ biến (`public/`, `src/`, `app/`...) -> khớp hậu tố đường dẫn -> khớp tên file duy nhất.
- * ============================================================================
- */
+
 
 namespace App\CodeAnalysis\References;
 
 use App\CodeAnalysis\Paths\PathUtils;
 
-// Resolves file paths, PHP PSR-4 symbols, and PHP API routes to project files.
+
 final class ResolveReferenceService
 {
     private const PATH_EXTENSIONS = ['.js', '.ts', '.jsx', '.tsx', '.mjs', '.php', '.css', '.scss', '.html', '.json'];
@@ -59,14 +41,12 @@ final class ResolveReferenceService
     private array $byPhpRoute = [];
 
     /**
-     * Chức năng: Khởi tạo bộ tra cứu và lập sẵn các bảng chỉ mục đường dẫn, tên file, class/namespace PHP và route API cho toàn bộ file trong dự án.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $files (danh sách file đã chuẩn hóa gồm `path`, `lang`, `content`).
-     * - Đầu ra: Không trả về giá trị (hàm khởi tạo đối tượng).
-     * Gọi đến đâu: PathUtils::basename(), $this->indexPhpFile().
-     * Cách hoạt động:
-     * - Bước 1: Duyệt từng file, ghi nhận đường dẫn chuẩn vào `$pathSet`, bản chữ thường vào `$lowerPathMap` (hỗ trợ hệ thống không phân biệt hoa thường), và gom theo tên file vào `$byBasename`.
-     * - Bước 2: Nếu là file PHP có nội dung, gọi `indexPhpFile()` để quét namespace, class/interface/trait/enum và định nghĩa route `/api/...`.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để tìm tệp trong dự án tương ứng với đường dẫn hoặc tên được gọi trong mã nguồn.
+     * Cách làm:
+     * 1. Nhận và giữ những thông tin hoặc phần hỗ trợ được nơi gọi cung cấp.
+     * 2. Chuẩn bị trạng thái ban đầu để các lần xử lý sau dùng chung.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      *
      * @param list<array{path: string, lang?: string, content?: string}> $files
      */
@@ -91,25 +71,13 @@ final class ResolveReferenceService
     }
 
     /**
-     * Chức năng: Tìm file đích (hoặc thông tin file + hàm xử lý route) trong dự án tương ứng với một tham chiếu xuất phát từ `$sourcePath`.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào:
-     *   + $sourcePath: Đường dẫn của file nguồn chứa lời gọi/import.
-     *   + $ref: Mảng gồm `'kind'` (`'route'`, `'symbol'`, hoặc `'path'`) và `'raw'` (chuỗi đích đã làm sạch).
-     * - Đầu ra:
-     *   + Mảng `['path' => ..., 'handler' => ...]` nếu khớp `'route'`.
-     *   + Chuỗi đường dẫn file đích nếu khớp `'symbol'` hoặc `'path'`.
-     *   + `null` nếu không tìm thấy file nào phù hợp trong dự án.
-     * Gọi đến đâu: $this->resolvePhpSymbol(), PathUtils::dirname(), $this->tryCandidates(), PathUtils::normalizePath(), PathUtils::basename().
-     * Cách hoạt động:
-     * - Bước 1: Nếu `kind === 'route'` -> chuẩn hóa chữ thường, bỏ dấu `/` cuối rồi tra trong `$this->byPhpRoute`.
-     * - Bước 2: Nếu `kind === 'symbol'` -> giao cho `resolvePhpSymbol()`.
-     * - Bước 3: Với `kind === 'path'`, thử lần lượt theo thứ tự ưu tiên từ chính xác nhất đến dự phòng:
-     *   (a) Đường dẫn tương đối so với thư mục chứa file nguồn (nếu không bắt đầu bằng `/`).
-     *   (b) Đường dẫn tính từ thư mục gốc dự án.
-     *   (c) Thử ghép thêm các thư mục gốc web phổ biến (`public/`, `src/`, `app/`, `web/`, `www/`, `assets/`).
-     *   (d) Tìm file có hậu tố đường dẫn kết thúc trùng khớp (`/$normRaw`).
-     *   (e) Nếu chỉ có duy nhất 1 file trong cả dự án trùng đúng tên file (`basename`), chọn luôn file đó.
+     * Làm gì: Tìm tệp thật mà một đường dẫn hoặc lời gọi đang trỏ tới.
+     * Cách làm:
+     * 1. Làm sạch tên cần tìm và xem loại lời.
+     * 2. Thử tên phần xử lý, địa chỉ gọi và vị trí tương đối với tệp nguồn.
+     * 3. Chọn tệp tìm được hoặc ghi nhận chưa xác định được nơi đến.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      *
      * @param array{kind: string, raw: string} $ref
      * @return array{path: string, handler: ?string}|string|null
@@ -171,16 +139,13 @@ final class ResolveReferenceService
     }
 
     /**
-     * Chức năng: Đọc một file PHP để lập chỉ mục các class/interface/trait/enum (theo cả tên đầy đủ có namespace lẫn tên ngắn) và các định nghĩa route API (`/api/...`).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $path (đường dẫn file PHP), $content (nội dung mã PHP).
-     * - Đầu ra: Không trả về giá trị; ghi chỉ mục vào `$this->byPhpFqcn`, `$this->byPhpClass` và `$this->byPhpRoute`.
-     * Gọi đến đâu: PathUtils::basename(), hàm PHP `preg_match()`, `preg_match_all()`.
-     * Cách hoạt động:
-     * - Bước 1: Tìm khai báo `namespace ...;` của file (nếu có).
-     * - Bước 2: Tìm mọi khai báo `class`, `interface`, `trait`, `enum`, ghép với namespace để lưu vào `$byPhpFqcn` và lưu tên ngắn vào `$byPhpClass`.
-     * - Bước 3: Lấy luôn tên file không đuôi `.php` (stem) bổ sung vào `$byPhpClass` theo chuẩn PSR-4.
-     * - Bước 4: Quét 2 kiểu khai báo route PHP phổ biến: bảng ánh xạ `'/api/...' => 'handler'` và rẽ nhánh `case '/api/...'` / `=== '/api/...'` để lưu vào `$byPhpRoute`.
+     * Làm gì: Ghi nhớ tên phần xử lý và địa chỉ gọi do một tệp PHP khai báo.
+     * Cách làm:
+     * 1. Đọc nhóm tên và những phần xử lý được khai báo trong tệp.
+     * 2. Ghi cả tên đầy đủ lẫn tên ngắn để tra cứu.
+     * 3. Đọc các địa chỉ gọi được khai báo và gắn với tệp xử lý.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      */
     private function indexPhpFile(string $path, string $content): void
     {
@@ -223,17 +188,13 @@ final class ResolveReferenceService
     }
 
     /**
-     * Chức năng: Giải quyết tên một class/namespace PHP (ví dụ `App\DataAccess\GitRepository` hoặc `Container`) thành đường dẫn file PHP thực tế chứa nó.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $sourcePath (đường dẫn file gọi — dùng để ưu tiên file gần nhất nếu trùng tên class), $raw (tên class/FQCN).
-     * - Đầu ra: Chuỗi đường dẫn file PHP tương ứng, hoặc `null` nếu không tìm thấy (ví dụ class có sẵn của PHP như `RuntimeException`).
-     * Gọi đến đâu: PathUtils::dirname(), hàm PHP `ltrim()`, `str_replace()`, `explode()`.
-     * Cách hoạt động:
-     * - Bước 1: Bỏ dấu `\` ở đầu (nếu có), tra chính xác tên đầy đủ (FQCN) trong `$this->byPhpFqcn`.
-     * - Bước 2: Nếu chưa thấy, đổi `\` thành `/` kèm đuôi `.php` (kiểu PSR-4, ví dụ `DataAccess/GitRepository.php`) rồi tìm file có đường dẫn khớp đuôi tương ứng.
-     * - Bước 3: Nếu vẫn chưa thấy, tách tên class ngắn cuối cùng và tra trong `$this->byPhpClass`:
-     *   + Nếu có đúng 1 file -> trả về luôn.
-     *   + Nếu có nhiều file trùng tên class -> ưu tiên file cùng thư mục với `$sourcePath`, tiếp theo là cùng thư mục gốc cấp 1, cuối cùng mới lấy file đầu tiên.
+     * Làm gì: Tìm tệp PHP chứa tên phần xử lý đang được.
+     * Cách làm:
+     * 1. Ưu tiên tên đầy đủ đã biết.
+     * 2. Nếu chưa có thì thử tên ngắn và vị trí theo cấu trúc thư mục của dự án.
+     * 3. Chỉ chọn khi tìm thấy tệp phù hợp.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      */
     private function resolvePhpSymbol(string $sourcePath, string $raw): ?string
     {
@@ -280,16 +241,13 @@ final class ResolveReferenceService
     }
 
     /**
-     * Chức năng: Thử khớp một đường dẫn ứng viên với các file có thật trong dự án, tự động thử thêm các phần mở rộng phổ biến (`.js`, `.ts`, `.php`, `.css`...), quy ước SCSS partial (`_file.scss`), và file `index.*` trong thư mục.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $basePath (đường dẫn ứng viên chưa cần đầy đủ đuôi file).
-     * - Đầu ra: Đường dẫn chính xác của file khớp trong dự án, hoặc `null` nếu không khớp ứng viên nào.
-     * Gọi đến đâu: PathUtils::normalizePath(), PathUtils::dirname(), PathUtils::basename(), các hằng số `PATH_EXTENSIONS`, `PARTIAL_EXTENSIONS`, `INDEX_FILES`.
-     * Cách hoạt động:
-     * - Bước 1: Chuẩn hóa `$basePath`; kiểm tra khớp chính xác (có và không phân biệt hoa thường).
-     * - Bước 2: Thử ghép lần lượt các đuôi file phổ biến trong `PATH_EXTENSIONS` (ví dụ `import './utils'` -> `utils.js` hoặc `utils.ts`).
-     * - Bước 3: Thử quy ước file partial của Sass/SCSS có dấu gạch dưới `_` ở đầu tên (ví dụ `@import 'tokens'` -> `_tokens.scss`).
-     * - Bước 4: Thử coi `$basePath` là thư mục chứa file `index.js`, `index.ts`, `index.php`, `index.html`, `index.css`.
+     * Làm gì: Thử những cách viết đường dẫn thường gặp để tìm tệp thật.
+     * Cách làm:
+     * 1. Thử đúng đường dẫn được cung cấp trước.
+     * 2. Thử thêm đuôi tệp hoặc tên tệp mặc định trong thư mục.
+     * 3. Chọn vị trí có thật, không tự tạo tệp mới.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      */
     private function tryCandidates(string $basePath): ?string
     {

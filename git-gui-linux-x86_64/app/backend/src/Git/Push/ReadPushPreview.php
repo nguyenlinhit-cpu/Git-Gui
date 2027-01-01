@@ -1,4 +1,11 @@
 <?php
+/**
+ * Làm gì: So sánh nhánh trên máy với nhánh đích trước khi cho phép gửi thay đổi.
+ * Dùng đến:
+ * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
+ * - backend/src/Git/Push/ReadSelectedFilesPreview.php: xác định tệp có thể gửi riêng và cảnh báo phần thay đổi trùng với phía nhận.
+ */
+
 
 declare(strict_types=1);
 
@@ -7,83 +14,23 @@ namespace App\Git\Push;
 use App\Git\GitException;
 use App\Git\GitRepository;
 
-/*
- * =============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Tạo "bản xem trước" trước khi thực hiện Push (`git push`) để người dùng thấy rõ
- *   mình sắp gửi những commit nào và những file nào lên nhánh đích trên remote (vd. GitHub).
- *   Ngoài ra, class còn kiểm tra xem nhánh trên remote có bị phân kỳ (`diverged` — tức
- *   là trên mạng có commit mới mà máy mình chưa kéo về) hay không, và có thể lấy dữ liệu
- *   tức thời từ mạng (`$refresh = true`) mà không làm thay đổi nhánh cục bộ.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được gọi từ tầng Router/API (endpoint xem trước push `/api/push-preview`).
- *   - Được gọi lại từ `PushCommits::run()` và `PushSelectedFiles::run()` ngay trước khi
- *     đẩy thật để đảm bảo trạng thái remote chưa bị thay đổi.
- *   - Gọi tới:
- *       + `GitRepository::requireRoot()`, `GitRepository::run()`, `GitRepository::runOrFail()`.
- *       + `GitRunner::run()` để gọi `git ls-remote` và `git fetch` vào một ref tạm duy nhất.
- *       + `ReadSelectedFilesPreview::run()` khi người dùng ở chế độ chọn từng file để push (`$selection = true`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   1. Kiểm tra đang ở thư mục gốc repo, lấy tên nhánh hiện tại (`$source`), xác thực tên nhánh đích (`$branch`)
- *      và đọc mã commit hiện tại (`$head`).
- *   2. Tìm mã commit hiện tại của nhánh đích trên remote (`$target`):
- *        - Nếu `$refresh = true`: hỏi `git ls-remote`, nếu nhánh tồn tại thì `git fetch` tạm vào
- *          một ref ngẫu nhiên `refs/git-gui/push/<random>`, lấy mã hash rồi xóa ngay ref tạm trong `finally`.
- *        - Nếu `$refresh = false`: đọc nhanh mốc đã lưu sẵn trên máy `refs/remotes/<remote>/<branch>`.
- *   3. Nếu `$selection = true`, ủy quyền cho `ReadSelectedFilesPreview` liệt kê các file có thể chọn.
- *   4. Ngược lại, liệt kê các commit và file nằm trong khoảng `$target..$head`, dùng `git merge-base --is-ancestor`
- *      kiểm tra nhánh có bị phân kỳ hay không, rồi trả về toàn bộ bản xem trước.
- * =============================================================================
- */
+
 final class ReadPushPreview
 {
     /**
-     * Chức năng:
-     *   Khởi tạo dịch vụ xem trước Push gắn với một repo Git cụ thể.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: $repository (GitRepository) - Repo Git đang thao tác.
-     *   - Đầu ra: Đối tượng `ReadPushPreview` sẵn sàng chạy `run()`.
-     *
-     * Gọi đến đâu:
-     *   - Không gọi hàm ngoài nào; chỉ lưu `$repository` vào thuộc tính chỉ đọc.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Ghi nhớ `$repository` để dùng cho mọi lệnh đọc trạng thái trước khi push.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để so sánh nhánh trên máy với nhánh đích trước khi cho phép gửi thay đổi.
      */
     public function __construct(private readonly GitRepository $repository) {}
 
     /**
-     * Chức năng:
-     *   Thu thập đầy đủ thông tin xem trước cho thao tác Push: nhánh nguồn, nhánh đích,
-     *   mã commit hiện tại, mã commit đích trên remote, danh sách commit/file sắp gửi,
-     *   trạng thái phân kỳ (`diverged`) và cờ cho biết có được phép push hay không (`canPush`).
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào:
-     *       + $url       (string): URL của kho remote đích.
-     *       + $remote    (string): Tên remote trong cấu hình (vd. `'origin'`).
-     *       + $branch    (string|null): Tên nhánh đích muốn đẩy lên (`null` = lấy cùng tên nhánh cục bộ hiện tại).
-     *       + $refresh   (bool): `true` = kết nối mạng kiểm tra trực tiếp remote; `false` = dùng bản nhớ cục bộ.
-     *       + $env       (array<string, string>): Biến môi trường bổ sung (thường chứa token xác thực mạng).
-     *       + $selection (bool): `true` = chế độ xem trước chọn lọc từng file thay vì đẩy cả chuỗi commit.
-     *   - Đầu ra: (array) Bản xem trước gồm `source`, `branch`, `head`, `target`, `commits`, `files`, `diverged`, `canPush`, `fresh` (và thêm `conflicts`, `latestMessage` nếu `$selection = true`).
-     *   - Ngoại lệ: Ném `GitException` nếu không ở gốc repo, tên nhánh sai quy chuẩn, lỗi mạng khi hỏi remote, hoặc không kiểm tra được lịch sử.
-     *
-     * Gọi đến đâu:
-     *   - Gọi `$repo->requireRoot()`, `git symbolic-ref`, `git check-ref-format`, `git rev-parse`.
-     *   - Gọi `GitRunner::run()` với `git ls-remote` và `git fetch` (khi `$refresh = true`), và `git update-ref -d` để dọn ref tạm.
-     *   - Gọi `ReadSelectedFilesPreview::run()` (khi `$selection = true`).
-     *   - Gọi `git log --format=%H%x00%B%x00 -z`, `git log --name-only -z`, và `git merge-base --is-ancestor`.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Bắt buộc đứng ở gốc repo; đọc nhánh hiện tại (`$source`), xác thực tên nhánh đích (`$branch`) bằng `git check-ref-format`, và lấy mã `$head`.
-     *   - Bước 2: Nếu `$refresh = true`, chạy `git ls-remote` xem nhánh đích có tồn tại trên mạng không; nếu có thì tạo tên ref tạm ngẫu nhiên `refs/git-gui/push/<hex>` (tránh hai lần xem trước chạy song song ghi đè nhau), `fetch` nhánh đích về đó, lấy hash `$target` rồi xóa ngay ref tạm trong `finally`. Nếu `$refresh = false`, đọc `refs/remotes/<remote>/<branch>`.
-     *   - Bước 3: Nếu bật `$selection`, gộp thông tin cơ bản với kết quả từ `ReadSelectedFilesPreview::run($head, $target)` và trả về ngay.
-     *   - Bước 4: Đọc danh sách commit và danh sách file đã sửa trong khoảng `$target..$head` (nếu nhánh mới chưa có `$target` thì lấy toàn bộ tới `$head`).
-     *   - Bước 5: Nếu có `$target`, kiểm tra xem `$target` có phải tổ tiên của `$head` không (`merge-base --is-ancestor`); nếu không phải thì đánh dấu `$diverged = true` và đặt `canPush = !$diverged && count($commits) > 0`.
+     * Làm gì: Xem trước phần sẽ gửi từ kho trên máy đến nhánh đích.
+     * Cách làm:
+     * 1. Đọc nhánh nguồn và nhánh đích, dùng tên ghi nhớ tạm riêng cho lần đọc.
+     * 2. So sánh lịch sử và các tệp để nhận biết phần mới hoặc phần bị xung đột.
+     * 3. Gom các mã bản lưu, tệp và cảnh báo; dọn tên ghi nhớ tạm khi xong.
+     * Dùng đến:
+     * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
+     * - backend/src/Git/Push/ReadSelectedFilesPreview.php: xác định tệp có thể gửi riêng và cảnh báo phần thay đổi trùng với phía nhận.
      */
     public function run(string $url, string $remote, ?string $branch = null, bool $refresh = false, array $env = [], bool $selection = false): array
     {

@@ -1,24 +1,8 @@
 <?php
-/*
- * ============================================================================
- * FILE: frontend/views/github/labels/index.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Cung cấp giao diện quản lý nhãn (Labels) gắn cho các Issue trên GitHub:
- *   tìm kiếm nhãn, lọc theo trạng thái Active / Archived, sắp xếp A–Z / Z–A,
- *   cùng 2 hộp thoại bật lên: hộp thoại tạo/chỉnh sửa nhãn (có bảng chọn màu
- *   và bản xem trước trực tiếp) và hộp thoại xác nhận xóa nhãn.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nhúng bởi `frontend/views/github/issues/index.php`.
- *   - Được điều khiển bởi `frontend/public/github/labels/manage-labels.js`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Panel `#gh-label-list-pane` mặc định ẩn và chỉ hiện khi người dùng bấm tab
- *   "◇ Labels" trong khu vực Issues; các thao tác tạo/sửa/xóa mở 2 thẻ `<dialog>`
- *   tương ứng ở cuối file.
- * ============================================================================
+/**
+ * Làm gì: Hiển thị danh sách nhãn cùng hộp thoại tạo, sửa và xác nhận xóa nhãn.
  */
+
 ?>
 <?php /* Màn hình danh sách Labels: tìm kiếm, chuyển tab Active/Archived, sắp xếp và danh sách nhãn */ ?>
 <div id="gh-label-list-pane" hidden>

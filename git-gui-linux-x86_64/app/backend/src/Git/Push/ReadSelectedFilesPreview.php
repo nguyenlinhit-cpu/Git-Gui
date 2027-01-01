@@ -1,4 +1,11 @@
 <?php
+/**
+ * Làm gì: Xác định tệp có thể gửi riêng và cảnh báo phần thay đổi trùng với phía nhận.
+ * Dùng đến:
+ * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
+ * - backend/src/Git/GitRepository.php: chạy thao tác trong đúng kho Git và kiểm tra tên tệp, tên bản lưu trước khi dùng.
+ */
+
 
 declare(strict_types=1);
 namespace App\Git\Push;
@@ -6,74 +13,22 @@ namespace App\Git\Push;
 use App\Git\GitException;
 use App\Git\GitRepository;
 
-/*
- * =============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Tính toán danh sách các file có thể tích chọn trong chế độ "Push chọn lọc từng file"
- *   (`PushSelectedFiles`), kèm theo lời nhắn của commit gần nhất làm gợi ý mặc định.
- *   Mục tiêu là tìm đúng các file hiện có sự khác biệt giữa nhánh cục bộ (`$head`) và
- *   nhánh đích trên remote (`$target`), bao gồm cả file mới tạo, file sửa đổi và file bị xóa
- *   (trong trường hợp hai nhánh có chung tổ tiên lịch sử).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được gọi từ `ReadPushPreview::run()` khi tham số `$selection = true`.
- *   - Kết quả của file này sau đó được giao diện hiển thị dưới dạng danh sách checkbox
- *     và được `PushSelectedFiles::run()` dùng lại để xác thực danh sách file hợp lệ.
- *   - Gọi tới `GitRepository::run()` và `GitRepository::runOrFail()` để chạy các lệnh:
- *     `git mktree`, `git merge-base`, `git diff --name-only --no-renames -z`, và `git show`.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   1. Lấy mã cây rỗng chuẩn bằng `git mktree` (stdin rỗng).
- *   2. Nếu nhánh đích `$target` đã tồn tại, tìm điểm tổ tiên chung (`git merge-base`) giữa `$head` và `$target`.
- *   3. Tính tập file phía cục bộ có tồn tại/thay đổi (`$changed`) và tập file thực sự khác nhau
- *      giữa `$target` và `$head` (`$different`), rồi lấy giao của hai tập đó làm `$files`.
- *   4. Sắp xếp danh sách file theo bảng chữ cái, đọc lời nhắn commit gần nhất của `$head` và trả về kết quả.
- * =============================================================================
- */
+
 final class ReadSelectedFilesPreview
 {
     /**
-     * Chức năng:
-     *   Khởi tạo dịch vụ xem trước danh sách file có thể chọn để push gắn với một repo Git cụ thể.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: $repository (GitRepository) - Repo Git đang mở.
-     *   - Đầu ra: Đối tượng `ReadSelectedFilesPreview` sẵn sàng gọi `run()`.
-     *
-     * Gọi đến đâu:
-     *   - Không gọi hàm ngoài nào; chỉ lưu `$repository` vào thuộc tính chỉ đọc.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Ghi nhớ `$repository` để dùng trong các lệnh tính toán diff cây file.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để xác định tệp có thể gửi riêng và cảnh báo phần thay đổi trùng với phía nhận.
      */
     public function __construct(private readonly GitRepository $repository) {}
 
     /**
-     * Chức năng:
-     *   Xác định danh sách các file có thể chọn để đẩy từ commit cục bộ `$head` lên commit đích `$target`,
-     *   kèm lời nhắn gợi ý từ `$head` và cờ `canPush`.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào:
-     *       + $head   (string): Mã hash của commit cục bộ hiện tại.
-     *       + $target (string): Mã hash của commit trên nhánh đích remote (rỗng `''` nếu nhánh đích chưa tồn tại).
-     *   - Đầu ra: (array) Gồm `'files'` (danh sách file đã sắp xếp), `'conflicts'` (mảng rỗng),
-     *     `'latestMessage'` (lời nhắn của commit `$head`), và `'canPush'` (`true` nếu có ít nhất 1 file).
-     *   - Ngoại lệ: Ném `GitException` nếu lệnh `merge-base` trả về mã lỗi nghiêm trọng (khác 0 và 1) hoặc các lệnh Git khác thất bại.
-     *
-     * Gọi đến đâu:
-     *   - Gọi `$repo->runOrFail(['mktree'])` để lấy mã đối tượng cây rỗng.
-     *   - Gọi `$repo->run(['merge-base', $head, $target])` để tìm commit tổ tiên chung.
-     *   - Gọi `$this->paths(...)` để so sánh danh sách đường dẫn giữa hai mốc cây.
-     *   - Gọi `$repo->runOrFail(['show', '-s', '--format=%B', $head])` để đọc lời nhắn của commit mới nhất.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Tạo mã cây rỗng `$empty` qua `git mktree`.
-     *   - Bước 2: Nếu `$target !== ''`, thử tìm tổ tiên chung `$base` qua `git merge-base`:
-     *     exitCode 0 = có chung lịch sử; exitCode 1 = hai nhánh không chung lịch sử (vẫn hợp lệ); mã khác = lỗi thật.
-     *   - Bước 3: Lấy tập `$changed` (mọi file có mặt ở `$head`, cộng thêm các file đã bị xóa/sửa từ `$base` tới `$head` nếu có chung lịch sử).
-     *   - Bước 4: Lấy tập `$different` (mọi file khác nội dung/trạng thái giữa `$target` và `$head`).
-     *   - Bước 5: Giao hai tập (`array_intersect`) và sắp xếp theo chữ cái để chỉ hiển thị đúng các file phía người dùng có tác động và đang khác remote; đọc `latestMessage` rồi trả về.
+     * Làm gì: Tìm những tệp có thể gửi riêng mà không làm mất thay đổi ở phía nhận.
+     * Cách làm:
+     * 1. So sánh nội dung nguồn, đích và bản lưu chung nếu có.
+     * 2. Phân biệt tệp có thể gửi với tệp cùng bị sửa ở cả hai phía.
+     * 3. Gom danh sách và thông tin cần xác nhận trước khi gửi.
+     * Dùng đến:
+     * - backend/src/Git/GitException.php: giữ thông báo lỗi của Git để phần nhận yêu cầu có thể báo lại rõ ràng.
      */
     public function run(string $head, string $target): array
     {
@@ -107,21 +62,7 @@ final class ReadSelectedFilesPreview
     }
 
     /**
-     * Chức năng:
-     *   Liệt kê danh sách tên đường dẫn các file khác nhau giữa hai mốc cây/commit `$from` và `$to`.
-     *
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào:
-     *       + $from (string): Mã hash cây hoặc commit gốc.
-     *       + $to   (string): Mã hash cây hoặc commit cần so sánh.
-     *   - Đầu ra: (list<string>) Danh sách các đường dẫn tương đối có thay đổi (đã loại chuỗi rỗng).
-     *
-     * Gọi đến đâu:
-     *   - Gọi `$this->repository->runOrFail(['diff', '--name-only', '--no-renames', '-z', $from, $to, '--'])`.
-     *
-     * Cách hoạt động:
-     *   - Bước 1: Chạy `git diff --name-only --no-renames -z` (dùng `-z` tách bằng ký tự NUL để xử lý an toàn cả tên file tiếng Việt hoặc có khoảng trắng).
-     *   - Bước 2: Tách theo `"\0"`, lọc bỏ phần tử rỗng cuối chuỗi và đánh lại chỉ số mảng từ 0.
+     * Làm gì: Liệt kê danh sách tên đường dẫn các tệp khác nhau giữa hai mốc cây/commit from và to.
      */
     private function paths(string $from, string $to): array
     {

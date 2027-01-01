@@ -1,22 +1,17 @@
 <?php
+/**
+ * Làm gì: Tìm kho hoặc tài khoản GitHub để đưa ra gợi ý phù hợp với nội dung đang nhập.
+ * Dùng đến:
+ * - backend/src/GitHub/Discovery/DiscoveryRepository.php: đọc dữ liệu tìm kiếm và trang cá nhân từ GitHub bằng tài khoản đang dùng.
+ * - backend/src/GitHub/Discovery/ParseSearch.php: nhận biết người dùng đang tìm tên, nhập tên chủ kho hay dán đường dẫn GitHub.
+ * - backend/src/GitHub/Repository/ListGitHubRepositories.php: lấy danh sách kho mà tài khoản GitHub đang đăng nhập có thể xem.
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ */
+
 
 declare(strict_types=1);
 
-/**
- * CHỨC NĂNG CỦA FILE:
- * - File này thực hiện TÌM KIẾM REPOSITORY VÀ TÀI KHOẢN TRÊN GITHUB từ một ô nhập duy nhất trên giao diện.
- * - Tùy vào thứ người dùng nhập (link trực tiếp tới repo, link/@username của tài khoản, hay một từ khóa chung chung), file này sẽ chọn gọi đúng endpoint GitHub tương ứng: tra cứu thẳng repo/user chính xác hoặc tìm kiếm gợi ý song song cả 6 repo và 6 tài khoản khớp nhất.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ lớp điều phối/API backend khi người dùng gõ hoặc bấm tìm kiếm trên thanh khám phá GitHub.
- * - Gọi tới `ParseSearch::run()` để phân loại chuỗi tìm kiếm, `DiscoveryRepository::get()` và `DiscoveryRepository::user()` để gọi API và chuẩn hóa user, `ListGitHubRepositories::format()` để chuẩn hóa danh sách repo, và ném `GitHubException` khi dữ liệu trả về không hợp lệ (502).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Đưa chuỗi đầu vào qua `ParseSearch::run()` để xác định mục tiêu là `repo`, `user` hay `search`.
- * 2. Nếu là `repo`: gọi thẳng `GET repos/{owner}/{repo}`, chuẩn hóa và trả về duy nhất repo đó cùng `target`.
- * 3. Nếu là `user`: gọi thẳng `GET users/{login}`, chuẩn hóa và trả về duy nhất tài khoản đó cùng `target`.
- * 4. Nếu là `search`: gọi `GET search/repositories` (6 kết quả theo tên) và `GET search/users` (6 kết quả theo username), xác minh dữ liệu, định dạng cả hai danh sách và kèm cờ `incomplete` (nếu GitHub báo kết quả tìm kiếm bị cắt bớt do quá tải/timeout).
- */
+
 namespace App\GitHub\Discovery;
 use App\GitHub\GitHubException;
 use App\GitHub\Repository\ListGitHubRepositories;
@@ -24,37 +19,21 @@ use App\GitHub\Repository\ListGitHubRepositories;
 final class SearchGitHub
 {
     /**
-     * Chức năng: Khởi tạo dịch vụ tìm kiếm tổng hợp trên GitHub.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: `$repository` - đối tượng `DiscoveryRepository` để gửi yêu cầu đọc tới GitHub API (mặc định tạo mới).
-     * - Đầu ra: Không trả về giá trị; lưu `$repository` vào thuộc tính chỉ đọc.
-     * Gọi đến đâu: Sử dụng `App\GitHub\Discovery\DiscoveryRepository`.
-     * Cách hoạt động:
-     * - Bước 1: Lưu đối tượng `$repository` để dùng trong hàm `run()`.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để tìm kho hoặc tài khoản GitHub để đưa ra gợi ý phù hợp với nội dung đang nhập.
      */
     public function __construct(private readonly DiscoveryRepository $repository = new DiscoveryRepository()) {}
 
     /**
-     * Chức năng: Phân tích chuỗi tìm kiếm `$input` và truy vấn GitHub để trả về kết quả repo/tài khoản tương ứng.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: `$input` - nội dung người dùng nhập vào ô tìm kiếm (link GitHub, `owner/repo`, `@username` hoặc từ khóa).
-     * - Đầu ra: Mảng gồm:
-     *   + `repos`: Danh sách repository khớp (đã định dạng bằng `ListGitHubRepositories::format()`).
-     *   + `users`: Danh sách tài khoản khớp (đã chuẩn hóa bằng `DiscoveryRepository::user()`).
-     *   + `target`: Thông tin đích chính xác (nếu người dùng nhập thẳng link/repo/`@user`), hoặc `null` nếu tìm theo từ khóa.
-     *   + `incomplete` (chỉ có ở chế độ tìm từ khóa): `true` nếu GitHub báo kết quả chưa đầy đủ (`incomplete_results`).
-     * Gọi đến đâu:
-     * - `ParseSearch::run()` để phân tích đầu vào.
-     * - `DiscoveryRepository::get()` tới `repos/{owner}/{repo}`, `users/{login}`, `search/repositories`, `search/users`.
-     * - `ListGitHubRepositories::format()` và `DiscoveryRepository::user()`.
-     * - Ném `GitHubException` (502) nếu cấu trúc kết quả từ GitHub bị lỗi.
-     * Cách hoạt động:
-     * - Bước 1: Phân tích `$input` bằng `(new ParseSearch())->run($input)`.
-     * - Bước 2: Nhánh `repo` — gọi thẳng `repos/{owner}/{repo}`, định dạng kết quả và kiểm tra bắt buộc có đúng 1 repo với `fullName` chứa dấu `/`, rồi trả về.
-     * - Bước 3: Nhánh `user` — gọi thẳng `users/{login}`, chuẩn hóa bằng `DiscoveryRepository::user()` và trả về.
-     * - Bước 4: Nhánh `search` — gọi API tìm tối đa 6 repo theo tên (`in:name`) và 6 tài khoản theo username (`in:login`).
-     * - Bước 5: Kiểm tra cả hai kết quả đều có trường `items` dạng danh sách và mọi phần tử bên trong là mảng hợp lệ.
-     * - Bước 6: Chuẩn hóa danh sách repo và danh sách user rồi trả về cùng cờ `incomplete`.
+     * Làm gì: Tìm kho hoặc tài khoản GitHub để đưa ra gợi ý phù hợp với nội dung đang nhập.
+     * Cách làm:
+     * 1. Xác định kho và những thông tin cần xử lý.
+     * 2. Tìm kho hoặc tài khoản GitHub để đưa ra gợi ý phù hợp với nội dung đang nhập.
+     * 3. Gom kết quả cho nơi gọi hoặc báo lỗi nếu thao tác không thể hoàn tất.
+     * Dùng đến:
+     * - backend/src/GitHub/Discovery/ParseSearch.php: nhận biết người dùng đang tìm tên, nhập tên chủ kho hay dán đường dẫn GitHub.
+     * - backend/src/GitHub/Repository/ListGitHubRepositories.php: lấy danh sách kho mà tài khoản GitHub đang đăng nhập có thể xem.
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Discovery/DiscoveryRepository.php: đọc dữ liệu tìm kiếm và trang cá nhân từ GitHub bằng tài khoản đang dùng.
      */
     public function run(string $input): array
     {

@@ -1,60 +1,27 @@
 <?php
+/**
+ * Làm gì: Lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+ * Dùng đến:
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * TỔNG QUAN FILE: GitHubSessionStore.php
- * ============================================================================
- *
- * 1. CHỨC NĂNG CỦA FILE:
- *    - Đóng vai trò "két sắt lưu phiên đăng nhập GitHub" trên máy tính cá nhân
- *      (nằm ngoài thư mục dự án, thường ở `~/.config/git-gui/`, chỉ chủ sở hữu
- *      tài khoản hệ điều hành mới đọc/ghi được nhờ quyền tệp `0600`).
- *    - Quản lý 2 tệp JSON riêng biệt:
- *      (a) `github-session.json`: lưu token (hoặc dấu hiệu `'gh-cli'`), thông tin
- *          tài khoản (`login`, `name`, `email`, `avatarUrl`, `profileUrl`) và thời điểm đăng nhập.
- *      (b) `github-device.json`: lưu tạm phiên đăng nhập trình duyệt đang chờ xác nhận
- *          (mã 8 ký tự, hạn dùng, chu kỳ hỏi lại) và ghi nhớ OAuth Client ID nếu người dùng từng nhập.
- *
- * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *    - Được sử dụng bởi hầu hết các dịch vụ trong `App\GitHub\*`:
- *      `AuthenticateGitHub`, `ListGitHubRepositories`, `ReadGitHubRepository`,
- *      `CreateGitHubRepository`, `GetGitHubRepositoryOptions`, `ResolveGitHubPushTarget`,
- *      `Repository\RepositoryAccess`, `Repositories\CloneGitHubRepository`,
- *      `Repositories\ListGitHubRepositories`, `Repositories\PublishGitHubRepository`.
- *    - Gọi tới: các hàm thao tác hệ thống tệp của PHP (`file_get_contents`, `file_put_contents`,
- *      `rename`, `unlink`, `chmod`, `mkdir`, `json_encode`, `json_decode`) và ném `GitHubException` khi ghi/xóa lỗi.
- *
- * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *    - Đọc dữ liệu bằng `readJson()` (an toàn, trả `null` nếu tệp chưa tồn tại hoặc hỏng JSON).
- *    - Ghi dữ liệu bằng `writeJson()` theo kỹ thuật "ghi ra tệp tạm rồi đổi tên (atomic rename)"
- *      và đặt quyền `0600` trên Unix để tránh hỏng tệp hoặc lộ token.
- *    - Tách riêng `loadPublic()` (không bao giờ trả token ra giao diện) và `loadToken()` (chỉ dùng nội bộ backend).
- * ============================================================================
- */
+
 
 namespace App\GitHub\Auth;
 
 use App\GitHub\GitHubException;
 
-/**
- * Lưu và xóa phiên đăng nhập GitHub + trạng thái Device Flow ngoài thư mục repo (quyền 0600).
- */
+
 final class GitHubSessionStore
 {
     private readonly string $filePath;
     private readonly string $deviceFilePath;
 
     /**
-     * Chức năng: Khởi tạo bộ lưu phiên GitHub và xác định đường dẫn hai tệp JSON (`github-session.json` và `github-device.json`).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$filePath` (đường dẫn tệp phiên tùy chọn; nếu `null` sẽ tự lấy thư mục cấu hình mặc định của người dùng).
-     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `GitHubSessionStore`).
-     * Gọi đến đâu: `self::defaultPath()`.
-     * Cách hoạt động:
-     *   - Bước 1: Dùng `$filePath` truyền vào hoặc gọi `self::defaultPath()`.
-     *   - Bước 2: Đặt tệp `github-device.json` nằm cùng thư mục cha với `$this->filePath`.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
      */
     public function __construct(?string $filePath = null)
     {
@@ -63,13 +30,7 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Trả về đường dẫn đầy đủ của tệp phiên chính (`github-session.json`).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Chuỗi đường dẫn tệp phiên (thường dùng để các class khác biết thư mục cha đặt cấu hình `gh`).
-     * Gọi đến đâu: Không gọi hàm ngoài.
-     * Cách hoạt động:
-     *   - Trả thẳng thuộc tính `$this->filePath`.
+     * Làm gì: Đưa ra kết quả đường dẫn đầy đủ của tệp phiên chính (github-session.json).
      */
     public function path(): string
     {
@@ -77,15 +38,11 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Đọc thông tin phiên đăng nhập an toàn để gửi lên giao diện (tuyệt đối không bao gồm token bí mật).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Mảng gồm `user` (`login`, `name`, `email`, `avatarUrl`, `profileUrl`) và `loggedInAt`, hoặc `null` nếu chưa đăng nhập / dữ liệu không hợp lệ.
-     * Gọi đến đâu: `$this->readJson()`.
-     * Cách hoạt động:
-     *   - Bước 1: Đọc JSON từ tệp phiên chính; nếu thiếu `user`, thiếu `token`, hoặc thiếu `login` thì coi như chưa đăng nhập (`null`).
-     *   - Bước 2: Chuẩn hóa các trường hồ sơ (nếu thiếu `name` thì dùng `login`, nếu thiếu `profileUrl` thì tự ghép link `https://github.com/<login>`).
-     *   - Bước 3: Chỉ trả phần thông tin công khai và mốc thời gian đăng nhập.
+     * Làm gì: Đọc thông tin tài khoản được phép hiển thị trên giao diện.
+     * Cách làm:
+     * 1. Đọc tệp đăng nhập và kiểm tra có thông tin tài khoản hợp lệ.
+     * 2. Lấy tên, email, ảnh và thời điểm đăng nhập.
+     * 3. Giữ mã truy cập bí mật ở phía máy chủ.
      *
      * @return array{user: array{login: string, name: string, email: ?string, avatarUrl: string, profileUrl: string}, loggedInAt: string}|null
      */
@@ -114,14 +71,10 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Đọc token bí mật (hoặc chuỗi đánh dấu `'gh-cli'`) chỉ dùng ở phía backend để gọi API GitHub.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Chuỗi token (đã cắt khoảng trắng), hoặc `null` nếu chưa đăng nhập.
-     * Gọi đến đâu: `$this->readJson()`.
-     * Cách hoạt động:
-     *   - Bước 1: Đọc JSON từ tệp phiên chính.
-     *   - Bước 2: Kiểm tra khóa `token` có phải chuỗi khác rỗng không; có thì trả về, không thì trả `null`.
+     * Làm gì: Đọc mã truy cập bí mật (hoặc chuỗi đánh dấu 'gh-cli') chỉ dùng ở phía phần máy chủ để gọi API GitHub.
+     * Cách làm:
+     * 1. Đọc JSON (văn bản dữ liệu theo tên và giá trị) từ tệp phiên chính.
+     * 2. Kiểm tra khóa mã truy cập có phải chuỗi khác rỗng không; có thì đưa ra kết quả, không thì trả không có giá trị.
      */
     public function loadToken(): ?string
     {
@@ -135,13 +88,11 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Lưu phiên đăng nhập mới (token, thông tin tài khoản, thời điểm đăng nhập) xuống tệp phiên chính.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$token` (token thật hoặc `'gh-cli'`), `$user` (hồ sơ tài khoản), `$loggedInAt` (thời điểm ISO-8601).
-     *   - Đầu ra: Không trả về giá trị (ghi dữ liệu ra tệp trên đĩa).
-     * Gọi đến đâu: `$this->writeJson()`.
-     * Cách hoạt động:
-     *   - Đóng gói 3 trường vào mảng rồi ghi an toàn xuống `$this->filePath` bằng `writeJson()`.
+     * Làm gì: Lưu phiên đăng nhập mới (mã truy cập, thông tin tài khoản, thời điểm đăng nhập) xuống tệp phiên chính.
+     * Cách làm:
+     * 1. Lấy các thông tin cần dùng cho công việc này.
+     * 2. Lưu phiên đăng nhập mới (mã truy cập, thông tin tài khoản, thời điểm đăng nhập) xuống tệp phiên chính.
+     * 3. Đưa kết quả cho nơi gọi hoặc báo lỗi khi không thể hoàn tất.
      *
      * @param array{login: string, name: string, email: ?string, avatarUrl: string, profileUrl: string} $user
      */
@@ -155,13 +106,7 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Xóa tệp phiên đăng nhập chính khi người dùng đăng xuất.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Không trả về giá trị (xóa tệp trên đĩa).
-     * Gọi đến đâu: `$this->removeFile()`.
-     * Cách hoạt động:
-     *   - Gọi `removeFile()` trên `$this->filePath`, ném lỗi 500 nếu hệ điều hành không cho xóa.
+     * Làm gì: Xóa tệp phiên đăng nhập chính khi người dùng đăng xuất.
      */
     public function clear(): void
     {
@@ -169,13 +114,11 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Đọc GitHub OAuth Client ID đã được ghi nhớ từ lần đăng nhập trình duyệt trước đó.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Chuỗi Client ID đã lưu, hoặc `null` nếu chưa từng lưu.
-     * Gọi đến đâu: `$this->readJson()`.
-     * Cách hoạt động:
-     *   - Đọc tệp `github-device.json`, lấy khóa `clientId`, cắt khoảng trắng và trả về nếu khác rỗng.
+     * Làm gì: Đọc GitHub OAuth Client ID đã được ghi nhớ từ lần đăng nhập trình duyệt trước đó.
+     * Cách làm:
+     * 1. Lấy các thông tin cần dùng cho công việc này.
+     * 2. Đọc GitHub OAuth Client ID đã được ghi nhớ từ lần đăng nhập trình duyệt trước đó.
+     * 3. Đưa kết quả cho nơi gọi hoặc báo lỗi khi không thể hoàn tất.
      */
     public function loadSavedClientId(): ?string
     {
@@ -189,15 +132,10 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Đọc trạng thái phiên đăng nhập trình duyệt đang chờ xác nhận (Device Flow hoặc `gh-cli`).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Mảng thông tin phiên đang chờ (`mode`, `clientId`, `deviceCode`, `userCode`, `verificationUri`, `expiresAt`, `interval`, `syncIdentity`) hoặc `null`.
-     * Gọi đến đâu: `$this->readJson()`.
-     * Cách hoạt động:
-     *   - Bước 1: Đọc khóa `pending` từ `github-device.json`.
-     *   - Bước 2: Kiểm tra đủ các trường bắt buộc (`userCode`, `verificationUri`, `expiresAt`); nếu chế độ `oauth` thì bắt buộc thêm `clientId` và `deviceCode`.
-     *   - Bước 3: Chuẩn hóa kiểu dữ liệu (đảm bảo `interval >= 5` giây) và trả về.
+     * Làm gì: Đọc thông tin lần đăng nhập bằng trình duyệt đang chờ.
+     * Cách làm:
+     * 1. Đọc tệp trạng thái đăng nhập.
+     * 2. Kiểm tra phần đang chờ có đúng dạng thông tin cần dùng hay không.
      *
      * @return array{mode: string, clientId: string, deviceCode: string, userCode: string, verificationUri: string, expiresAt: int, interval: int, syncIdentity: bool}|null
      */
@@ -234,14 +172,10 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Lưu trạng thái phiên đăng nhập trình duyệt đang chờ xuống tệp `github-device.json` và giữ lại (hoặc cập nhật) Client ID.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$pending` (dữ liệu phiên đang chờ), `$rememberClientId` (Client ID mới muốn nhớ, tùy chọn).
-     *   - Đầu ra: Không trả về giá trị (ghi dữ liệu ra tệp trên đĩa).
-     * Gọi đến đâu: `$this->loadSavedClientId()`, `$this->writeJson()`.
-     * Cách hoạt động:
-     *   - Bước 1: Ưu tiên dùng `$rememberClientId` mới; nếu không truyền thì giữ lại Client ID đã lưu trước đó.
-     *   - Bước 2: Gộp `pending` và `clientId` (nếu có) rồi ghi xuống `$this->deviceFilePath`.
+     * Làm gì: Lưu lần đăng nhập đang chờ mà không làm mất mã ứng dụng đã nhớ.
+     * Cách làm:
+     * 1. Chọn mã ứng dụng mới hoặc giữ mã đã lưu.
+     * 2. Gom trạng thái đang chờ và ghi an toàn vào tệp riêng.
      *
      * @param array{mode: string, clientId: string, deviceCode: string, userCode: string, verificationUri: string, expiresAt: int, interval: int, syncIdentity: bool} $pending
      */
@@ -256,14 +190,10 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Xóa trạng thái phiên chờ xác nhận trình duyệt nhưng vẫn giữ lại Client ID đã lưu (nếu có) cho lần sau đỡ phải nhập lại.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Không trả về giá trị (cập nhật hoặc xóa tệp `github-device.json`).
-     * Gọi đến đâu: `$this->loadSavedClientId()`, `$this->removeFile()`, `$this->writeJson()`.
-     * Cách hoạt động:
-     *   - Bước 1: Kiểm tra xem có Client ID nào từng lưu không.
-     *   - Bước 2: Nếu không có thì xóa hẳn tệp `github-device.json`; nếu có thì ghi đè tệp chỉ giữ lại khóa `clientId`.
+     * Làm gì: Xóa lần xác nhận đang chờ nhưng giữ cài đặt dùng cho lần sau.
+     * Cách làm:
+     * 1. Đọc mã ứng dụng đã được ghi nhớ.
+     * 2. Nếu có mã thì chỉ giữ mã đó, nếu không thì xóa tệp trạng thái.
      */
     public function clearPendingDevice(): void
     {
@@ -276,14 +206,10 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Đọc và giải mã một tệp JSON một cách an toàn (không làm sập chương trình khi tệp vắng mặt hoặc hỏng).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$path` (đường dẫn tệp JSON cần đọc).
-     *   - Đầu ra: Mảng dữ liệu đã giải mã, hoặc `null` nếu tệp không tồn tại / rỗng / không phải JSON mảng hợp lệ.
-     * Gọi đến đâu: Các hàm chuẩn PHP `is_file()`, `file_get_contents()`, `json_decode()`.
-     * Cách hoạt động:
-     *   - Bước 1: Kiểm tra tệp có tồn tại không và đọc toàn bộ nội dung.
-     *   - Bước 2: Giải mã JSON sang mảng kết hợp; chỉ trả về khi kết quả thực sự là mảng.
+     * Làm gì: Đọc một tệp dữ liệu đã lưu trên máy.
+     * Cách làm:
+     * 1. Nếu không có tệp thì xem như chưa có dữ liệu.
+     * 2. Đọc nội dung và chỉ nhận khi có thể tách thành dữ liệu hợp lệ.
      *
      * @return array<string, mixed>|null
      */
@@ -302,16 +228,13 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Ghi mảng dữ liệu ra tệp JSON an toàn (atomic write + đặt quyền riêng tư 0600 trên Linux/macOS).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$path` (đường dẫn tệp đích), `$payload` (mảng dữ liệu cần lưu).
-     *   - Đầu ra: Không trả về giá trị (ném `GitHubException` mã 500 nếu tạo thư mục/ghi/đổi tên thất bại).
-     * Gọi đến đâu: `mkdir()`, `json_encode()`, `random_bytes()`, `file_put_contents()`, `chmod()`, `rename()`, `unlink()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Tạo thư mục cha với quyền `0700` (chỉ chủ sở hữu truy cập) nếu chưa tồn tại.
-     *   - Bước 2: Chuyển dữ liệu sang chuỗi JSON (giữ nguyên tiếng Việt và dấu `/`).
-     *   - Bước 3: Ghi vào một tệp tạm có hậu tố ngẫu nhiên, đặt quyền `0600` (chỉ mình chủ sở hữu đọc/ghi).
-     *   - Bước 4: Đổi tên (`rename`) tệp tạm đè lên tệp chính để đảm bảo không bao giờ có tệp bị ghi dở dang nếu mất điện/lỗi giữa chừng.
+     * Làm gì: Ghi thông tin đăng nhập vào tệp mà không để lại bản ghi dở.
+     * Cách làm:
+     * 1. Tạo thư mục lưu nếu cần và giới hạn quyền truy cập.
+     * 2. Ghi vào tệp tạm với quyền riêng tư.
+     * 3. Chuyển tệp đã ghi xong thành bản chính; báo lỗi nếu không hoàn tất được.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @param array<string, mixed> $payload
      */
@@ -342,13 +265,7 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Xóa một tệp trên đĩa nếu nó đang tồn tại; nếu xóa thất bại thì báo lỗi 500 rõ ràng.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$path` (đường dẫn tệp cần xóa), `$errorMessage` (thông báo lỗi nếu xóa thất bại).
-     *   - Đầu ra: Không trả về giá trị.
-     * Gọi đến đâu: `is_file()`, `unlink()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Nếu tệp tồn tại mà `unlink()` trả `false` thì ném `GitHubException` mã 500.
+     * Làm gì: Xóa một tệp trên đĩa nếu nó đang tồn tại; nếu xóa thất bại thì báo lỗi 500 rõ ràng.
      */
     private function removeFile(string $path, string $errorMessage): void
     {
@@ -358,15 +275,10 @@ final class GitHubSessionStore
     }
 
     /**
-     * Chức năng: Tính đường dẫn mặc định để lưu tệp phiên GitHub bên ngoài thư mục dự án (tránh lỡ tay commit token lên Git).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có (đọc biến môi trường hệ điều hành).
-     *   - Đầu ra: Đường dẫn tuyệt đối dạng `<config-dir>/git-gui/github-session.json`.
-     * Gọi đến đâu: `getenv()` (`XDG_CONFIG_HOME`, `HOME`, `USERPROFILE`), `sys_get_temp_dir()`.
-     * Cách hoạt động:
-     *   - Bước 1: Ưu tiên biến `XDG_CONFIG_HOME` (chuẩn Linux).
-     *   - Bước 2: Nếu không có, lấy thư mục chính `HOME` (Linux/macOS) hoặc `USERPROFILE` (Windows) rồi nối thêm `/.config`.
-     *   - Bước 3: Cuối cùng mới dùng thư mục tạm hệ thống (`sys_get_temp_dir()`) làm phương án dự phòng, và nối `/git-gui/github-session.json`.
+     * Làm gì: Chọn tệp giữ đăng nhập nằm ngoài kho mã nguồn.
+     * Cách làm:
+     * 1. Tìm thư mục cấu hình hệ thống hoặc thư mục cá nhân.
+     * 2. Đặt tệp vào nơi riêng của Git GUI để tránh đưa nhầm thông tin bí mật vào Git.
      */
     private static function defaultPath(): string
     {

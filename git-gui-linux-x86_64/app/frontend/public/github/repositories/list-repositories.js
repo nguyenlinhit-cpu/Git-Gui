@@ -1,5 +1,29 @@
+/**
+ * Làm gì: Hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
+ * Dùng đến:
+ * - frontend/public/github/branches/manage-branches.js: hiển thị danh sách nhánh và xử lý thao tác tạo, gộp, đổi tên hoặc xóa nhánh GitHub.
+ * - frontend/public/github/collaborators/manage-collaborators.js: hiển thị người cộng tác, lời mời và các thao tác quản lý quyền trong kho GitHub.
+ * - frontend/public/github/discovery/find-github.js: gợi ý kho và tài khoản GitHub khi tìm kiếm, đồng thời mở đúng kết quả được chọn.
+ * - frontend/public/github/forks/create-fork.js: hướng dẫn tạo bản sao kho GitHub của người khác và mở kho mới khi đã sẵn sàng.
+ * - frontend/public/github/history/read-history.js: hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * - frontend/public/github/issues/issue-view.js: quản lý danh sách công việc GitHub và chuyển giữa màn hình danh sách, chỉnh sửa và chi tiết.
+ * - frontend/public/github/push/push-commits.js: cho người dùng xem trước, chọn tệp và theo dõi việc gửi bản lưu lên GitHub.
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Repositories/RepositoriesController.php: nhận yêu cầu liệt kê hoặc tạo kho GitHub cùng các lựa chọn cần thiết.
+ */
 'use strict';
 
+/**
+ * Làm gì: Hiển thị các kho GitHub phù hợp với bộ lọc hiện tại.
+ * Cách làm:
+ * 1. Đọc nội dung tìm kiếm và lựa chọn kho công khai hoặc riêng tư.
+ * 2. Dựng thẻ kho bằng thông tin có thật, giữ chữ và địa chỉ an toàn.
+ * 3. Hiện danh sách hoặc lời giải thích khi chưa có kết quả.
+ * Dùng đến:
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function renderGitHubRepos() {
     const listEl = $('gh-repos-list');
     const emptyEl = $('gh-repos-empty');
@@ -63,6 +87,9 @@ function renderGitHubRepos() {
         const [ownerName, repoName] = repo.fullName.includes('/')
             ? repo.fullName.split('/', 2)
             : ['', repo.name];
+        /**
+         * Làm gì: Mở kho GitHub được chọn từ một thẻ trong danh sách.
+         */
         const openDetail = () => {
             if (ownerName && repoName) openGitHubRepo(ownerName, repoName, repo.defaultBranch || null, '');
         };
@@ -112,6 +139,22 @@ function renderGitHubRepos() {
 }
 
 
+/**
+ * Làm gì: Quay từ trang chi tiết về danh sách kho GitHub.
+ * Cách làm:
+ * 1. Dọn các màn hình con và thông tin kho đang chọn.
+ * 2. Hiện lại danh sách cùng các thao tác dành cho tài khoản.
+ * 3. Giữ bố cục thanh bên đúng với vùng làm việc đang mở.
+ * Dùng đến:
+ * - frontend/public/github/branches/manage-branches.js: hiển thị danh sách nhánh và xử lý thao tác tạo, gộp, đổi tên hoặc xóa nhánh GitHub.
+ * - frontend/public/github/collaborators/manage-collaborators.js: hiển thị người cộng tác, lời mời và các thao tác quản lý quyền trong kho GitHub.
+ * - frontend/public/github/discovery/find-github.js: gợi ý kho và tài khoản GitHub khi tìm kiếm, đồng thời mở đúng kết quả được chọn.
+ * - frontend/public/github/forks/create-fork.js: hướng dẫn tạo bản sao kho GitHub của người khác và mở kho mới khi đã sẵn sàng.
+ * - frontend/public/github/history/read-history.js: hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * - frontend/public/github/issues/issue-view.js: quản lý danh sách công việc GitHub và chuyển giữa màn hình danh sách, chỉnh sửa và chi tiết.
+ * - frontend/public/github/push/push-commits.js: cho người dùng xem trước, chọn tệp và theo dõi việc gửi bản lưu lên GitHub.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function showGitHubReposList() {
     if (typeof resetGitHubFork === 'function') resetGitHubFork();
     if (typeof syncGitHubRepoActions === 'function') syncGitHubRepoActions(null);
@@ -135,6 +178,17 @@ function showGitHubReposList() {
 }
 
 
+/**
+ * Làm gì: Đọc danh sách kho của tài khoản GitHub đang.
+ * Cách làm:
+ * 1. Chỉ tải khi đã đăng nhập và chưa có dữ liệu phù hợp, trừ khi yêu cầu làm mới.
+ * 2. Ghi nhận lượt tải và hỏi phần xử lý lấy danh sách.
+ * 3. Chỉ hiển thị lượt còn hiệu lực; nếu lỗi thì hiện thông báo có thể thử lại.
+ * Dùng đến:
+ * - frontend/public/github/discovery/find-github.js: gợi ý kho và tài khoản GitHub khi tìm kiếm, đồng thời mở đúng kết quả được chọn.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Repositories/RepositoriesController.php: nhận yêu cầu liệt kê hoặc tạo kho GitHub cùng các lựa chọn cần thiết.
+ */
 async function loadGitHubRepos(force = false) {
     if (ghAuthenticated && ghProfile) return loadGitHubProfile(ghProfile.login);
     if (!ghAuthenticated) {

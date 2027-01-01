@@ -1,50 +1,25 @@
+/**
+ * Làm gì: Hiển thị và quản lý các nhãn dùng để phân loại công việc GitHub.
+ * Dùng đến:
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/github/issues/issue-view.js: quản lý danh sách công việc GitHub và chuyển giữa màn hình danh sách, chỉnh sửa và chi tiết.
+ * - frontend/public/github/issues/markdown.js: dựng nội dung bài viết và nhãn để xem an toàn trong giao diện công việc.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Labels/LabelsController.php: nhận yêu cầu xem, tạo, sửa hoặc xóa nhãn dùng để phân loại công việc.
+ */
 'use strict';
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (labels/manage-labels.js)
- * ============================================================================
- * - Quản lý toàn bộ nhãn (Labels) dùng cho Issues và Pull Requests của một
- *   repository GitHub: xem danh sách nhãn đang hoạt động / đã lưu trữ
- *   (archived), tìm kiếm & sắp xếp A-Z / Z-A, tạo nhãn mới với bộ chọn màu
- *   trực quan (có xem trước màu chữ tự động theo độ tương phản), chỉnh sửa,
- *   lưu trữ/bỏ lưu trữ và xóa nhãn (kèm hộp thoại xác nhận).
- * - Hình dung đơn giản: Giống trang "Labels" trong mục Issues trên GitHub —
- *   bạn có thể tạo ra các thẻ màu như `bug`, `enhancement`, `urgent` và ngay
- *   sau khi tạo/sửa/xóa, danh sách lọc trong mục Issues cũng tự cập nhật theo.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi hàm `loadGitHubLabels()` từ `issues/issue-view.js` khi người dùng
- *   chuyển sang tab điều hướng "Labels" (`#gh-labels-nav`).
- * - Dùng chung ngữ cảnh toàn cục `ghIssueContext` và gọi `loadIssueOptions()`
- *   (từ `issues/issue-view.js`) mỗi khi danh sách nhãn thay đổi.
- * - Gọi `issueLabelPill()` (từ `issues/markdown.js`) và `branchSearchText()`
- *   (từ `branch-picker.js`).
- * - Gọi API backend:
- *   + `GET /api/github/labels?owner=...&repo=...`
- *   + `POST /api/github/labels/create`
- *   + `POST /api/github/labels/update`
- *   + `POST /api/github/labels/delete`
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Mở tab Labels -> `loadGitHubLabels()` tải toàn bộ nhãn cùng cờ quyền ghi
- *    `labelsWritable` rồi vẽ bằng `renderGitHubLabels()`.
- * 2. Bấm "New label" hoặc chọn "Edit" trong menu 3 chấm của từng nhãn ->
- *    `openLabelEditor()` mở hộp thoại modal kèm bản xem trước `previewGitHubLabel()`.
- * 3. Lưu hoặc xóa nhãn -> gọi API tương ứng, sau đó tải lại cả danh sách Labels
- *    lẫn tùy chọn lọc của Issues (`loadIssueOptions`).
- * ============================================================================
- */
+
 
 /**
- * Chức năng: Lọc, sắp xếp và vẽ danh sách các nhãn (Labels) theo tab đang chọn (`active` hoặc `archived`), từ khóa tìm kiếm và chiều sắp xếp A-Z / Z-A.
- * Đầu vào / Đầu ra: Không nhận tham số; cập nhật bộ đếm Active/Archived, nút tạo mới và toàn bộ các dòng `<li>` trong `#gh-label-list`.
- * Gọi đến đâu: Gọi `branchSearchText()`, `issueLabelPill()`, `openLabelEditor()`, `saveGitHubLabel()`, `confirmDeleteLabel()`.
- * Cách hoạt động:
- *   - Bước 1: Lọc `context.labels` theo trạng thái lưu trữ (`archived`) và từ khóa ở tên + mô tả (không phân biệt dấu tiếng Việt).
- *   - Bước 2: Sắp xếp theo tên tiếng Việt xuôi hoặc ngược (`#gh-label-sort`), cập nhật bộ đếm hai tab và trạng thái nút "New label".
- *   - Bước 3: Với mỗi nhãn, tạo dòng gồm viên nhãn màu (`issueLabelPill`), mô tả và menu 3 chấm (`⋯`) chứa 3 thao tác Edit / Archive(Unarchive) / Delete.
- *   - Bước 4: Nếu danh sách rỗng thì hiện thông báo "Không có label phù hợp.".
+ * Làm gì: Hiển thị các nhãn của kho GitHub theo bộ lọc hiện tại.
+ * Cách làm:
+ * 1. Lọc và sắp danh sách nhãn.
+ * 2. Dựng từng hàng với màu, mô tả và thao tác được phép.
+ * Dùng đến:
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/github/issues/markdown.js: dựng nội dung bài viết và nhãn để xem an toàn trong giao diện công việc.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function renderGitHubLabels() {
     const context=ghIssueContext;if(!context)return;
@@ -80,12 +55,13 @@ function renderGitHubLabels() {
 }
 
 /**
- * Chức năng: Tải danh sách toàn bộ nhãn và quyền ghi nhãn của repository từ GitHub.
- * Đầu vào / Đầu ra: Không nhận tham số; trả về Promise hoàn tất sau khi lưu `context.labels`, `context.labelsWritable` và gọi `renderGitHubLabels()`.
- * Gọi đến đâu: Gọi API `GET /api/github/labels` qua `api()`, gọi `renderGitHubLabels()`, `hideMsg()`, `showMsg()`.
- * Cách hoạt động:
- *   - Bước 1: Tăng `context.labelSeq` chống ghi đè kết quả cũ, khóa tạm nút tạo mới và hiện trạng thái "Đang tải Labels…".
- *   - Bước 2: Gọi `/api/github/labels`; kiểm tra ngữ cảnh và phiên `seq` còn khớp rồi cập nhật danh sách và vẽ lại giao diện.
+ * Làm gì: Tải danh sách nhãn của kho đang xem.
+ * Cách làm:
+ * 1. Ghi nhận lần tải và hiện trạng thái đang chờ.
+ * 2. Bỏ phản hồi cũ rồi dựng danh sách hoặc hiện lỗi.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/Labels/LabelsController.php: nhận yêu cầu xem, tạo, sửa hoặc xóa nhãn dùng để phân loại công việc.
  */
 async function loadGitHubLabels() {
     const context=ghIssueContext;if(!context)return;
@@ -101,12 +77,13 @@ async function loadGitHubLabels() {
 }
 
 /**
- * Chức năng: Vẽ bản xem trước viên nhãn màu ngay trong hộp thoại tạo/sửa nhãn và đồng bộ mã màu hex sang ô `<input type="color">`.
- * Đầu vào / Đầu ra: Không có tham số; cập nhật `#gh-label-preview` và giá trị của `#gh-label-color-picker` (nếu mã hex hợp lệ 6 ký tự).
- * Gọi đến đâu: Gọi `issueLabelPill()` (từ `issues/markdown.js`) và `$()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ dấu `#` đầu mã màu (nếu người dùng gõ kèm `#`) và vẽ viên nhãn xem trước với tên đang nhập.
- *   - Bước 2: Nếu mã màu đủ 6 ký tự hex hợp lệ thì cập nhật bộ chọn màu trực quan `#gh-label-color-picker`.
+ * Làm gì: Vẽ bản xem trước viên nhãn màu ngay trong hộp thoại tạo/sửa nhãn và đồng bộ mã màu hex sang ô <input type="color">.
+ * Cách làm:
+ * 1. Bỏ dấu # đầu mã màu (nếu người dùng gõ kèm #) và vẽ viên nhãn xem trước với tên đang nhập.
+ * 2. Nếu mã màu đủ 6 ký tự hex hợp lệ thì cập nhật bộ chọn màu trực quan #gh-label-color-picker.
+ * Dùng đến:
+ * - frontend/public/github/issues/markdown.js: dựng nội dung bài viết và nhãn để xem an toàn trong giao diện công việc.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function previewGitHubLabel() {
     const color=$('gh-label-color').value.replace(/^#/,'');
@@ -115,15 +92,13 @@ function previewGitHubLabel() {
 }
 
 /**
- * Chức năng: Mở hộp thoại modal tạo nhãn mới (`label = null`) hoặc chỉnh sửa nhãn hiện có (`label` có dữ liệu).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `label` (tùy chọn — đối tượng nhãn cần sửa).
- *   - Đầu ra: Điền sẵn thông tin vào `#gh-label-editor`, vẽ bản xem trước và mở modal.
- * Gọi đến đâu: Gọi `hideMsg()`, `previewGitHubLabel()` và `$()`.
- * Cách hoạt động:
- *   - Bước 1: Kiểm tra có quyền ghi nhãn và không đang bận; lưu bản sao vào `context.labelEditing`.
- *   - Bước 2: Mở khóa mọi ô nhập, điền giá trị mặc định (màu xanh `0969da` khi tạo mới), chỉ hiện checkbox "Archived" khi đang sửa nhãn cũ.
- *   - Bước 3: Cập nhật bản xem trước màu, mở modal và đặt con trỏ vào ô tên nhãn.
+ * Làm gì: Mở hộp thoại modal tạo nhãn mới (label = không có giá trị) hoặc chỉnh sửa nhãn hiện có (label có dữ liệu).
+ * Cách làm:
+ * 1. Kiểm tra có quyền ghi nhãn và không đang bận; lưu bản sao vào context.thông tin cần.
+ * 2. Mở khóa mọi ô nhập, điền giá trị mặc định (màu xanh 0969da khi tạo mới), chỉ hiện checkbox "Archived" khi đang sửa nhãn cũ.
+ * 3. Cập nhật bản xem trước màu, mở modal và đặt con trỏ vào ô tên nhãn.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function openLabelEditor(label=null) {
     const context=ghIssueContext;if(!context?.labelsWritable||context.busy)return;
@@ -137,16 +112,15 @@ function openLabelEditor(label=null) {
 }
 
 /**
- * Chức năng: Gửi yêu cầu tạo nhãn mới hoặc cập nhật nhãn (bao gồm đổi tên, màu, mô tả hoặc lưu trữ/bỏ lưu trữ) lên GitHub, rồi tải lại cả danh sách nhãn lẫn tùy chọn của Issues.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `label` (`{ name, description, color, archived }`), `original` (tên cũ nếu đang sửa, `null` nếu tạo mới), `dialog` (boolean — `true` nếu gọi từ modal tạo/sửa).
- *   - Đầu ra: Promise hoàn tất sau khi lưu thành công, đóng modal (nếu có) và đồng bộ lại dữ liệu.
- * Gọi đến đâu: Gọi API `POST /api/github/labels/create` hoặc `POST /api/github/labels/update`, gọi `renderGitHubLabels()`, `loadGitHubLabels()`, `loadIssueOptions()`, `showMsg()`, `hideMsg()`.
- * Cách hoạt động:
- *   - Bước 1: Bật `context.busy = true`, khóa toàn bộ điều khiển trên form và danh sách nhãn.
- *   - Bước 2: Gửi dữ liệu lên `/api/github/labels/create` hoặc `/api/github/labels/update` (kèm tên cũ `original` để backend biết nhãn nào đang được đổi tên).
- *   - Bước 3: Khi thành công, đóng modal (nếu `dialog = true`), báo kết quả, tải lại danh sách nhãn và gọi `loadIssueOptions()` để các bộ lọc Issue nhận nhãn mới ngay.
- *   - Bước 4: Nếu lỗi thì hiển thị trong modal (hoặc ngoài danh sách nếu là thao tác Archive nhanh); khối `finally` mở khóa lại giao diện.
+ * Làm gì: Gửi yêu cầu tạo nhãn mới hoặc cập nhật nhãn (bao gồm đổi tên, màu, mô tả hoặc lưu trữ/bỏ lưu trữ) lên GitHub, rồi tải lại cả danh sách nhãn lẫn tùy chọn của Issues.
+ * Cách làm:
+ * 1. Bật context.busy = đúng, khóa toàn bộ điều khiển trên form và danh sách nhãn.
+ * 2. Gửi dữ liệu lên /api/github/labels/create hoặc /api/github/labels/update (kèm tên cũ original để phần máy chủ biết nhãn nào đang được đổi tên).
+ * 3. Khi thành công, đóng modal (nếu dialog = đúng), báo kết quả, tải lại danh sách nhãn và gọi để các bộ lọc Issue nhận nhãn mới ngay.
+ * 4. Nếu lỗi thì hiển thị trong modal (hoặc ngoài danh sách nếu là thao tác Archive nhanh); khối finally mở khóa lại giao diện.
+ * Dùng đến:
+ * - frontend/public/github/issues/issue-view.js: quản lý danh sách công việc GitHub và chuyển giữa màn hình danh sách, chỉnh sửa và chi tiết.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 async function saveGitHubLabel(label, original=null, dialog=true) {
     const context=ghIssueContext;if(!context?.labelsWritable||context.busy)return;
@@ -164,14 +138,12 @@ async function saveGitHubLabel(label, original=null, dialog=true) {
 }
 
 /**
- * Chức năng: Mở hộp thoại modal cảnh báo và hỏi xác nhận trước khi xóa vĩnh viễn một nhãn khỏi repository.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `label` (đối tượng nhãn sắp xóa).
- *   - Đầu ra: Lưu `context.labelDeleting` và mở `#gh-label-delete-dialog`.
- * Gọi đến đâu: Gọi `hideMsg()` và thao tác DOM qua `$()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu thiếu quyền ghi hoặc đang bận.
- *   - Bước 2: Lưu nhãn đang chờ xóa, điền thông điệp giải thích nhãn sẽ bị gỡ khỏi toàn bộ issue/PR đang dùng nó rồi mở modal.
+ * Làm gì: Mở hộp thoại modal cảnh báo và hỏi xác nhận trước khi xóa vĩnh viễn một nhãn khỏi kho.
+ * Cách làm:
+ * 1. Bỏ qua nếu thiếu quyền ghi hoặc đang bận.
+ * 2. Lưu nhãn đang chờ xóa, điền thông điệp giải thích nhãn sẽ bị gỡ khỏi toàn bộ issue/PR đang dùng nó rồi mở modal.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function confirmDeleteLabel(label) {
     const context=ghIssueContext;if(!context?.labelsWritable||context.busy)return;

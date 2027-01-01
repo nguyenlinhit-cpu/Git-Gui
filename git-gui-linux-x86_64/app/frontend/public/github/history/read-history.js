@@ -1,54 +1,26 @@
+/**
+ * Làm gì: Hiển thị lịch sử GitHub theo trang, nhánh, người tạo và khoảng thời gian được chọn.
+ * Dùng đến:
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/github/history/commit-checks.js: đọc và hiển thị kết quả kiểm tra tự động của các bản lưu GitHub.
+ * - frontend/public/github/history/commit-detail.js: mở chi tiết một bản lưu GitHub cùng thông tin người tạo và các tệp thay đổi.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/History/HistoryController.php: nhận yêu cầu xem lịch sử, chi tiết bản lưu và kết quả kiểm tra trên GitHub.
+ */
 'use strict';
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (history/read-history.js)
- * ============================================================================
- * - Điều khiển trang "Lịch sử Commit" (Commit History) của một repository
- *   GitHub: nhóm các commit theo từng ngày trên trục thời gian, lọc theo nhánh,
- *   lọc theo tác giả, lọc theo khoảng thời gian (presets hoặc tự chọn từ ngày
- *   đến ngày), phân trang tải thêm commit, sao chép mã SHA và mở chi tiết từng
- *   commit hoặc kiểm tra CI checks.
- * - Hình dung đơn giản: Giống trang `/commits/<branch>` trên GitHub — hiển thị
- *   nhật ký thay đổi của dự án theo từng ngày, kèm công cụ lọc nhanh và bộ hàm
- *   tiện ích dùng chung (thời gian tương đối, ảnh đại diện, sao chép clipboard)
- *   cho cả hai file con `commit-detail.js` và `commit-checks.js`.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi hàm `resetGitHubHistory()` từ `manage-github.js`,
- *   `manage-branches.js`, `push-commits.js`, `collaborators/manage-collaborators.js`,
- *   `forks/create-fork.js`, `issues/issue-view.js`.
- * - Cung cấp biến toàn cục `ghHistoryContext` và các hàm tiện ích
- *   `isGitHubHistoryCurrent()`, `historyRelativeTime()`, `historyAvatar()`,
- *   `copyGitHubHistoryText()` cho `commit-detail.js`, `commit-files.js`,
- *   `commit-checks.js`.
- * - Gọi `openGitHubHistoryCommit()` (từ `commit-detail.js`),
- *   `observeGitHubHistoryChecks()` & `openGitHubHistoryChecks()` (từ `commit-checks.js`),
- *   `syncGitHubBranchPickers()` (từ `branch-picker.js`).
- * - Gọi API backend:
- *   + `GET /api/github/commits?...` để tải từng trang lịch sử commit.
- *   + `GET /api/github/history-options?...` để tải đầy đủ danh sách nhánh và tác giả lọc.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Bấm nút "Lịch sử commit" (`#gh-commit-history`) trên thanh commit mới nhất
- *    của repo -> mở `#gh-history-page` che lên `#gh-repo-detail`.
- * 2. Chạy song song: `loadGitHubHistoryOptions()` nạp danh sách nhánh/tác giả
- *    và `restartGitHubHistory()` -> `loadGitHubHistory()` tải trang commit đầu tiên.
- * 3. Mỗi commit được `appendGitHubHistoryCommit()` xếp vào đúng nhóm ngày, gắn
- *    nút mở chi tiết, nút sao chép SHA và đăng ký tải lười CI checks.
- * ============================================================================
- */
+
 
 // Ngữ cảnh toàn cục của màn hình lịch sử commit (lưu thông tin repo, bộ lọc, các nhóm ngày, cache commit/checks, và detail đang mở).
 let ghHistoryContext=null;
 
 /**
- * Chức năng: Đóng màn hình lịch sử commit, ngắt `IntersectionObserver` đang theo dõi checks, đóng modal checks và xóa `ghHistoryContext`.
- * Đầu vào / Đầu ra: Không nhận tham số; ẩn `#gh-history-page`, bỏ lớp `.gh-history-active` khỏi `#gh-repo-detail`.
- * Gọi đến đâu: Gọi `observer.disconnect()` và thao tác DOM qua `$()`.
- * Cách hoạt động:
- *   - Bước 1: Ngắt `IntersectionObserver` (nếu có) để tránh rò rỉ bộ nhớ, rồi đặt `ghHistoryContext = null`.
- *   - Bước 2: Ẩn trang lịch sử, gỡ các lớp CSS trạng thái và đóng hộp thoại checks nếu đang mở.
+ * Làm gì: Đóng lịch sử GitHub và dọn trạng thái của kho trước.
+ * Cách làm:
+ * 1. Ngừng theo dõi các hàng lịch sử.
+ * 2. Xóa ngữ cảnh, nội dung chi tiết và các bảng phụ đang mở.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function resetGitHubHistory() {
     ghHistoryContext?.observer?.disconnect();
@@ -60,27 +32,17 @@ function resetGitHubHistory() {
 }
 
 /**
- * Chức năng: Kiểm tra xem một phiên tải lịch sử (`context`, `seq`) có còn là phiên đang hiển thị hiện tại hay không (chống ghi đè dữ liệu cũ).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `context`, `seq` (số thứ tự yêu cầu lúc bắt đầu gọi API).
- *   - Đầu ra: `true` nếu phiên vẫn hợp lệ và trang lịch sử đang hiển thị; ngược lại `false`.
- * Gọi đến đâu: Kiểm tra `ghHistoryContext` và thuộc tính `hidden` của `#gh-history-page`, `#gh-repo-detail`.
- * Cách hoạt động:
- *   - Bước 1: So khớp tham chiếu `context`, số `seq` và đảm bảo trang lịch sử cùng chi tiết repo đều chưa bị ẩn.
+ * Làm gì: Kiểm tra xem một phiên tải lịch sử (context, seq) có còn là phiên đang hiển thị hiện tại hay không (chống ghi đè dữ liệu cũ).
  */
 function isGitHubHistoryCurrent(context,seq) {
     return context===ghHistoryContext&&context.seq===seq&&!$('gh-history-page').hidden&&!$('gh-repo-detail').hidden;
 }
 
 /**
- * Chức năng: Đổi mốc thời gian ISO sang chuỗi thời gian tương đối thân thiện (ví dụ `"2 hours ago"`, `"yesterday"`, `"3 days ago"`).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `value` (chuỗi ngày giờ commit).
- *   - Đầu ra: Chuỗi mô tả tương đối theo chuẩn `Intl.RelativeTimeFormat`, hoặc chuỗi rỗng nếu ngày không hợp lệ.
- * Gọi đến đâu: Dùng `Intl.RelativeTimeFormat` chuẩn của trình duyệt.
- * Cách hoạt động:
- *   - Bước 1: Chuyển `value` sang mili-giây; nếu không hợp lệ thì trả `''`.
- *   - Bước 2: Tính hiệu số giây so với hiện tại, chọn đơn vị lớn nhất phù hợp (ngày / giờ / phút / giây) và định dạng bằng `Intl.RelativeTimeFormat`.
+ * Làm gì: Đổi mốc thời gian ISO sang chuỗi thời gian tương đối thân thiện (ví dụ "2 hours ago", "yesterday", "3 days ago").
+ * Cách làm:
+ * 1. Chuyển value sang mili-giây; nếu không hợp lệ thì trả ''.
+ * 2. Tính hiệu số giây so với hiện tại, chọn đơn vị lớn nhất phù hợp (ngày / giờ / phút / giây) và định dạng bằng Intl.RelativeTimeFormat.
  */
 function historyRelativeTime(value) {
     const milliseconds=new Date(value).getTime();
@@ -91,14 +53,10 @@ function historyRelativeTime(value) {
 }
 
 /**
- * Chức năng: Tạo biểu tượng ảnh đại diện nhỏ hình tròn cho tác giả commit (có chữ cái đầu làm nền dự phòng nếu ảnh lỗi hoặc không thuộc tên miền GitHub).
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `commit` (đối tượng commit có `login`, `author`, `avatarUrl`).
- *   - Đầu ra: Phần tử `<span>` chứa chữ cái viết tắt và thẻ `<img>` (nếu URL an toàn).
- * Gọi đến đâu: Thao tác DOM qua `document.createElement()`.
- * Cách hoạt động:
- *   - Bước 1: Tạo `<span>` với chữ cái đầu viết hoa của `login`/`author`.
- *   - Bước 2: Nếu `avatarUrl` thuộc `avatars.githubusercontent.com` hoặc `github.com`, chèn thẻ `<img>` tải lười và tự gỡ nếu tải thất bại.
+ * Làm gì: Tạo ảnh hoặc chữ đại diện cho người xuất hiện trong lịch sử.
+ * Cách làm:
+ * 1. Dùng ảnh khi có địa chỉ phù hợp.
+ * 2. Nếu không có, dựng chữ thay thế từ tên người đó.
  */
 function historyAvatar(commit) {
     const avatar=document.createElement('span');avatar.className='gh-history-avatar';avatar.textContent=(commit.login||commit.author||'?').slice(0,1).toUpperCase();
@@ -110,15 +68,12 @@ function historyAvatar(commit) {
 }
 
 /**
- * Chức năng: Sao chép một chuỗi văn bản (mã SHA hoặc đường dẫn tệp) vào clipboard, có cơ chế dự phòng bằng `<textarea>` ẩn khi trình duyệt không hỗ trợ Clipboard API.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `text` (chuỗi cần chép), `status` (phần tử hiển thị kết quả "Copied …"), `errorOutput` (phần tử hiện thông báo lỗi nếu thất bại).
- *   - Đầu ra: Promise hoàn tất sau khi ghi clipboard và thông báo kết quả/lỗi.
- * Gọi đến đâu: Dùng `navigator.clipboard.writeText()` hoặc dự phòng `document.execCommand('copy')`, gọi `showMsg()`.
- * Cách hoạt động:
- *   - Bước 1: Nếu có `navigator.clipboard.writeText`, gọi trực tiếp.
- *   - Bước 2: Nếu không, tạo `<textarea>` vô hình, chọn toàn bộ nội dung, chạy `execCommand('copy')` rồi xóa ngay trong `finally`.
- *   - Bước 3: Cập nhật chữ `"Copied ..."` vào `status`, hoặc hiện lỗi vào `errorOutput` nếu trình duyệt chặn quyền sao chép.
+ * Làm gì: Sao chép thông tin lịch sử vào bộ nhớ dán của máy.
+ * Cách làm:
+ * 1. Thử cách sao chép được trình duyệt hỗ trợ.
+ * 2. Báo kết quả cho người dùng hoặc dùng cách dự phòng khi cần.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 async function copyGitHubHistoryText(text,status=$('gh-history-copy-status'),errorOutput=$('gh-history-error')) {
     try {
@@ -133,16 +88,16 @@ async function copyGitHubHistoryText(text,status=$('gh-history-copy-status'),err
 }
 
 /**
- * Chức năng: Chèn một commit vào đúng nhóm ngày tương ứng trong danh sách lịch sử, kèm tiêu đề mở chi tiết, phần mở rộng nội dung commit nhiều dòng, tác giả, thời gian, nút CI checks, nhãn Verified và các nút hành động SHA.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `context` (`ghHistoryContext`), `commit` (thông tin 1 commit từ `/api/github/commits`).
- *   - Đầu ra: Thêm commit vào `context.commits` và chèn phần tử `<li>` vào nhóm ngày tương ứng trong `#gh-history-list`.
- * Gọi đến đâu: Gọi `openGitHubHistoryCommit()`, `historyRelativeTime()`, `historyAvatar()`, `openGitHubHistoryChecks()`, `copyGitHubHistoryText()`, `observeGitHubHistoryChecks()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu `commit.sha` đã tồn tại (chống trùng giữa các trang phân trang).
- *   - Bước 2: Tạo khóa ngày `YYYY-M-D`; nếu chưa có nhóm `<section>` cho ngày đó thì tạo mới và gắn vào `#gh-history-list`.
- *   - Bước 3: Dựng dòng commit gồm dòng đầu tiên làm nút mở chi tiết, thẻ `<details>` rút gọn `…` nếu commit có mô tả nhiều dòng, dòng meta (ảnh đại diện, tác giả, thời gian, nút checks) và cụm nút bên phải (Verified, SHA 7 ký tự, nút sao chép SHA, nút xem thay đổi).
- *   - Bước 4: Đăng ký nút checks với `observeGitHubHistoryChecks()` để tự tải khi cuộn tới.
+ * Làm gì: Chèn một bản lưu vào đúng nhóm ngày tương ứng trong danh sách lịch sử, kèm tiêu đề mở chi tiết, phần mở rộng nội dung bản lưu nhiều dòng, tác giả, thời gian, nút CI checks, nhãn Verified và các nút hành động Mã nhận diện bản lưu.
+ * Cách làm:
+ * 1. Bỏ qua nếu commit.sha đã tồn tại (chống trùng giữa các trang phân trang).
+ * 2. Tạo khóa ngày YYYY-M-D; nếu chưa có nhóm <section> cho ngày đó thì tạo mới và gắn vào #gh-history-list.
+ * 3. Dựng dòng bản lưu gồm dòng đầu tiên làm nút mở chi tiết, thẻ <details> rút gọn … nếu bản lưu có mô tả nhiều dòng, dòng meta (ảnh đại diện, tác giả, thời gian, nút checks) và cụm nút bên phải (Verified, Mã nhận diện bản lưu 7 ký tự, nút sao chép Mã nhận diện bản lưu, nút xem thay đổi).
+ * 4. Đăng ký nút checks với để tự tải khi cuộn tới.
+ * Dùng đến:
+ * - frontend/public/github/history/commit-checks.js: đọc và hiển thị kết quả kiểm tra tự động của các bản lưu GitHub.
+ * - frontend/public/github/history/commit-detail.js: mở chi tiết một bản lưu GitHub cùng thông tin người tạo và các tệp thay đổi.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function appendGitHubHistoryCommit(context,commit) {
     if(context.commits.has(commit.sha))return;
@@ -179,14 +134,15 @@ function appendGitHubHistoryCommit(context,commit) {
 }
 
 /**
- * Chức năng: Tải trang commit kế tiếp từ GitHub theo bộ lọc hiện tại (nhánh, đường dẫn thư mục, tác giả, khoảng ngày) và nối thêm vào danh sách.
- * Đầu vào / Đầu ra: Không nhận tham số; trả về Promise hoàn tất sau khi cập nhật `context.page`, nút "Tải thêm" và dòng trạng thái.
- * Gọi đến đâu: Gọi API `GET /api/github/commits` qua `api()`, gọi `isGitHubHistoryCurrent()`, `appendGitHubHistoryCommit()`, `hideMsg()`, `showMsg()`.
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu không có ngữ cảnh hoặc đang bận; ghi nhớ `seq = context.seq` và bật trạng thái "Đang tải lịch sử…".
- *   - Bước 2: Gọi `/api/github/commits` với trang `context.page + 1` cùng toàn bộ tham số lọc.
- *   - Bước 3: Kiểm tra phiên vẫn hợp lệ, đưa từng commit vào giao diện qua `appendGitHubHistoryCommit()`, tăng `page` và bật/tắt nút "Tải thêm".
- *   - Bước 4: Nếu lỗi thì hiện thông báo lỗi kèm nút "Thử lại"; khối `finally` mở khóa lại cờ `busy`.
+ * Làm gì: Tải trang bản lưu kế tiếp từ GitHub theo bộ lọc hiện tại (nhánh, đường dẫn thư mục, tác giả, khoảng ngày) và nối thêm vào danh sách.
+ * Cách làm:
+ * 1. Bỏ qua nếu không có ngữ cảnh hoặc đang bận; ghi nhớ seq = context.seq và bật trạng thái "Đang tải lịch sử…".
+ * 2. Gọi /api/github/commits với trang context.page + 1 cùng toàn bộ thông tin đưa vào lọc.
+ * 3. Kiểm tra phiên vẫn hợp lệ, đưa từng bản lưu vào giao diện qua, tăng page và bật/tắt nút "Tải thêm".
+ * 4. Nếu lỗi thì hiện thông báo lỗi kèm nút "Thử lại"; khối finally mở khóa lại cờ busy.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/History/HistoryController.php: nhận yêu cầu xem lịch sử, chi tiết bản lưu và kết quả kiểm tra trên GitHub.
  */
 async function loadGitHubHistory() {
     const context=ghHistoryContext;
@@ -206,12 +162,12 @@ async function loadGitHubHistory() {
 }
 
 /**
- * Chức năng: Xóa danh sách commit hiện tại, ngắt hàng đợi checks cũ và bắt đầu tải lại lịch sử từ trang 1 theo nhánh/tác giả/thời gian mới chọn.
- * Đầu vào / Đầu ra: Không nhận tham số; trả về Promise từ `loadGitHubHistory()`.
- * Gọi đến đâu: Gọi `loadGitHubHistory()`.
- * Cách hoạt động:
- *   - Bước 1: Ngắt `observer`, tăng `context.seq` (hủy toàn bộ request đang bay), đặt lại `page = 0`, cập nhật `ref`/`branch`/`author` từ DOM và dọn các Map/hàng đợi.
- *   - Bước 2: Xóa trắng danh sách `#gh-history-list` rồi gọi `loadGitHubHistory()`.
+ * Làm gì: Xóa danh sách bản lưu hiện tại, ngắt hàng đợi checks cũ và bắt đầu tải lại lịch sử từ trang 1 theo nhánh/tác giả/thời gian mới chọn.
+ * Cách làm:
+ * 1. Ngắt observer, tăng context.seq (hủy toàn bộ yêu cầu đang bay), đặt lại page = 0, cập nhật ref/branch/author từ DOM và dọn các Map/hàng đợi.
+ * 2. Xóa trắng danh sách #gh-history-list rồi.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 function restartGitHubHistory() {
     const context=ghHistoryContext;if(!context)return;
@@ -222,13 +178,15 @@ function restartGitHubHistory() {
 }
 
 /**
- * Chức năng: Tải đầy đủ danh sách nhánh và tác giả đóng góp của repository để điền vào hai hộp lọc ở thanh công cụ lịch sử commit.
- * Đầu vào / Đầu ra: Không nhận tham số; trả về Promise hoàn tất sau khi cập nhật `#gh-history-branch`, `#gh-history-author` và đồng bộ bộ chọn nhánh.
- * Gọi đến đâu: Gọi API `GET /api/github/history-options` qua `api()`, gọi `syncGitHubBranchPickers()` (từ `branch-picker.js`).
- * Cách hoạt động:
- *   - Bước 1: Bỏ qua nếu chưa có ngữ cảnh hoặc đang tải tùy chọn.
- *   - Bước 2: Gọi `/api/github/history-options`, giữ nguyên giá trị nhánh/tác giả người dùng đang chọn và bổ sung danh sách không trùng lặp bằng `Set`.
- *   - Bước 3: Hiển thị cảnh báo + nút thử lại nếu GitHub trả dữ liệu thiếu một phần, đồng bộ lại hộp chọn nhánh tùy chỉnh.
+ * Làm gì: Tải đầy đủ danh sách nhánh và tác giả đóng góp của kho để điền vào hai hộp lọc ở thanh công cụ lịch sử bản lưu.
+ * Cách làm:
+ * 1. Bỏ qua nếu chưa có ngữ cảnh hoặc đang tải tùy chọn.
+ * 2. Gọi /api/github/history-options, giữ nguyên giá trị nhánh/tác giả người dùng đang chọn và bổ sung danh sách không trùng lặp bằng Set.
+ * 3. Hiển thị cảnh báo + nút thử lại nếu GitHub trả dữ liệu thiếu một phần, đồng bộ lại hộp chọn nhánh tùy chỉnh.
+ * Dùng đến:
+ * - frontend/public/github/branches/branch-picker.js: cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/History/HistoryController.php: nhận yêu cầu xem lịch sử, chi tiết bản lưu và kết quả kiểm tra trên GitHub.
  */
 async function loadGitHubHistoryOptions() {
     const context=ghHistoryContext;if(!context||context.optionsBusy)return;

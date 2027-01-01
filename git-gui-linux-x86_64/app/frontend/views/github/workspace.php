@@ -1,3 +1,15 @@
+<?php
+/**
+ * Làm gì: Ghép các màn hình GitHub và hiển thị danh sách kho, tìm kiếm, chi tiết kho.
+ * Dùng đến:
+ * - frontend/views/github/issues/index.php: ghép phần giao diện này.
+ * - frontend/views/github/collaborators/index.php: ghép phần giao diện này.
+ * - frontend/views/github/forks/index.php: ghép phần giao diện này.
+ * - frontend/views/github/branches/index.php: ghép phần giao diện này.
+ * - frontend/views/github/push/index.php: ghép phần giao diện này.
+ * - frontend/views/github/repositories/create.php: ghép phần giao diện này.
+ */
+?>
       <section id="view-github" class="view-pane is-hidden">
         <?php require __DIR__ . '/issues/index.php'; ?>
         <?php require __DIR__ . '/collaborators/index.php'; ?>

@@ -1,5 +1,28 @@
+/**
+ * Làm gì: Đồng bộ tài khoản GitHub đang dùng với giao diện và danh sách kho.
+ * Dùng đến:
+ * - frontend/public/git/changes/manage-changes.js: hiển thị thay đổi, chọn tệp chuẩn bị lưu và tạo bản lưu Git theo nội dung người dùng nhập.
+ * - frontend/public/git/repository/open-repository.js: mở kho Git trên máy và đồng bộ thông tin, danh tính cùng các vùng làm việc.
+ * - frontend/public/github/auth/device-flow.js: hiển thị mã đăng nhập GitHub và kiểm tra đến khi người dùng xác nhận hoặc mã hết hạn.
+ * - frontend/public/github/discovery/find-github.js: gợi ý kho và tài khoản GitHub khi tìm kiếm, đồng thời mở đúng kết quả được chọn.
+ * - frontend/public/github/repositories/list-repositories.js: hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/AuthController.php: nhận yêu cầu đăng nhập, đăng xuất và kiểm tra tài khoản GitHub.
+ */
 'use strict';
 
+/**
+ * Làm gì: Cập nhật giao diện sau khi đăng nhập GitHub thành công.
+ * Cách làm:
+ * 1. Đưa tài khoản mới về trạng thái dùng được trên giao diện.
+ * 2. Làm mới danh tính Git và trạng thái kho trên máy nếu cần.
+ * 3. Đọc danh sách kho GitHub cho tài khoản vừa đăng nhập.
+ * Dùng đến:
+ * - frontend/public/git/changes/manage-changes.js: hiển thị thay đổi, chọn tệp chuẩn bị lưu và tạo bản lưu Git theo nội dung người dùng nhập.
+ * - frontend/public/git/repository/open-repository.js: mở kho Git trên máy và đồng bộ thông tin, danh tính cùng các vùng làm việc.
+ * - frontend/public/github/repositories/list-repositories.js: hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 async function finishGitHubLoginUi(github) {
     let message = `Đã đăng nhập GitHub với tài khoản @${github.user.login}.`;
     if (github.identitySynced) {
@@ -15,6 +38,18 @@ async function finishGitHubLoginUi(github) {
 }
 
 
+/**
+ * Làm gì: Hiển thị tài khoản GitHub đang dùng hoặc phần yêu cầu đăng nhập.
+ * Cách làm:
+ * 1. Ghi nhận trạng thái tài khoản và đóng lần chờ không còn phù hợp.
+ * 2. Cập nhật tên, email, ảnh và các nút được.
+ * 3. Nếu đã đăng xuất thì dọn dữ liệu cũ để không hiển thị nhầm kho của tài khoản trước.
+ * Dùng đến:
+ * - frontend/public/github/auth/device-flow.js: hiển thị mã đăng nhập GitHub và kiểm tra đến khi người dùng xác nhận hoặc mã hết hạn.
+ * - frontend/public/github/discovery/find-github.js: gợi ý kho và tài khoản GitHub khi tìm kiếm, đồng thời mở đúng kết quả được chọn.
+ * - frontend/public/github/repositories/list-repositories.js: hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function renderGitHubState(github) {
     const loggedIn = Boolean(github && github.authenticated && github.user);
     ghAuthenticated = loggedIn;
@@ -76,6 +111,16 @@ function renderGitHubState(github) {
 }
 
 
+/**
+ * Làm gì: Đọc lại trạng thái đăng nhập và làm mới phần hiển thị.
+ * Cách làm:
+ * 1. Hỏi phần xử lý về tài khoản GitHub đang.
+ * 2. Cập nhật giao diện và tải danh sách kho nếu nơi gọi yêu cầu.
+ * Dùng đến:
+ * - frontend/public/github/repositories/list-repositories.js: hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/GitHub/AuthController.php: nhận yêu cầu đăng nhập, đăng xuất và kiểm tra tài khoản GitHub.
+ */
 async function loadGitHubStatus(fetchRepos = false) {
     hideMsg($('github-error'));
     const { github } = await api('/api/github/status');

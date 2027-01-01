@@ -1,48 +1,24 @@
+/**
+ * Làm gì: Cho người dùng chọn tệp, xem lại và xác nhận khôi phục từ một bản lưu Git.
+ * Dùng đến:
+ * - frontend/public/git/changes/manage-changes.js: hiển thị thay đổi, chọn tệp chuẩn bị lưu và tạo bản lưu Git theo nội dung người dùng nhập.
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Git/FilesController.php: nhận yêu cầu xem, sửa, lưu hoặc khôi phục tệp trong kho Git đang mở.
+ */
 'use strict';
 
-/*
- * ============================================================================
- * FILE: frontend/public/git/files/restore-files.js
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Điều khiển tab "Khôi phục (Restore)" giúp người dùng đưa 1 tệp, nhiều tệp
- *   được tích chọn trên cây thư mục, hoặc toàn bộ kho Git quay về đúng trạng
- *   thái tại một commit cũ trong lịch sử. Trước khi thực thi, luôn bật hộp
- *   thoại xác nhận rõ ràng để tránh khôi phục nhầm gây mất dữ liệu đang làm dở.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nạp bởi `frontend/public/index.php` và gắn với vùng `#view-restore`
- *     (`workspace.php`) cùng hộp thoại xác nhận `#restore-dialog` (`dialogs.php`).
- *   - Được `open-repository.js` gọi `syncRestoreScope()` khi reset kho.
- *   - Gọi các API backend: `/api/explorer?cwd=...&tracked=1` (lấy cây tệp đang
- *     được Git theo dõi) và `/api/restore` (thực hiện lệnh khôi phục).
- *   - Gọi `buildFileTree()` (`browse-files.js`), `loadCommitState()`
- *     (`manage-changes.js`), và các hàm dùng chung từ `app.js` (`$`, `api`,
- *     `showMsg`, `hideMsg`, `setStatus`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Bước 1: Khi người dùng chọn phạm vi (`file`, `files`, `repo`), `syncRestoreScope()`
- *           ẩn/hiện ô nhập 1 tệp hoặc tải cây tích chọn nhiều tệp (`renderRestoreTree`).
- *   Bước 2: Người dùng chọn commit từ danh sách hoặc dán mã hash đầy đủ (40 hoặc 64 ký tự hex).
- *   Bước 3: Khi bấm "Khôi phục", kiểm tra tính hợp lệ rồi lưu yêu cầu vào `pendingRestore`
- *           và bật hộp thoại `#restore-dialog` để người dùng rà soát lần cuối.
- *   Bước 4: Khi bấm "Xác nhận" trong hộp thoại, gửi POST `/api/restore` rồi tải lại
- *           trạng thái thay đổi của kho.
- * ============================================================================
- */
+
 
 // Kiểm tra mã commit đầy đủ hợp lệ: 40 ký tự hex (SHA-1) hoặc 64 ký tự hex (SHA-256)
 const FULL_HASH_RE = /^[a-f0-9]{40}$|^[a-f0-9]{64}$/i;
 let restoreTreeRequest = 0; // Bộ đếm lượt tải cây tệp để tránh dữ liệu cũ ghi đè
 
-/*
- * Chức năng: Tạo một mục chọn dạng `<label><input type="checkbox"> tên</label>` và chèn vào phần tử cha.
- * Đầu vào / Đầu ra: Nhận `parent` (thẻ chứa), `name` (nhãn hiển thị), `path` (đường dẫn tệp nếu là tệp, bỏ trống nếu là thư mục);
- *                   trả về thẻ `<input type="checkbox">` vừa tạo.
- * Gọi đến đâu: Thao tác trực tiếp DOM (`document.createElement`).
- * Cách hoạt động:
- *   Bước 1: Tạo thẻ `<label>` và `<input type="checkbox">`, gắn `data-path` nếu đây là tệp tin.
- *   Bước 2: Ghép checkbox + tên vào `<label>`, gắn vào `parent` rồi trả về checkbox để nơi gọi gắn thêm sự kiện.
+/**
+ * Làm gì: Tạo một mục chọn dạng <label><input type="checkbox"> tên</label> và chèn vào phần tử cha.
+ * Cách làm:
+ * 1. Tạo thẻ <label> và <input type="checkbox">, gắn dữ liệu-đường dẫn nếu đây là tệp tin.
+ * 2. Ghép checkbox + tên vào <label>, gắn vào parent rồi đưa ra kết quả checkbox để nơi gọi gắn thêm sự kiện.
  */
 function appendRestoreChoice(parent, name, path) {
     const label = document.createElement('label');
@@ -54,17 +30,12 @@ function appendRestoreChoice(parent, name, path) {
     return checkbox;
 }
 
-/*
- * Chức năng: Vẽ đệ quy cây thư mục có ô tích chọn (checkbox) để người dùng chọn nhiều tệp cần khôi phục.
- *            Tích chọn thư mục cha sẽ tự tích/bỏ tích toàn bộ tệp và thư mục con bên trong.
- * Đầu vào / Đầu ra: Nhận `node` (nút cây do `buildFileTree()` tạo ra); trả về thẻ `<ul>` hoàn chỉnh.
- * Gọi đến đâu: Gọi `appendRestoreChoice()` và tự gọi đệ quy `renderRestoreTree(child)`.
- * Cách hoạt động:
- *   Bước 1: Tạo danh sách `<ul>`.
- *   Bước 2: Với từng thư mục con, dựng danh sách con trước, tạo checkbox thư mục kèm 2 quy tắc đồng bộ:
- *           - Đổi trạng thái thư mục cha -> gán trạng thái đó cho toàn bộ checkbox con bên trong.
- *           - Bỏ tích bất kỳ mục con nào -> tự bỏ tích thư mục cha để phản ánh đúng trạng thái.
- *   Bước 3: Sau đó vẽ toàn bộ các tệp nằm trực tiếp trong nút hiện tại (mỗi tệp mang `data-path`).
+/**
+ * Làm gì: Vẽ đi tiếp lần lượt vào các phần con cây thư mục có ô tích chọn (checkbox) để người dùng chọn nhiều tệp cần khôi phục.
+ * Cách làm:
+ * 1. Tạo danh sách <ul>.
+ * 2. Với từng thư mục con, dựng danh sách con trước, tạo checkbox thư mục kèm 2 quy tắc đồng bộ: - Đổi trạng thái thư mục cha -> gán trạng thái đó cho toàn bộ checkbox con bên trong. - Bỏ tích bất kỳ mục con nào -> tự bỏ tích thư mục cha để phản ánh đúng trạng thái.
+ * 3. Sau đó vẽ toàn bộ các tệp nằm trực tiếp trong nút hiện tại (mỗi tệp mang dữ liệu-đường dẫn).
  */
 function renderRestoreTree(node) {
     const list = document.createElement('ul');
@@ -93,15 +64,15 @@ function renderRestoreTree(node) {
     return list;
 }
 
-/*
- * Chức năng: Đồng bộ giao diện tab Khôi phục khi người dùng đổi phạm vi (`1 tệp`, `Nhiều tệp`, `Toàn bộ repo`)
- *            và tự tải cây tệp đang được Git theo dõi khi chọn chế độ `Nhiều tệp`.
- * Đầu vào / Đầu ra: Không nhận tham số (đọc `#restore-scope` và `repoCwd`); ẩn/hiện `#restore-file-wrap`, `#restore-tree` và vẽ cây tệp.
- * Gọi đến đâu: Gọi `hideMsg`, `api('/api/explorer?...')`, `buildFileTree` (`browse-files.js`), `renderRestoreTree`, `showMsg`, `$`.
- * Cách hoạt động:
- *   Bước 1: Tăng `restoreTreeRequest`, ẩn/hiện ô nhập 1 tệp và khung cây nhiều tệp tương ứng với `scope`.
- *   Bước 2: Nếu không phải chế độ `files` hoặc chưa mở kho thì dừng.
- *   Bước 3: Gọi `/api/explorer?tracked=1` để lấy chỉ những tệp đang nằm trong Git; nếu là lượt mới nhất thì dựng cây tích chọn bằng `renderRestoreTree()`.
+/**
+ * Làm gì: Cập nhật biểu mẫu theo phạm vi khôi phục đã chọn.
+ * Cách làm:
+ * 1. Đánh dấu lần đổi lựa chọn để bỏ các kết quả tải cũ.
+ * 2. Hiện ô nhập một tệp hoặc cây chọn nhiều tệp rồi tải dữ liệu cần thiết.
+ * Dùng đến:
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Git/FilesController.php: nhận yêu cầu xem, sửa, lưu hoặc khôi phục tệp trong kho Git đang mở.
  */
 async function syncRestoreScope() {
     const request = ++restoreTreeRequest;
@@ -176,16 +147,63 @@ $('restore-form').addEventListener('submit', (e) => {
     }));
     $('restore-dialog').showModal();
 });
+/**
+ * Làm gì: Kiểm tra tệp đang mở trong Code & Blame có nằm trong phạm vi vừa khôi phục hay không.
+ */
+function isRestoredCodeFile(request, file) {
+    if (!file) return false;
+    if (request.scope === 'repo') return true;
+    if (request.scope === 'file') return request.file === file;
+    return request.scope === 'files' && Array.isArray(request.files) && request.files.includes(file);
+}
+
+/**
+ * Làm gì: Đồng bộ lại trạng thái thay đổi, cây tệp Explorer và khung Code & Blame sau khi khôi phục.
+ */
+async function refreshViewsAfterRestore(request) {
+    await loadCommitState();
+    if (repoCwd !== request.cwd) return;
+    if (typeof loadExplorerList === 'function') {
+        await loadExplorerList().catch((err) => {
+            if ($('explorer-error')) showMsg($('explorer-error'), err.message, true);
+        });
+    }
+    if (repoCwd !== request.cwd) return;
+    const openFile = typeof currentCodeFile === 'string' ? currentCodeFile : null;
+    if (!openFile || !isRestoredCodeFile(request, openFile)) return;
+    const removedByRepoRestore = request.scope === 'repo'
+        && typeof explorerLoadedOnce === 'boolean' && explorerLoadedOnce
+        && Array.isArray(explorerFiles) && !explorerFiles.includes(openFile);
+    if (removedByRepoRestore) {
+        if (selectedFile === openFile) {
+            selectedFile = null;
+            if (typeof renderExplorer === 'function') renderExplorer();
+        }
+        if ($('code-file')) $('code-file').value = '';
+        if ($('code-body')) $('code-body').replaceChildren();
+        if ($('code-meta')) $('code-meta').textContent = 'Chọn một tệp trong Explorer để xem mã nguồn và tác giả từng dòng.';
+        if (typeof resetCodeEditorState === 'function') resetCodeEditorState();
+        return;
+    }
+    if (typeof loadCode === 'function') {
+        $('code-file').value = openFile;
+        await loadCode().catch((err) => {
+            if ($('code-error')) showMsg($('code-error'), err.message, true);
+        });
+    }
+}
+
 $('rd-cancel').addEventListener('click', () => { pendingRestore = null; $('restore-dialog').close(); });
 $('rd-confirm').addEventListener('click', async () => {
     if (!pendingRestore) return;
+    const request = pendingRestore;
     $('rd-confirm').disabled = true;
     try {
-        await api('/api/restore', pendingRestore);
+        await api('/api/restore', request);
         pendingRestore = null;
         $('restore-dialog').close();
         showMsg($('restore-result'), 'Đã khôi phục thành công.', false);
-        await loadCommitState();
+        if (repoCwd === request.cwd) await refreshViewsAfterRestore(request);
         setStatus('ok', 'Đã khôi phục.');
     } catch (e) {
         $('restore-dialog').close();

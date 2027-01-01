@@ -1,39 +1,17 @@
 <?php
+/**
+ * Làm gì: Gộp sơ đồ, mã hiển thị và giao diện thành bản HTML xem được khi không có mạng.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * File này là "xưởng đóng gói bản đồ ngoại tuyến (offline)" cho sơ đồ mã nguồn.
- * Sau khi dự án đã được phân tích thành dữ liệu đồ thị, người dùng có thể muốn
- * tải sơ đồ đó về máy hoặc gửi cho đồng nghiệp mở trực tiếp bằng trình duyệt
- * (nhấn đúp file HTML là chạy, không cần bật server hay có mạng Internet).
- * File này sẽ gom toàn bộ CSS, JavaScript vẽ sơ đồ và dữ liệu đồ thị lại thành:
- *   1) Một file HTML duy nhất tự chạy (`singleHtml`), và
- *   2) Bộ 3 file tách rời (`index.html`, `styles.css`, `diagram.js`).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: API xuất web/HTML của tính năng phân tích mã nguồn (sau khi đã
- *   có dữ liệu đồ thị từ AnalyzeCodebaseService).
- * - Gọi tới:
- *   + Đọc các file CSS & JS giao diện xem sơ đồ trong thư mục `frontend/public/code-analysis/`.
- *   + Dùng các hàm nội bộ của chính class: readAsset(), stripModuleSyntax(),
- *     safeInlineJson(), buildOfflineBootScript(), buildHtmlShell().
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * Bước 1: Đọc lần lượt 4 file CSS và 10 file JS giao diện xem sơ đồ theo đúng thứ tự phụ thuộc.
- * Bước 2: Gỡ bỏ cú pháp ES Module (import/export) khỏi các file JS để trình duyệt có thể chạy
- *         trực tiếp qua giao thức `file://` mà không bị lỗi bảo mật CORS.
- * Bước 3: Nhúng dữ liệu đồ thị JSON (đã mã hóa an toàn) vào đoạn mã khởi động offline.
- * Bước 4: Gói tất cả vào khung HTML hoàn chỉnh (cả bản gộp 1 file lẫn bản tách 3 file).
- * ============================================================================
- */
+
 
 namespace App\CodeAnalysis\Export;
 
-// Builds standalone offline HTML and 3-file (index.html + styles.css + diagram.js) bundles
-// by packaging the pre-analyzed graph JSON with the frontend viewer UI modules.
+
+
 final class BuildWebExportService
 {
     private const STYLE_FILES = [
@@ -43,7 +21,7 @@ final class BuildWebExportService
         'ui/overlays.css',
     ];
 
-    // Topological order — zero circular dependencies, plain classic JS when ESM syntax is stripped
+    // Nạp phần được dùng trước phần gọi nó để bản xem ngoại tuyến không cần tự tìm tệp khác.
     private const VIEWER_JS_FILES = [
         'graph/node_styles.js',
         'graph/compute_layout_service.js',
@@ -60,14 +38,10 @@ final class BuildWebExportService
     private readonly string $frontendSrcDir;
 
     /**
-     * Chức năng: Khởi tạo dịch vụ đóng gói bản xuất web và xác định thư mục chứa mã nguồn CSS/JS của trình xem sơ đồ.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $frontendSrcDir (tùy chọn đường dẫn thư mục chứa file CSS/JS; nếu để null sẽ tự trỏ tới `frontend/public/analysis`).
-     * - Đầu ra: Không trả về giá trị (hàm khởi tạo đối tượng).
-     * Gọi đến đâu: Hàm PHP `dirname(__DIR__, 4)` để lần ngược từ thư mục backend về thư mục gốc dự án.
-     * Cách hoạt động:
-     * - Bước 1: Nếu người gọi truyền đường dẫn tùy chỉnh thì dùng luôn đường dẫn đó.
-     * - Bước 2: Nếu không truyền (null), tự ghép đường dẫn chuẩn `frontend/public/analysis` phù hợp với dấu phân cách của hệ điều hành.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để gộp sơ đồ, mã hiển thị và giao diện thành bản HTML xem được khi không có mạng.
+     * Cách làm:
+     * 1. Nhận và giữ những thông tin hoặc phần hỗ trợ được nơi gọi cung cấp.
+     * 2. Chuẩn bị trạng thái ban đầu để các lần xử lý sau dùng chung.
      */
     public function __construct(?string $frontendSrcDir = null)
     {
@@ -78,16 +52,12 @@ final class BuildWebExportService
     }
 
     /**
-     * Chức năng: Đóng gói dữ liệu đồ thị đã phân tích cùng CSS và JS thành cả bản 1 file HTML duy nhất lẫn bản tách 3 file (HTML + CSS + JS).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $graph (mảng dữ liệu đồ thị do AnalyzeCodebaseService::analyze() tạo ra).
-     * - Đầu ra: Mảng gồm khóa 'singleHtml' (chuỗi HTML tự chạy) và khóa 'files' chứa nội dung 3 file 'index.html', 'styles.css', 'diagram.js'.
-     * Gọi đến đâu: $this->readAsset(), self::stripModuleSyntax(), $this->buildOfflineBootScript(), $this->buildHtmlShell().
-     * Cách hoạt động:
-     * - Bước 1: Đọc toàn bộ 4 file CSS trong STYLE_FILES và ghép chúng thành một chuỗi CSS chung.
-     * - Bước 2: Đọc toàn bộ 10 file JS trong VIEWER_JS_FILES, gỡ bỏ cú pháp import/export bằng stripModuleSyntax() rồi bọc cùng đoạn script khởi động vào một hàm IIFE `(function(){ 'use strict'; ... })();` để tránh xung đột biến toàn cục.
-     * - Bước 3: Xử lý an toàn các chuỗi đóng thẻ style/script nếu vô tình xuất hiện trong mã nguồn để không làm vỡ cấu trúc HTML khi nhúng trực tiếp.
-     * - Bước 4: Gọi buildHtmlShell() tạo bản 1 file HTML (nhúng thẳng CSS & JS) và bản 3 file tách rời (liên kết qua thẻ link và script).
+     * Làm gì: Gộp sơ đồ, mã hiển thị và giao diện thành bản HTML xem được khi không có mạng.
+     * Cách làm:
+     * 1. Đọc toàn bộ 4 tệp CSS trong STYLE_FILES và ghép chúng thành một chuỗi CSS chung.
+     * 2. Đọc toàn bộ 10 tệp JS trong VIEWER_JS_FILES, gỡ bỏ cú pháp import/export bằng rồi bọc cùng đoạn script khởi động vào một hàm IIFE ({ 'use strict';... }); để tránh xung đột biến toàn cục.
+     * 3. Xử lý an toàn các chuỗi đóng thẻ style/script nếu vô tình xuất hiện trong mã nguồn để không làm vỡ cấu trúc HTML khi nhúng trực tiếp.
+     * 4. Gọi tạo bản 1 tệp HTML (nhúng thẳng CSS & JS) và bản 3 tệp tách rời (liên kết qua thẻ link và script).
      *
      * @param array<string, mixed> $graph
      * @return array{singleHtml: string, files: array{'index.html': string, 'styles.css': string, 'diagram.js': string}}
@@ -128,15 +98,11 @@ final class BuildWebExportService
     }
 
     /**
-     * Chức năng: Gỡ bỏ các câu lệnh `import` và `export` (ES Module) khỏi mã nguồn JS để có thể gộp nhiều file thành một file JS cổ điển chạy được khi mở trực tiếp từ ổ cứng (`file://`).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $src (chuỗi mã nguồn JavaScript dạng ES Module).
-     * - Đầu ra: Chuỗi mã nguồn JavaScript thuần không còn từ khóa import/export.
-     * Gọi đến đâu: Hàm PHP `preg_replace()` với 3 biểu thức chính quy.
-     * Cách hoạt động:
-     * - Bước 1: Xóa toàn bộ các dòng `import ... from '...';` (kể cả import nhiều dòng).
-     * - Bước 2: Xóa từ khóa `export ` đứng trước khai báo hàm, biến, hằng số hoặc class (`export function`, `export const`, `export class`...).
-     * - Bước 3: Xóa các dòng `export { ... };` ở cuối file và trả về kết quả.
+     * Làm gì: Gỡ bỏ các câu lệnh import và export (ES Module) khỏi mã nguồn JS để có thể gộp nhiều tệp thành một tệp JS cổ điển chạy được khi mở trực tiếp từ ổ cứng (tệp://).
+     * Cách làm:
+     * 1. Xóa toàn bộ các dòng import... from '...'; (kể cả import nhiều dòng).
+     * 2. Xóa từ khóa export đứng trước khai báo hàm, biến, hằng số hoặc class (export function, export const, export class...).
+     * 3. Xóa các dòng export {... }; ở cuối tệp và đưa ra kết quả.
      */
     public static function stripModuleSyntax(string $src): string
     {
@@ -149,14 +115,10 @@ final class BuildWebExportService
     }
 
     /**
-     * Chức năng: Chuyển dữ liệu PHP thành chuỗi JSON an toàn tuyệt đối để nhúng trực tiếp vào thẻ `<script>` trong HTML mà không gây lỗi cú pháp hay lỗ hổng chèn thẻ HTML (XSS).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $data (mảng hoặc giá trị bất kỳ cần mã hóa thành JSON).
-     * - Đầu ra: Chuỗi JSON đã thoát các ký tự nguy hiểm (`<`, `>`, `&`, và ký tự ngắt dòng đặc biệt U+2028/U+2029).
-     * Gọi đến đâu: Hàm PHP `json_encode()` và `str_replace()`.
-     * Cách hoạt động:
-     * - Bước 1: Mã hóa dữ liệu bằng `json_encode` với các cờ thoát thẻ HTML (`JSON_HEX_TAG`, `JSON_HEX_AMP`), giữ nguyên dấu tiếng Việt Unicode và ném lỗi ngay nếu dữ liệu không thể mã hóa.
-     * - Bước 2: Thay thế 2 ký tự phân tách dòng Unicode hiếm gặp (U+2028, U+2029) bằng chuỗi thoát để tránh lỗi cú pháp JS trên một số trình duyệt.
+     * Làm gì: Chuyển dữ liệu PHP thành chuỗi JSON (văn bản dữ liệu theo tên và giá trị) an toàn tuyệt đối để nhúng trực tiếp vào thẻ <script> trong HTML mà không gây lỗi cú pháp hay lỗ hổng chèn thẻ HTML (XSS).
+     * Cách làm:
+     * 1. Mã hóa dữ liệu bằng json_encode với các cờ thoát thẻ HTML (JSON_HEX_TAG, JSON_HEX_AMP), giữ nguyên dấu tiếng Việt Unicode và ném lỗi ngay nếu dữ liệu không thể mã hóa.
+     * 2. Thay thế 2 ký tự phân tách dòng Unicode hiếm gặp (U+2028, U+2029) bằng chuỗi thoát để tránh lỗi cú pháp JS trên một số trình duyệt.
      */
     public static function safeInlineJson(mixed $data): string
     {
@@ -168,14 +130,10 @@ final class BuildWebExportService
     }
 
     /**
-     * Chức năng: Đọc nội dung văn bản của một file tài nguyên (CSS hoặc JS) nằm trong thư mục frontend xem sơ đồ.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $relPath (tên hoặc đường dẫn tương đối của file trong thư mục `$this->frontendSrcDir`).
-     * - Đầu ra: Chuỗi nội dung của file; ném ngoại lệ `RuntimeException` nếu không tìm thấy hoặc không đọc được file.
-     * Gọi đến đâu: Hàm PHP `str_replace()` và `file_get_contents()`.
-     * Cách hoạt động:
-     * - Bước 1: Ghép đường dẫn tuyệt đối tới file tài nguyên theo dấu phân cách của hệ điều hành.
-     * - Bước 2: Đọc toàn bộ nội dung file; nếu thất bại thì báo lỗi rõ ràng tên file không đọc được.
+     * Làm gì: Đọc nội dung văn bản của một tệp tài nguyên (CSS hoặc JS) nằm trong thư mục giao diện xem sơ đồ.
+     * Cách làm:
+     * 1. Ghép đường dẫn tuyệt đối tới tệp tài nguyên theo dấu phân cách của hệ điều hành.
+     * 2. Đọc toàn bộ nội dung tệp; nếu thất bại thì báo lỗi rõ ràng tên tệp không đọc được.
      */
     private function readAsset(string $relPath): string
     {
@@ -188,21 +146,17 @@ final class BuildWebExportService
     }
 
     /**
-     * Chức năng: Tạo đoạn mã JavaScript khởi động trình xem sơ đồ ở chế độ chỉ đọc (offline): nạp dữ liệu đồ thị, dựng cây thư mục, gắn bộ lọc ngôn ngữ, ô tìm kiếm, bảng chi tiết và ẩn các nút sửa/xóa file.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $graph (mảng dữ liệu đồ thị dự án).
-     * - Đầu ra: Chuỗi mã JavaScript sẵn sàng nối vào cuối file `diagram.js` hoặc thẻ `<script>`.
-     * Gọi đến đâu: self::safeInlineJson(); đoạn JS sinh ra sẽ gọi các hàm frontend như `ConstellationGraph`, `renderNodeInspector`, `syncExplorerSelection`, `renderExplorerTree`.
-     * Cách hoạt động:
-     * - Bước 1: Loại bỏ trường `normalizedFiles` khỏi bản sao `$graph` để tránh nhúng trùng lặp nội dung file (vì từng nút file đã có sẵn nội dung), giúp file xuất nhẹ hơn đáng kể.
-     * - Bước 2: Chuyển `$graph` thành JSON an toàn qua `safeInlineJson()`.
-     * - Bước 3: Điền JSON vào mẫu mã JS `bootOfflineConstellation()` để khi mở trình duyệt, sơ đồ tự vẽ lên canvas, hiển thị thống kê, lọc ngôn ngữ, tìm kiếm và hỗ trợ mở sẵn một file qua tham số URL `?file=...`.
+     * Làm gì: Tạo phần khởi động cho sơ đồ được mở khi không có mạng.
+     * Cách làm:
+     * 1. Gắn dữ liệu sơ đồ vào mã đi kèm bản xuất.
+     * 2. Chuẩn bị cây thư mục, bảng chi tiết, bộ lọc và các nút xem sơ đồ.
+     * 3. Ẩn thao tác sửa dữ liệu để bản ngoại tuyến chỉ dùng để xem.
      *
      * @param array<string, mixed> $graph
      */
     private function buildOfflineBootScript(array $graph): string
     {
-        // Drop normalizedFiles from embedded payload to avoid duplicating file contents
+        // Bỏ bản danh sách tệp trùng lặp để bản xuất không phải chứa cùng nội dung hai lần.
         unset($graph['normalizedFiles']);
         $payload = self::safeInlineJson($graph);
 
@@ -305,17 +259,10 @@ JS;
     }
 
     /**
-     * Chức năng: Dựng khung trang HTML hoàn chỉnh cho trình xem sơ đồ ngoại tuyến (gồm canvas chính, thanh công cụ trên cùng, thanh bên trái, bảng chi tiết bên phải và bản đồ thu nhỏ minimap).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào:
-     *   + $projectName: Tên dự án hiển thị trên tiêu đề và giao diện.
-     *   + $headTag: Thẻ nạp CSS (có thể là `<style>...</style>` cho bản 1 file hoặc `<link ...>` cho bản 3 file).
-     *   + $scriptTag: Thẻ nạp JS (có thể là `<script>...</script>` cho bản 1 file hoặc `<script defer src=...>` cho bản 3 file).
-     * - Đầu ra: Chuỗi tài liệu HTML5 hoàn chỉnh.
-     * Gọi đến đâu: Hàm PHP `htmlspecialchars()` để thoát ký tự đặc biệt trong tên dự án.
-     * Cách hoạt động:
-     * - Bước 1: Mã hóa an toàn `$projectName` bằng `htmlspecialchars()` nhằm ngăn lỗi hiển thị HTML/XSS nếu tên dự án có ký tự đặc biệt.
-     * - Bước 2: Chèn tên dự án, thẻ CSS và thẻ JS vào mẫu HTML cố định rồi trả về.
+     * Làm gì: Dựng khung trang HTML hoàn chỉnh cho trình xem sơ đồ ngoại tuyến (gồm canvas chính, thanh công cụ trên cùng, thanh bên trái, bảng chi tiết bên phải và bản đồ thu nhỏ minimap).
+     * Cách làm:
+     * 1. Mã hóa an toàn tên dự án bằng nhằm ngăn lỗi hiển thị HTML/XSS nếu tên dự án có ký tự đặc biệt.
+     * 2. Chèn tên dự án, thẻ CSS và thẻ JS vào mẫu HTML cố định rồi đưa ra kết quả.
      */
     private function buildHtmlShell(string $projectName, string $headTag, string $scriptTag): string
     {

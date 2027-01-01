@@ -1,3 +1,8 @@
+<?php
+/**
+ * Làm gì: Hiển thị các tệp thay đổi, phần chọn tệp và ô tạo bản lưu Git.
+ */
+?>
       <section id="side-changes" class="side-section is-hidden">
         <div class="side-head">
           <span class="side-title">CHANGES</span>

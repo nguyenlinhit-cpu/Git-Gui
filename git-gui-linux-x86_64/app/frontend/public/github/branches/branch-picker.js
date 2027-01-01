@@ -1,46 +1,17 @@
+/**
+ * Làm gì: Cho phép tìm và chọn nhánh GitHub bằng chuột hoặc bàn phím.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 'use strict';
 
-/**
- * ============================================================================
- * CHỨC NĂNG CỦA FILE (branch-picker.js)
- * ============================================================================
- * - Nâng cấp các hộp chọn nhánh (<select>) mặc định của trình duyệt trong khu
- *   vực GitHub thành một hộp thả xuống đẹp mắt có tích hợp ô tìm kiếm nhánh
- *   nhanh (hỗ trợ gõ tiếng Việt có dấu hoặc không dấu đều tìm ra).
- * - Hình dung đơn giản: Thay vì phải cuộn mỏi tay trong danh sách hàng chục
- *   nhánh Git, file này "bọc" mỗi ô chọn nhánh bằng một menu tìm kiếm thông
- *   minh, đồng thời vẫn đồng bộ ngầm với thẻ <select> gốc để code khác đọc
- *   giá trị bình thường.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được tải trong giao diện GitHub và được gọi hàm `syncGitHubBranchPickers()`
- *   từ `manage-github.js`, `manage-branches.js`, `push-commits.js`,
- *   `history/read-history.js` mỗi khi danh sách nhánh thay đổi hoặc khóa/mở khóa.
- * - Hàm tiện ích `branchSearchText()` cũng được dùng lại bởi `manage-branches.js`.
- * - Gọi tới hàm toàn cục `$()` (lấy phần tử HTML theo id) và thao tác DOM chuẩn.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Khi trang tải xong, file duyệt qua 6 thẻ `<select>` chọn nhánh GitHub cố định.
- * 2. Với mỗi thẻ `<select>`, ẩn thẻ gốc đi và chèn ngay sau nó một khối `<details>`
- *    chứa nút hiển thị nhánh đang chọn, ô nhập từ khóa tìm kiếm và danh sách nút nhánh.
- * 3. Khi người dùng chọn một nhánh trong menu mới, giá trị được chép ngược vào
- *    `<select>` gốc và phát ra sự kiện `change` để các module khác tự động tải lại dữ liệu.
- * ============================================================================
- */
+
 
 // Mảng lưu tất cả các bộ chọn nhánh đã khởi tạo để đồng bộ hoặc đóng đồng loạt khi cần.
 const ghBranchPickers = [];
 
 /**
- * Chức năng: Chuẩn hóa một chuỗi văn bản về dạng chữ thường không dấu để tìm kiếm nhánh dễ dàng hơn.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `text` (chuỗi tên nhánh hoặc từ khóa người dùng gõ).
- *   - Đầu ra: Chuỗi đã bỏ dấu tiếng Việt, đổi 'đ'/'Đ' thành 'd' và chuyển thành chữ thường.
- * Gọi đến đâu: Chỉ dùng các hàm xử lý chuỗi chuẩn của JavaScript (`normalize`, `replace`, `toLowerCase`).
- * Cách hoạt động:
- *   - Bước 1: Tách ký tự có dấu thành ký tự gốc + dấu tổ hợp bằng chuẩn Unicode NFD.
- *   - Bước 2: Xóa toàn bộ dấu tổ hợp trong dải `\u0300-\u036f`.
- *   - Bước 3: Chuyển riêng chữ `đ`/`Đ` thành `d`, rồi đưa toàn bộ chuỗi về chữ thường.
+ * Làm gì: Thống nhất cách viết một chuỗi văn bản về dạng chữ thường không dấu để tìm kiếm nhánh dễ dàng hơn.
  */
 function branchSearchText(text) {
     // Regex [\u0300-\u036f] khớp mọi dấu thanh/dấu mũ tách rời sau bước normalize('NFD').
@@ -48,16 +19,12 @@ function branchSearchText(text) {
 }
 
 /**
- * Chức năng: Biến một thẻ `<select>` chọn nhánh thông thường thành hộp chọn nhánh có ô tìm kiếm.
- * Đầu vào / Đầu ra:
- *   - Đầu vào: `select` (phần tử HTML `<select>` gốc cần nâng cấp).
- *   - Đầu ra: Trả về đối tượng `{ picker, sync }` gồm phần tử `<details>` vừa tạo và hàm đồng bộ lại giao diện.
- * Gọi đến đâu: Gọi `branchSearchText()`, `document.createElement()`, `select.dispatchEvent(new Event('change'))`, và đọc mảng toàn cục `ghBranchPickers`.
- * Cách hoạt động:
- *   - Bước 1: Tạo cấu trúc DOM `<details>` -> `<summary>` (hiển thị nhánh đang chọn) + hộp popup chứa tiêu đề, ô `<input type="search">` và vùng chứa danh sách nút.
- *   - Bước 2: Chèn `<details>` ngay sau thẻ `<select>` và ẩn thẻ `<select>` gốc đi.
- *   - Bước 3: Định nghĩa hai hàm nội bộ `render()` (vẽ lại danh sách nhánh theo từ khóa lọc) và `sync()` (cập nhật nhãn nút, trạng thái vô hiệu hóa từ `<select>` gốc).
- *   - Bước 4: Gắn các sự kiện tương tác (mở/đóng menu, gõ tìm kiếm, phím Enter/ArrowDown/Escape, thay đổi giá trị) rồi chạy `sync()` lần đầu.
+ * Làm gì: Biến một thẻ <select> chọn nhánh thông thường thành hộp chọn nhánh có ô tìm kiếm.
+ * Cách làm:
+ * 1. Tạo cấu trúc DOM <details> -> <summary> (hiển thị nhánh đang chọn) + hộp popup chứa tiêu đề, ô <input type="search"> và vùng chứa danh sách nút.
+ * 2. Chèn <details> ngay sau thẻ <select> và ẩn thẻ <select> gốc đi.
+ * 3. Định nghĩa hai hàm nội bộ (vẽ lại danh sách nhánh theo từ khóa lọc) và (cập nhật nhãn nút, trạng thái vô hiệu hóa từ <select> gốc).
+ * 4. Gắn các sự kiện tương tác (mở/đóng menu, gõ tìm kiếm, phím Enter/ArrowDown/Escape, thay đổi giá trị) rồi chạy lần đầu.
  */
 function createGitHubBranchPicker(select) {
     const picker = document.createElement('details');
@@ -82,14 +49,12 @@ function createGitHubBranchPicker(select) {
     select.hidden = true;
 
     /**
-     * Chức năng: Vẽ lại danh sách các nút nhánh bên trong popup dựa trên từ khóa đang gõ ở ô tìm kiếm.
-     * Đầu vào / Đầu ra: Không nhận tham số; cập nhật trực tiếp phần tử `list` trên giao diện.
-     * Gọi đến đâu: Gọi `branchSearchText()`, `sync()`, `select.dispatchEvent()`.
-     * Cách hoạt động:
-     *   - Bước 1: Xóa danh sách nút cũ và chuẩn hóa từ khóa đang nhập.
-     *   - Bước 2: Duyệt từng `<option>` của `<select>` gốc; bỏ qua những nhánh không khớp từ khóa.
-     *   - Bước 3: Tạo nút cho từng nhánh khớp (có dấu ✓ nếu đang được chọn), gắn sự kiện click để cập nhật `<select>` gốc, đóng popup và bắn sự kiện `change`.
-     *   - Bước 4: Nếu không có nhánh nào khớp, hiển thị thông báo rỗng.
+     * Làm gì: Vẽ lại danh sách các nút nhánh bên trong popup dựa trên từ khóa đang gõ ở ô tìm kiếm.
+     * Cách làm:
+     * 1. Xóa danh sách nút cũ và thống nhất cách viết từ khóa đang nhập.
+     * 2. Duyệt từng <option> của <select> gốc; bỏ qua những nhánh không khớp từ khóa.
+     * 3. Tạo nút cho từng nhánh khớp (có dấu ✓ nếu đang được chọn), gắn sự kiện click để cập nhật <select> gốc, đóng popup và bắn sự kiện change.
+     * 4. Nếu không có nhánh nào khớp, hiển thị thông báo rỗng.
      */
     function render() {
         list.replaceChildren();
@@ -122,13 +87,11 @@ function createGitHubBranchPicker(select) {
     }
 
     /**
-     * Chức năng: Đồng bộ nhãn hiển thị, trạng thái khóa/mở và danh sách lựa chọn từ `<select>` gốc sang bộ chọn tùy chỉnh.
-     * Đầu vào / Đầu ra: Không nhận tham số; cập nhật trực tiếp DOM của `summary`, `picker` và `list`.
-     * Gọi đến đâu: Gọi `render()`.
-     * Cách hoạt động:
-     *   - Bước 1: Cập nhật chữ trên nút mở menu theo `<option>` đang được chọn (kèm mũi tên `▾`).
-     *   - Bước 2: Đồng bộ trạng thái vô hiệu hóa (`aria-disabled` và thuộc tính `inert`); nếu đang bị khóa thì đóng popup ngay.
-     *   - Bước 3: Gọi `render()` để làm mới danh sách nhánh bên trong.
+     * Làm gì: Đồng bộ nhãn hiển thị, trạng thái khóa/mở và danh sách lựa chọn từ <select> gốc sang bộ chọn tùy chỉnh.
+     * Cách làm:
+     * 1. Cập nhật chữ trên nút mở menu theo <option> đang được chọn (kèm mũi tên ▾).
+     * 2. Đồng bộ trạng thái vô hiệu hóa (aria-disabled và thông tin được giữ inert); nếu đang bị khóa thì đóng popup ngay.
+     * 3. Gọi để làm mới danh sách nhánh bên trong.
      */
     function sync() {
         summary.textContent = (select.selectedOptions[0]?.textContent || 'Chọn nhánh') + ' ▾';
@@ -181,12 +144,7 @@ function createGitHubBranchPicker(select) {
 }
 
 /**
- * Chức năng: Đồng bộ lại toàn bộ các hộp chọn nhánh GitHub trên trang cùng một lúc.
- * Đầu vào / Đầu ra: Không có đầu vào / đầu ra; cập nhật giao diện của tất cả picker trong `ghBranchPickers`.
- * Gọi đến đâu: Gọi phương thức `item.sync()` của từng phần tử trong mảng `ghBranchPickers`.
- * Cách hoạt động:
- *   - Bước 1: Duyệt qua từng bộ chọn nhánh đã đăng ký trong `ghBranchPickers`.
- *   - Bước 2: Gọi `item.sync()` để cập nhật danh sách nhánh, nhánh đang chọn và trạng thái khóa/mở.
+ * Làm gì: Đồng bộ lại toàn bộ các hộp chọn nhánh GitHub trên trang cùng một lúc.
  */
 function syncGitHubBranchPickers() {
     for (const item of ghBranchPickers) item.sync();

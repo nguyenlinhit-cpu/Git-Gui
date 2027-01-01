@@ -1,34 +1,15 @@
 <?php
+/**
+ * Làm gì: Ghép trang chính, nạp kiểu dáng và phần xử lý các thao tác của ứng dụng.
+ * Dùng đến:
+ * - frontend/views/git/repository/bar.php: ghép phần giao diện này.
+ * - frontend/views/shared/workspace.php: ghép phần giao diện này.
+ * - frontend/views/shared/status-bar.php: ghép phần giao diện này.
+ * - frontend/views/shared/dialogs.php: ghép phần giao diện này.
+ */
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * FILE: frontend/public/index.php
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Đây là "trang chủ" (khung cửa chính) của toàn bộ ứng dụng Git GUI.
- *   Mỗi khi người dùng mở ứng dụng trên trình duyệt, máy chủ sẽ chạy file này
- *   để lắp ghép hoàn chỉnh giao diện gồm thanh chọn kho (repository), vùng làm
- *   việc chính, thanh trạng thái ở dưới cùng và các hộp thoại bật lên (dialog).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được máy chủ PHP gọi làm điểm vào giao diện mặc định.
- *   - Nhúng trực tiếp 4 file khung giao diện con trong thư mục `frontend/views/`:
- *     `repository-bar.php`, `workspace.php`, `status-bar.php`, `dialogs.php`.
- *   - Tải các file giao diện CSS (`style.css`, CSS của các tính năng GitHub và
- *     bộ tô màu mã nguồn `dracula.css`).
- *   - Tải toàn bộ các file xử lý JavaScript (từ `app.js` đến các module Git cục
- *     bộ và các module GitHub) với thuộc tính `defer` để chạy sau khi dựng HTML.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Bước 1: Chạy đoạn script nhỏ trong `<head>` để đọc giao diện Sáng/Tối đã
- *           lưu trong `localStorage`, giúp tránh bị chớp màu khi vừa mở trang.
- *   Bước 2: Nạp toàn bộ các file CSS trang trí giao diện.
- *   Bước 3: Dùng lệnh `require` của PHP để ghép 4 phần giao diện vào `<body>`.
- *   Bước 4: Nạp lần lượt các file JavaScript (`app.js` đứng đầu để cung cấp
- *           hàm dùng chung, sau đó đến các tính năng đọc/sửa Git và GitHub).
- * ============================================================================
- */
+
 ?>
 <!doctype html>
 <html lang="vi">
@@ -37,13 +18,11 @@ declare(strict_types=1);
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Git GUI</title>
   <script>
-    /*
-     * Chức năng: Khôi phục sớm chế độ giao diện Sáng/Tối (theme) trước khi trình duyệt vẽ trang.
-     * Đầu vào / Đầu ra: Đọc khóa `git-gui-theme` từ `localStorage`; nếu là `'light'` thì gắn thuộc tính `data-theme="light"` lên thẻ `<html>`.
-     * Gọi đến đâu: `localStorage.getItem` và `document.documentElement.setAttribute`.
-     * Cách hoạt động:
-     *   Bước 1: Bọc trong hàm tự chạy (IIFE) và `try/catch` để không gây lỗi nếu trình duyệt chặn `localStorage`.
-     *   Bước 2: Nếu người dùng từng chọn chế độ Sáng, bật ngay `data-theme="light"` để trang hiển thị đúng màu ngay lập tức.
+    /**
+     * Làm gì: Áp dụng màu giao diện đã lưu trước khi trang xuất hiện để tránh chớp màu.
+     * Cách làm:
+     * 1. Đọc lựa chọn sáng hoặc tối đã lưu trên trình duyệt.
+     * 2. Áp dụng lựa chọn đó; nếu trình duyệt chặn việc đọc thì giữ màu mặc định.
      */
     (function () {
       try {

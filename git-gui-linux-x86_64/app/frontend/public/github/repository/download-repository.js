@@ -1,5 +1,23 @@
+/**
+ * Làm gì: Mở menu tải kho GitHub về máy và thông báo kết quả tải.
+ * Dùng đến:
+ * - frontend/public/git/repository/open-repository.js: mở kho Git trên máy và đồng bộ thông tin, danh tính cùng các vùng làm việc.
+ * - frontend/public/github/repository/render-files.js: vẽ đường dẫn, danh sách tệp và các thông tin ngắn trong trang xem kho GitHub.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - frontend/public/shared/navigation.js: chuyển các vùng làm việc và tải đúng nội dung khi người dùng đổi mục đang xem.
+ * - backend/src/Http/GitHub/Repository/DownloadController.php: nhận yêu cầu tải kho GitHub về máy dưới dạng kho Git hoặc tệp nén.
+ */
 'use strict';
 
+/**
+ * Làm gì: Mở hoặc đóng menu tải kho và cập nhật trạng thái của nút.
+ * Cách làm:
+ * 1. Đọc dữ liệu cùng các lựa chọn hiện tại.
+ * 2. Mở hoặc đóng menu tải kho và cập nhật trạng thái của nút.
+ * 3. Cập nhật kết quả để nơi gọi hoặc phần hiển thị dùng tiếp.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function setGitHubCodeMenuOpen(open) {
     const menu = $('gh-code-menu');
     const btn = $('gh-detail-code-btn');
@@ -9,6 +27,12 @@ function setGitHubCodeMenuOpen(open) {
 }
 
 
+/**
+ * Làm gì: Tìm tên tệp tải xuống từ thông tin phản hồi.
+ * Cách làm:
+ * 1. Ưu tiên tên có ghi cách lưu chữ có dấu nếu được cung cấp.
+ * 2. Nếu không có thì thử tên thông thường, cuối cùng dùng tên dự phòng.
+ */
 function parseFilenameFromDisposition(header, fallback) {
     if (typeof header === 'string' && header !== '') {
         // Ưu tiên tên tệp mã hóa UTF-8 (hỗ trợ ký tự tiếng Việt / Unicode).
@@ -23,6 +47,16 @@ function parseFilenameFromDisposition(header, fallback) {
 }
 
 
+/**
+ * Làm gì: Thông báo kho đã tải về và cho phép mở ngay trên máy.
+ * Cách làm:
+ * 1. Hiện tên nhánh cùng thư mục nhận kho.
+ * 2. Tạo nút mở thư mục đó trong ứng dụng và báo lỗi nếu không mở được.
+ * Dùng đến:
+ * - frontend/public/git/repository/open-repository.js: mở kho Git trên máy và đồng bộ thông tin, danh tính cùng các vùng làm việc.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - frontend/public/shared/navigation.js: chuyển các vùng làm việc và tải đúng nội dung khi người dùng đổi mục đang xem.
+ */
 function showGitHubCloneSuccess(clone) {
     const box = $('gh-detail-result');
     box.replaceChildren();

@@ -1,38 +1,20 @@
 <?php
+/**
+ * Làm gì: Đọc danh sách tệp và ghép thành sơ đồ thư mục, mã nguồn cùng các liên kết giữa chúng.
+ * Dùng đến:
+ * - backend/src/CodeAnalysis/References/ExtractReferencesService.php: chọn cách tìm liên kết phù hợp với PHP, JavaScript, HTML hoặc CSS.
+ * - backend/src/CodeAnalysis/References/LinkGlobalJsService.php: nối lời gọi giữa những tệp JavaScript cùng được một trang nạp vào.
+ * - backend/src/CodeAnalysis/Sql/ParseSqlSchemaService.php: đọc tệp SQL để nhận biết bảng dữ liệu, cột và mối liên hệ giữa các bảng.
+ * - backend/src/CodeAnalysis/Sql/LinkSqlQueriesService.php: nối câu lệnh đọc hoặc sửa dữ liệu trong mã nguồn với bảng dữ liệu tương ứng.
+ * - backend/src/CodeAnalysis/Graph/GraphBuilder.php: tạo các điểm và đường nối của sơ đồ từ tệp, địa chỉ gọi và bảng dữ liệu.
+ * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
+ * - backend/src/CodeAnalysis/References/ResolveReferenceService.php: tìm tệp trong dự án tương ứng với đường dẫn hoặc tên được gọi trong mã nguồn.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- * File này là "nhạc trưởng" (trung tâm điều phối) cho toàn bộ tính năng phân
- * tích cấu trúc mã nguồn (Codebase Constellation) của ứng dụng Git GUI.
- * Giống như người vẽ bản đồ thành phố: nó nhận danh sách tất cả các file trong
- * một dự án, rồi nhờ các bộ phận chuyên môn đọc từng file để tìm xem file nào
- * gọi tới file nào, gọi API nào, hay đọc/ghi bảng cơ sở dữ liệu nào, sau đó
- * ghép tất cả thành một dữ liệu đồ thị (graph) hoàn chỉnh sẵn sàng xuất JSON
- * gửi lên giao diện vẽ chòm sao (constellation).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ: Các API endpoint / Controller phụ trách phân tích codebase
- *   (khi người dùng mở tab phân tích dự án hoặc chạy bản demo).
- * - Gọi tới:
- *   + PathUtils: Chuẩn hóa đường dẫn, bỏ qua thư mục rác, nhận diện ngôn ngữ/nhị phân.
- *   + GraphBuilder: Tạo nút file, nút API, nút bảng DB, nối cạnh phụ thuộc và tổng kết thống kê.
- *   + ExtractReferencesService: Quét nội dung code để trích xuất các lời gọi/import/form/API.
- *   + ResolveReferenceService: Tra cứu xem mỗi đường dẫn/class/route trỏ về file thật nào trong dự án.
- *   + LinkGlobalJsService: Nối các lời gọi hàm JS toàn cục giữa nhiều file <script> chung một trang.
- *   + ParseSqlSchemaService: Đọc file .sql để dựng các nút bảng/view và quan hệ khóa ngoại (FK).
- *   + LinkSqlQueriesService: Tìm các câu truy vấn SQL trong PHP/JS để nối tới bảng cơ sở dữ liệu.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * Bước 1: Làm sạch và chuẩn hóa danh sách file + thư mục đầu vào (normalizeInputs).
- * Bước 2: Khởi tạo GraphBuilder, tạo sẵn các thư mục bổ sung và thêm toàn bộ nút file.
- * Bước 3: Phân tích phụ thuộc code/API/route giữa các file (resolveCodeDependencies).
- * Bước 4: Chạy các bộ phân tích chuyên sâu: gọi hàm JS toàn cục, cấu trúc bảng SQL, câu truy vấn SQL.
- * Bước 5: Nhờ GraphBuilder gán màu thư mục, đếm số liệu thống kê và trả về mảng kết quả đồ thị.
- * ============================================================================
- */
+
 
 namespace App\CodeAnalysis;
 
@@ -44,7 +26,7 @@ use App\CodeAnalysis\Sql\LinkSqlQueriesService;
 use App\CodeAnalysis\Graph\GraphBuilder;
 use App\CodeAnalysis\Paths\PathUtils;
 
-// Orchestrates full codebase analysis into a JSON-serializable hierarchical cluster graph.
+
 final class AnalyzeCodebaseService
 {
     private readonly ExtractReferencesService $extractReferences;
@@ -53,14 +35,15 @@ final class AnalyzeCodebaseService
     private readonly LinkSqlQueriesService $linkSqlQueries;
 
     /**
-     * Chức năng: Khởi tạo dịch vụ điều phối phân tích mã nguồn cùng 4 dịch vụ con chuyên trách.
-     * Đầu vào / Đầu ra:
-     * - Nhận tùy chọn 4 dịch vụ con (có thể truyền vào để test/tùy biến, hoặc để null để tự tạo mặc định).
-     * - Không trả về giá trị (hàm khởi tạo đối tượng).
-     * Gọi đến đâu: Khởi tạo mới ExtractReferencesService, LinkGlobalJsService, ParseSqlSchemaService, LinkSqlQueriesService nếu chưa được truyền vào.
-     * Cách hoạt động:
-     * - Bước 1: Kiểm tra từng tham số dịch vụ; nếu null thì dùng toán tử `??` tạo mới đối tượng mặc định.
-     * - Bước 2: Gán vào các thuộc tính readonly để dùng xuyên suốt quá trình phân tích.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để đọc danh sách tệp và ghép thành sơ đồ thư mục, mã nguồn cùng các liên kết giữa chúng.
+     * Cách làm:
+     * 1. Nhận và giữ những thông tin hoặc phần hỗ trợ được nơi gọi cung cấp.
+     * 2. Chuẩn bị trạng thái ban đầu để các lần xử lý sau dùng chung.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/References/ExtractReferencesService.php: chọn cách tìm liên kết phù hợp với PHP, JavaScript, HTML hoặc CSS.
+     * - backend/src/CodeAnalysis/References/LinkGlobalJsService.php: nối lời gọi giữa những tệp JavaScript cùng được một trang nạp vào.
+     * - backend/src/CodeAnalysis/Sql/ParseSqlSchemaService.php: đọc tệp SQL để nhận biết bảng dữ liệu, cột và mối liên hệ giữa các bảng.
+     * - backend/src/CodeAnalysis/Sql/LinkSqlQueriesService.php: nối câu lệnh đọc hoặc sửa dữ liệu trong mã nguồn với bảng dữ liệu tương ứng.
      */
     public function __construct(
         ?ExtractReferencesService $extractReferences = null,
@@ -75,25 +58,17 @@ final class AnalyzeCodebaseService
     }
 
     /**
-     * Chức năng: Thực hiện toàn bộ quy trình phân tích một dự án thành đồ thị phân cấp (thư mục, file, API, bảng DB và các đường nối liên kết).
-     * Đầu vào / Đầu ra:
-     * - Đầu vào:
-     *   + $rawFiles: Mảng danh sách file thô (mỗi phần tử chứa đường dẫn path, nội dung content, kích thước size, cờ nhị phân isBinary).
-     *   + $projectName: Tên dự án mặc định (mặc định là 'project').
-     *   + $extraFolders: Danh sách đường dẫn các thư mục bổ sung (kể cả thư mục rỗng cần hiển thị).
-     * - Đầu ra: Mảng kết quả đồ thị hoàn chỉnh (chứa folders, nodes, edges, normalizedFiles, stats) sẵn sàng chuyển sang JSON.
-     * Gọi đến đâu:
-     * - $this->normalizeInputs(), new GraphBuilder(), PathUtils::isIgnoredPath(),
-     * - $graph->registry->ensureFolder(), $graph->addFileNode(), $graph->addDepRef(), $graph->ensureDbTableNode(),
-     * - $this->resolveCodeDependencies(), $this->linkGlobalJs->link(), $this->parseSqlSchema->parse(),
-     * - $this->linkSqlQueries->link(), $graph->finalize().
-     * Cách hoạt động:
-     * - Bước 1: Gọi normalizeInputs() để lọc file rác, chuẩn hóa đường dẫn và xác định tên thư mục gốc thực sự.
-     * - Bước 2: Tạo GraphBuilder, đăng ký các thư mục phụ hợp lệ và đưa toàn bộ file vào đồ thị.
-     * - Bước 3: Tạo 2 hàm callback ngắn ($addDepRef, $ensureDbTableNode) để truyền cho các dịch vụ con ghi dữ liệu vào đồ thị.
-     * - Bước 4: Gọi resolveCodeDependencies() để nối liên kết import/include/use/API/route giữa các file code.
-     * - Bước 5: Chạy lần lượt 3 dịch vụ phân tích bổ sung: JS toàn cục, schema bảng SQL và truy vấn SQL.
-     * - Bước 6: Gọi $graph->finalize() để tô màu cụm thư mục, tạo cạnh cấu trúc cây và tổng hợp số liệu thống kê.
+     * Làm gì: Ghép danh sách tệp thành sơ đồ mã nguồn của dự án.
+     * Cách làm:
+     * 1. Làm sạch danh sách tệp và tạo cây thư mục cùng các điểm đại diện cho tệp.
+     * 2. Tìm liên kết trong mã nguồn, lời gọi JavaScript và các bảng dữ liệu.
+     * 3. Gom các đường nối, màu thư mục và thống kê để giao diện vẽ sơ đồ.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Graph/GraphBuilder.php: tạo các điểm và đường nối của sơ đồ từ tệp, địa chỉ gọi và bảng dữ liệu.
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
+     * - backend/src/CodeAnalysis/References/LinkGlobalJsService.php: nối lời gọi giữa những tệp JavaScript cùng được một trang nạp vào.
+     * - backend/src/CodeAnalysis/Sql/ParseSqlSchemaService.php: đọc tệp SQL để nhận biết bảng dữ liệu, cột và mối liên hệ giữa các bảng.
+     * - backend/src/CodeAnalysis/Sql/LinkSqlQueriesService.php: nối câu lệnh đọc hoặc sửa dữ liệu trong mã nguồn với bảng dữ liệu tương ứng.
      *
      * @param list<array<string, mixed>> $rawFiles
      * @param list<string> $extraFolders
@@ -132,16 +107,13 @@ final class AnalyzeCodebaseService
     }
 
     /**
-     * Chức năng: Làm sạch dữ liệu đầu vào: chuẩn hóa đường dẫn, loại bỏ file thuộc thư mục rác (như node_modules, .git), nhận diện file nhị phân/ngôn ngữ, và tự động bóc lớp thư mục bọc ngoài cùng nếu tất cả file cùng nằm chung một thư mục gốc.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $rawFiles (danh sách file thô), $projectName (tên dự án), $extraFolders (danh sách thư mục bổ sung).
-     * - Đầu ra: Mảng 3 phần tử gồm: [0] danh sách file đã chuẩn hóa, [1] tên gốc dự án ($rootName), [2] danh sách thư mục bổ sung đã làm sạch.
-     * Gọi đến đâu: PathUtils::normalizePath(), PathUtils::isIgnoredPath(), PathUtils::isBinaryFile(), PathUtils::detectLanguage().
-     * Cách hoạt động:
-     * - Bước 1: Duyệt từng file thô, chuẩn hóa đường dẫn thành dạng dấu `/`; bỏ qua nếu đường dẫn rỗng hoặc thuộc thư mục bỏ qua.
-     * - Bước 2: Xác định cờ nhị phân (ưu tiên cờ có sẵn, nếu không thì đoán theo đuôi file), lấy nội dung text (để rỗng nếu là file nhị phân), tính kích thước byte và nhận diện ngôn ngữ lập trình.
-     * - Bước 3: Chuẩn hóa danh sách thư mục bổ sung $extraFolders và bỏ các chuỗi rỗng.
-     * - Bước 4: Nếu không có thư mục bổ sung và mọi file đều có chung thư mục cấp 1 (ví dụ người dùng chọn tải cả thư mục `my-app/...`), lấy tên đó làm $rootName và cắt bỏ tiền tố chung để cây thư mục gọn gàng hơn.
+     * Làm gì: Làm sạch danh sách tệp và thư mục trước khi phân tích.
+     * Cách làm:
+     * 1. Thống nhất đường dẫn, bỏ tệp không cần đọc và nhận biết loại nội dung.
+     * 2. Nếu mọi tệp cùng nằm trong một thư mục bọc ngoài thì bỏ lớp bọc đó.
+     * 3. Gom lại tệp hợp lệ cùng các thư mục bổ sung.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
      *
      * @param list<array<string, mixed>> $rawFiles
      * @param list<string> $extraFolders
@@ -205,20 +177,16 @@ final class AnalyzeCodebaseService
     }
 
     /**
-     * Chức năng: Đọc từng file mã nguồn (PHP, JS, HTML, CSS), trích xuất các tham chiếu (import, require, use, gọi API, form, chuyển hướng) rồi tìm đích đến tương ứng để nối các cạnh phụ thuộc vào đồ thị.
-     * Đầu vào / Đầu ra:
-     * - Đầu vào: $files (danh sách file đã chuẩn hóa), $graph (đối tượng GraphBuilder đang xây dựng).
-     * - Đầu ra: Không trả về giá trị; ghi trực tiếp các nút API mới (nếu có) và các cạnh phụ thuộc vào $graph.
-     * Gọi đến đâu:
-     * - new ResolveReferenceService(), $this->extractReferences->extract(),
-     * - PathUtils::isExternalUrl(), $resolver->resolve(), $graph->ensureApiNode(), $graph->addDepRef().
-     * Cách hoạt động:
-     * - Bước 1: Tạo bộ tra cứu ResolveReferenceService từ toàn bộ danh sách file để lập chỉ mục đường dẫn, class PHP và route API.
-     * - Bước 2: Duyệt từng file (bỏ qua file nhị phân hoặc file rỗng) và gọi ExtractReferencesService::extract() để lấy mọi tham chiếu trong file đó.
-     * - Bước 3: Với mỗi tham chiếu:
-     *   + Nếu là loại 'api': với đường dẫn nội bộ, thử khớp trước với route PHP (ví dụ `/api/status` -> controller), nếu không thấy thì thử khớp như đường dẫn file bình thường (ví dụ `/api/status.php`). Nếu vẫn không khớp file nào (hoặc là URL ngoài như GitHub/Slack), tạo một nút API riêng qua $graph->ensureApiNode().
-     *   + Nếu là loại khác ('path' hoặc 'symbol'): nhờ $resolver->resolve() tìm đường dẫn file đích trong dự án.
-     * - Bước 4: Bỏ qua trường hợp file tự trỏ vào chính mình, rồi gọi $graph->addDepRef() để thêm đường nối kèm số dòng, phương thức HTTP và nhãn endpoint.
+     * Làm gì: Tìm và nối các phần mà từng tệp mã nguồn gọi đến.
+     * Cách làm:
+     * 1. Chọn cách đọc phù hợp với loại tệp.
+     * 2. Tìm địa chỉ, đường dẫn hoặc tên phần xử lý được.
+     * 3. Đối chiếu với tệp trong dự án và ghi đường nối cùng vị trí dòng nếu tìm được.
+     * Dùng đến:
+     * - backend/src/CodeAnalysis/References/ResolveReferenceService.php: tìm tệp trong dự án tương ứng với đường dẫn hoặc tên được gọi trong mã nguồn.
+     * - backend/src/CodeAnalysis/Paths/PathUtils.php: làm sạch đường dẫn, nhận biết loại tệp và giữ đúng vị trí dòng khi đọc mã nguồn.
+     * - backend/src/CodeAnalysis/References/ExtractReferencesService.php: chọn cách tìm liên kết phù hợp với PHP, JavaScript, HTML hoặc CSS.
+     * - backend/src/CodeAnalysis/Graph/GraphBuilder.php: tạo các điểm và đường nối của sơ đồ từ tệp, địa chỉ gọi và bảng dữ liệu.
      *
      * @param list<array{path: string, content: string, size: int, isBinary: bool, lang: string}> $files
      */

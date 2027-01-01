@@ -1,23 +1,7 @@
-/*
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Bảng kiểu nền tảng (Base CSS) của giao diện Codebase Constellation: khai báo
- *   bảng màu tối vũ trụ (`:root` CSS variables), phông chữ, kiểu chữ mặc định,
- *   khung Canvas toàn màn hình, thanh công cụ nổi phía trên (`.topbar`), nút bấm
- *   dùng chung (`.btn`), lưới thống kê (`.stats-grid`) và đường sáng chân trời.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được nạp đầu tiên bởi `./index.html` để cung cấp các biến màu (`--void`,
- *   `--panel-bg`, `--cyan`, `--mono`...) cho 3 file CSS còn lại (`explorer.css`,
- *   `inspector.css`, `overlays.css`).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. Định nghĩa biến màu và phông chữ dùng chung trong `:root`.
- * 2. Đặt khung nền tràn màn hình không cuộn trang, cố định `#graphCanvas` làm lớp nền.
- * 3. Dựng kiểu thanh công cụ kính mờ (`backdrop-filter: blur`) nổi trên cùng và
- *    thu gọn tự động trên màn hình hẹp (`@media max-width: 768px`).
- * ==============================================================================
+/**
+ * Làm gì: Đặt màu, phông chữ, nền và bố cục nền tảng của màn hình sơ đồ.
  */
+
 
 /* --- Biến màu sắc và phông chữ dùng chung toàn bộ công cụ Phân tích Mã nguồn --- */
 :root {

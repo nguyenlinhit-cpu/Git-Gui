@@ -1,53 +1,27 @@
+/**
+ * Làm gì: Mở hộp chọn thư mục của hệ thống hoặc trình duyệt thư mục dự phòng trong ứng dụng.
+ * Dùng đến:
+ * - frontend/public/git/repository/open-repository.js: mở kho Git trên máy và đồng bộ thông tin, danh tính cùng các vùng làm việc.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Machine/DirectoriesController.php: nhận yêu cầu duyệt hoặc chọn thư mục được phép trên máy.
+ */
 'use strict';
 
-/*
- * ============================================================================
- * FILE: frontend/public/machine/directories/choose-folder.js
- * ============================================================================
- * CHỨC NĂNG CỦA FILE:
- *   Giúp người dùng chọn một thư mục trên máy tính để mở kho Git (hoặc chọn nơi
- *   lưu khi clone kho từ GitHub). File này giống như "người dẫn đường thư mục":
- *   ưu tiên mở hộp thoại chọn thư mục quen thuộc của hệ điều hành (Windows/Linux/macOS),
- *   và nếu hệ điều hành không hỗ trợ thì tự động chuyển sang hộp thoại duyệt thư
- *   mục ngay trên giao diện web.
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *   - Được nạp bởi `frontend/public/index.php` và làm việc với hộp thoại `#browser`
- *     trong `frontend/views/shared/dialogs.php` cùng nút `#browse-open` ở `repository-bar.php`.
- *   - Gọi các API backend: `/api/browse` (liệt kê thư mục con) và `/api/pick-folder`
- *     (mở hộp thoại chọn thư mục gốc của hệ điều hành).
- *   - Gọi các hàm dùng chung từ `app.js` (`$`, `api`, `showMsg`, `hideMsg`, `setStatus`)
- *     và gọi `loadCheck()` (`open-repository.js`) sau khi người dùng chọn xong thư mục.
- *   - Hàm `pickDirectoryPath()` được các module khác (như clone GitHub) gọi lại.
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *   Bước 1: Khi bấm "Chọn thư mục…" hoặc gọi `pickDirectoryPath()`, thử gọi
- *           `/api/pick-folder` để bật cửa sổ chọn thư mục của hệ điều hành.
- *   Bước 2: Nếu backend báo không hỗ trợ (ví dụ chạy trên server không có màn hình),
- *           tự động bật hộp thoại web `#browser` bằng `openWebBrowser()`.
- *   Bước 3: Trong hộp thoại web, `browse(path)` gọi `/api/browse` để liệt kê thư
- *           mục con (đánh dấu sẵn thư mục nào đã là repo Git) và cho phép đi lên/vào trong.
- *   Bước 4: Khi bấm "Chọn thư mục này", trả đường dẫn cho hàm gọi hoặc điền vào
- *           ô `#cwd` rồi gọi `loadCheck()` để mở kho ngay.
- * ============================================================================
- */
+
 
 const browser = $('browser');
 let browseCurrent = null;   // Đường dẫn thư mục hiện tại đang xem trong hộp thoại web
 let browseParent = null;    // Đường dẫn thư mục cha (dùng cho nút "Lên")
 let browseCallback = null;  // Hàm nhận kết quả khi hộp thoại web được mở từ `pickDirectoryPath`
 
-/*
- * Chức năng: Tải và hiển thị danh sách các thư mục con của một đường dẫn trong hộp thoại duyệt thư mục web.
- * Đầu vào / Đầu ra: Nhận `path` (chuỗi đường dẫn cần mở, hoặc `null`/rỗng để xem danh sách thư mục gốc được phép);
- *                   cập nhật trực tiếp danh sách `#browse-list` và trạng thái các nút điều hướng.
- * Gọi đến đâu: Gọi `hideMsg` (`app.js`), `api('/api/browse...')`, `showMsg`, và tự gọi đệ quy `browse(entry.path)` khi bấm vào thư mục con.
- * Cách hoạt động:
- *   Bước 1: Ẩn thông báo lỗi cũ và gọi `/api/browse` để lấy danh sách thư mục con.
- *   Bước 2: Cập nhật biến `browseCurrent`, `browseParent`, dòng đường dẫn hiện tại và bật/tắt nút "Lên" / "Chọn".
- *   Bước 3: Xóa danh sách cũ; nếu không có thư mục con thì hiện dòng thông báo trống.
- *   Bước 4: Với mỗi thư mục con, tạo một nút bấm có biểu tượng 📁 (kèm nhãn `(repo)` nếu là kho Git) để bấm mở sâu hơn.
- *   Bước 5: Nếu danh sách bị cắt ngắn (`listing.truncated`), thêm dòng nhắc chỉ hiển thị 1000 thư mục đầu.
+/**
+ * Làm gì: Hiển thị các thư mục con tại đường dẫn được chọn.
+ * Cách làm:
+ * 1. Nhờ máy chủ đọc danh sách thư mục được phép truy cập.
+ * 2. Cập nhật đường dẫn, nút lên cấp cha và danh sách thư mục con.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ * - backend/src/Http/Machine/DirectoriesController.php: nhận yêu cầu duyệt hoặc chọn thư mục được phép trên máy.
  */
 async function browse(path) {
     hideMsg($('browse-error'));
@@ -84,14 +58,13 @@ async function browse(path) {
     }
 }
 
-/*
- * Chức năng: Mở hộp thoại duyệt thư mục ngay trên web tại một thư mục xuất phát cho trước.
- * Đầu vào / Đầu ra: Nhận `start` (đường dẫn mở đầu) và `onChoose` (hàm callback tùy chọn khi người dùng bấm chọn);
- *                   hiển thị hộp thoại `#browser`.
- * Gọi đến đâu: Gọi `browser.showModal()`, `browse()`, `showMsg`.
- * Cách hoạt động:
- *   Bước 1: Lưu `onChoose` vào `browseCallback` và bật hộp thoại `#browser`.
- *   Bước 2: Thử gọi `browse(start)`; nếu đường dẫn `start` không tồn tại hoặc không được phép truy cập, tự lùi về `browse(null)` (danh sách gốc).
+/**
+ * Làm gì: Mở hộp chọn thư mục trong giao diện web.
+ * Cách làm:
+ * 1. Ghi nhớ việc cần làm khi chọn và mở hộp thoại.
+ * 2. Tải thư mục ban đầu; nếu không đọc được thì thử danh sách gốc và báo lỗi nếu vẫn thất bại.
+ * Dùng đến:
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
  */
 async function openWebBrowser(start, onChoose = null) {
     browseCallback = onChoose;
@@ -103,17 +76,14 @@ async function openWebBrowser(start, onChoose = null) {
     }
 }
 
-/*
- * Chức năng: Cho phép các tính năng khác trong ứng dụng yêu cầu người dùng chọn 1 đường dẫn thư mục bất kỳ
- *            (ưu tiên hộp thoại hệ điều hành, tự dự phòng sang hộp thoại duyệt thư mục web).
- * Đầu vào / Đầu ra: Nhận `start` (thư mục gợi ý ban đầu, mặc định rỗng);
- *                   trả về Promise chứa chuỗi đường dẫn đã chọn, hoặc `null` nếu người dùng hủy bỏ.
- * Gọi đến đâu: Gọi `fetch('/api/pick-folder')`, `openWebBrowser`, và lắng nghe sự kiện `close` của `#browser`.
- * Cách hoạt động:
- *   Bước 1: Gửi POST tới `/api/pick-folder` với đường dẫn gợi ý `start`.
- *   Bước 2: Nếu backend mở được hộp thoại hệ điều hành và trả về `data.ok`, trả ngay `data.folder || null`.
- *   Bước 3: Nếu lỗi thật sự (không phải do không hỗ trợ/404/405), ném lỗi cho nơi gọi xử lý.
- *   Bước 4: Nếu không hỗ trợ hộp thoại hệ điều hành, tạo Promise mở `openWebBrowser`: khi người dùng chọn thì đóng hộp thoại và trả đường dẫn; khi đóng ngang thì trả `null`.
+/**
+ * Làm gì: Cho người dùng chọn thư mục bằng hộp thoại của máy hoặc giao diện web.
+ * Cách làm:
+ * 1. Thử mở hộp chọn thư mục của hệ điều hành.
+ * 2. Nếu không hỗ trợ, dùng hộp duyệt thư mục trên web.
+ * 3. Hoàn tất một lần khi người dùng chọn hoặc hủy; báo các lỗi cần xử lý.
+ * Dùng đến:
+ * - backend/src/Http/Machine/DirectoriesController.php: nhận yêu cầu duyệt hoặc chọn thư mục được phép trên máy.
  */
 async function pickDirectoryPath(start = '') {
     try {
@@ -143,12 +113,21 @@ async function pickDirectoryPath(start = '') {
     // Dự phòng bằng hộp thoại duyệt thư mục web và đảm bảo Promise chỉ resolve đúng 1 lần
     return new Promise((resolve) => {
         let settled = false;
+        /**
+         * Làm gì: Kết thúc lần chọn thư mục đúng một lần.
+         * Cách làm:
+         * 1. Bỏ qua nếu lần chọn đã được kết thúc trước đó.
+         * 2. Dọn phần chờ và gửi thư mục được chọn hoặc kết quả hủy cho nơi.
+         */
         const finish = (value) => {
             if (settled) return;
             settled = true;
             browseCallback = null;
             resolve(value);
         };
+        /**
+         * Làm gì: Kết thúc với lựa chọn hủy khi hộp duyệt thư mục đóng.
+         */
         const onClose = () => {
             browser.removeEventListener('close', onClose);
             finish(null);

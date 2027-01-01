@@ -1,37 +1,14 @@
 /**
- * ==============================================================================
- * CHỨC NĂNG CỦA FILE:
- * - Dịch vụ lưu và tải xuống các gói sơ đồ đã được backend đóng gói sẵn:
- *   + Xuất 1 file HTML duy nhất chạy ngoại tuyến (offline).
- *   + Hoặc lưu bộ 3 file web tách rời (`index.html`, `styles.css`, `diagram.js`)
- *     vào một thư mục trên máy (hoặc tự động tải từng file nếu trình duyệt không
- *     hỗ trợ chọn thư mục).
- *
- * LIÊN KẾT / GỌI ĐẾN ĐÂU:
- * - Được gọi từ `./main.js` khi người dùng bấm "Xuất 1 file HTML" hoặc
- *   "Xuất bộ HTML + CSS + JS" trong menu Xuất.
- * - Dùng các API chuẩn của trình duyệt: `Blob`, `URL.createObjectURL`,
- *   `window.showDirectoryPicker` (File System Access API).
- *
- * CÁCH HOẠT ĐỘNG TỔNG QUAN:
- * 1. `downloadSingleHtml`: làm sạch tên dự án làm tên file rồi kích hoạt tải xuống 1 file `.html`.
- * 2. `saveSeparateWebFiles`: ưu tiên mở hộp thoại chọn thư mục để ghi thẳng 3 file vào cùng chỗ;
- *    nếu trình duyệt không hỗ trợ hoặc gặp lỗi không phải do người dùng bấm Hủy thì chuyển sang
- *    tải xuống lần lượt 3 file cách nhau 180ms.
- * ==============================================================================
+ * Làm gì: Lưu sơ đồ thành tệp HTML hoặc bộ tệp xem được khi không có mạng.
  */
+
 // Handles browser downloads and File System Access directory saving for backend-built export bundles.
 
 /**
- * Chức năng: Kích hoạt trình duyệt tải một chuỗi văn bản xuống máy dưới dạng file.
- * Đầu vào / Đầu ra:
- * - Nhận: `filename` (tên file lưu), `content` (nội dung văn bản), `mimeType` (kiểu MIME, vd `text/html`).
- * - Trả về: không trả về giá trị; mở lượt tải file của trình duyệt.
- * Gọi đến đâu: dùng `Blob`, `URL.createObjectURL`, `document.createElement('a')`, `URL.revokeObjectURL`.
- * Cách hoạt động:
- * - Bước 1: Đóng gói chuỗi nội dung thành `Blob` và tạo đường dẫn tạm trong bộ nhớ trình duyệt.
- * - Bước 2: Gắn thẻ `<a>` ẩn có thuộc tính `download`, giả lập cú click để tải rồi gỡ thẻ ngay.
- * - Bước 3: Hẹn sau 4 giây giải phóng đường dẫn tạm khỏi RAM (`revokeObjectURL`).
+ * Làm gì: Cho trình duyệt tải dữ liệu thành tệp có tên đã chọn.
+ * Cách làm:
+ * 1. Tạo địa chỉ tạm cho dữ liệu và bấm liên kết tải.
+ * 2. Sau một khoảng chờ, thu hồi địa chỉ tạm để giải phóng bộ nhớ.
  */
 function triggerDownload(filename, content, mimeType) {
   const blob = new Blob([content], { type: mimeType });
@@ -47,12 +24,7 @@ function triggerDownload(filename, content, mimeType) {
 }
 
 /**
- * Chức năng: Tải xuống gói sơ đồ dạng 1 file HTML duy nhất chạy độc lập không cần mạng.
- * Đầu vào / Đầu ra:
- * - Nhận: `projectName` (tên dự án), `singleHtml` (toàn bộ mã HTML do backend dựng sẵn).
- * - Trả về: không trả về giá trị; tải file `<ten-du-an>-constellation.html`.
- * Gọi đến đâu: gọi `triggerDownload`.
- * Cách hoạt động: đổi các ký tự đặc biệt trong tên dự án thành dấu gạch ngang `-` cho an toàn tên file, rồi gọi `triggerDownload`.
+ * Làm gì: Tải xuống gói sơ đồ dạng 1 tệp HTML duy nhất chạy độc lập không cần mạng.
  */
 export function downloadSingleHtml(projectName, singleHtml) {
   const slug = (projectName || 'codebase').replace(/[^a-zA-Z0-9_-]+/g, '-');
@@ -60,16 +32,10 @@ export function downloadSingleHtml(projectName, singleHtml) {
 }
 
 /**
- * Chức năng: Lưu bộ 3 file web tách rời (`index.html`, `styles.css`, `diagram.js`) xuống máy người dùng.
- * Đầu vào / Đầu ra:
- * - Nhận: `filesMap` (đối tượng ánh xạ tên file -> nội dung chuỗi).
- * - Trả về: Promise trả về `{ mode: 'directory' | 'cancelled' | 'downloads' }` để `main.js` hiện thông báo phù hợp.
- * Gọi đến đâu: gọi `window.showDirectoryPicker` (nếu trình duyệt hỗ trợ) hoặc dự phòng bằng `triggerDownload`.
- * Cách hoạt động:
- * - Bước 1: Nếu trình duyệt hỗ trợ `showDirectoryPicker` (Chrome/Edge mới), mở cửa sổ chọn thư mục đích
- *   và ghi trực tiếp từng file vào đó; nếu người dùng bấm Hủy (`AbortError`) thì dừng và trả `{ mode: 'cancelled' }`.
- * - Bước 2: Nếu trình duyệt không hỗ trợ (Firefox/Safari) hoặc lỗi quyền ghi, rơi về chế độ tải từng file
- *   cách nhau 180ms để tránh bị trình duyệt chặn tải nhiều file cùng lúc.
+ * Làm gì: Lưu bản xem sơ đồ thành các tệp web riêng.
+ * Cách làm:
+ * 1. Nếu trình duyệt cho phép chọn thư mục, ghi từng tệp vào thư mục đó.
+ * 2. Nếu không hỗ trợ, tải từng tệp qua liên kết; người dùng hủy thì dừng lưu.
  */
 export async function saveSeparateWebFiles(filesMap) {
   if (typeof window.showDirectoryPicker === 'function') {

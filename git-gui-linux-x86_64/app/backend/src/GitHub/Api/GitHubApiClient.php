@@ -1,49 +1,20 @@
 <?php
+/**
+ * Làm gì: Gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+ * Dùng đến:
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * TỔNG QUAN FILE: GitHubApiClient.php
- * ============================================================================
- *
- * 1. CHỨC NĂNG CỦA FILE:
- *    - Đóng vai trò "người đưa thư HTTP" giao tiếp trực tiếp với máy chủ GitHub
- *      (`https://api.github.com` và các đường dẫn OAuth của `https://github.com`).
- *    - Cung cấp đầy đủ các thao tác mạng cần thiết cho toàn bộ ứng dụng:
- *      + Luồng đăng nhập OAuth Device Flow (`requestDeviceCode`, `pollDeviceToken`).
- *      + Đọc thông tin tài khoản & email chính (`fetchAuthenticatedUser`).
- *      + Đọc danh sách repo, đọc JSON tổng quát (`fetchUserRepos`, `getJson`).
- *      + Tạo repo, gửi thay đổi dữ liệu (`createRepository`, `mutateJson`),
- *        dựng bản xem trước Markdown (`renderMarkdown`), và tải tệp nhị phân ZIP (`downloadBinary`).
- *    - Tự động xử lý lỗi HTTP (401, 403, 404, 409, 410, 422, 429, 502) sang thông báo tiếng Việt dễ hiểu.
- *
- * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *    - Được sử dụng bởi: `AuthenticateGitHub`, `CreateGitHubRepository`,
- *      `GetGitHubRepositoryOptions`, `ListGitHubRepositories`, `ReadGitHubRepository`,
- *      `Repository\RepositoryAccess`, `Repositories\ListGitHubRepositories`,
- *      `Repositories\PublishGitHubRepository`, cùng các nhánh Discovery / Forks / Branches.
- *    - Gọi tới:
- *      + Các endpoint HTTPS của GitHub (`https://github.com/login/device/code`,
- *        `https://github.com/login/oauth/access_token`, `https://api.github.com/...`).
- *      + Tầng vận chuyển mạng PHP: ưu tiên `cURL` (`curl_init`/`curl_exec`), dự phòng
- *        `file_get_contents` + `stream_context_create`, hoặc hàm `$transport` giả lập khi chạy test.
- *      + `GitHubException`: ném lỗi có mã HTTP chuẩn khi kết nối hoặc API gặp sự cố.
- *
- * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *    - Mọi hàm công khai đều gắn đầy đủ header chuẩn GitHub (`Accept`, `Authorization: Bearer ...`,
- *      `X-GitHub-Api-Version`, `User-Agent`), gọi qua `$this->transport`, kiểm tra mã HTTP
- *      và cấu trúc dữ liệu trả về, rồi trả kết quả sạch hoặc ném `GitHubException`.
- * ============================================================================
- */
+
 
 namespace App\GitHub\Api;
 
 use App\GitHub\GitHubException;
 
-/**
- * Gọi GitHub REST & OAuth Device Flow API để đăng nhập trình duyệt hoặc xác thực PAT.
- */
+
 final class GitHubApiClient
 {
     private const API_BASE = 'https://api.github.com';
@@ -56,13 +27,7 @@ final class GitHubApiClient
     private readonly bool $hasCustomTransport;
 
     /**
-     * Chức năng: Khởi tạo client giao tiếp GitHub API với hàm vận chuyển HTTP tùy chọn (để dễ chèn mock khi kiểm thử).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$transport` (hàm nhận `(url, headers, method, body)` và trả `['status', 'body']`, hoặc `null` để dùng kết nối thật).
-     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `GitHubApiClient`).
-     * Gọi đến đâu: Tham chiếu phương thức `$this->defaultTransport(...)` khi không truyền `$transport`.
-     * Cách hoạt động:
-     *   - Đánh dấu `$this->hasCustomTransport` (để `downloadBinary` biết có đang chạy test hay không) và lưu hàm vận chuyển vào `$this->transport`.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
      *
      * @param (callable(string, list<string>, string, ?string): array{status: int, body: string})|null $transport
      */
@@ -73,15 +38,13 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Khởi tạo GitHub OAuth Device Flow (xin mã 1 lần XXXX-XXXX và đường dẫn để người dùng mở trình duyệt xác nhận).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$clientId` (OAuth App Client ID), `$scope` (các quyền xin cấp, mặc định `'read:user user:email'`).
-     *   - Đầu ra: Mảng gồm `deviceCode` (mã bí mật để hỏi token), `userCode` (mã hiển thị cho người dùng), `verificationUri`, `expiresIn`, `interval`.
-     * Gọi đến đâu: `($this->transport)` tới `POST https://github.com/login/device/code`, `$this->decodeJson()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Mã hóa `client_id` và `scope` theo chuẩn form URL-encoded rồi gửi `POST` tới `DEVICE_CODE_URL`.
-     *   - Bước 2: Giải mã JSON; nếu HTTP lỗi hoặc có khóa `error` thì phân biệt lỗi chưa bật Device Flow / sai Client ID (400) với lỗi cổng mạng (502).
-     *   - Bước 3: Kiểm tra đủ `device_code` và `user_code`, đảm bảo `expiresIn >= 60` giây và `interval >= 5` giây rồi trả về.
+     * Làm gì: Xin mã để người dùng xác nhận đăng nhập GitHub bằng trình duyệt.
+     * Cách làm:
+     * 1. Gửi tên ứng dụng và quyền cần dùng đến GitHub.
+     * 2. Kiểm tra phản hồi có mã xác nhận cùng nơi mở trình duyệt.
+     * 3. Gom thời hạn và nhịp kiểm tra để giao diện hướng dẫn người.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @return array{deviceCode: string, userCode: string, verificationUri: string, expiresIn: int, interval: int}
      */
@@ -123,15 +86,13 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Hỏi GitHub xem người dùng đã bấm xác nhận mã trên trình duyệt hay chưa để đổi lấy `access_token`.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$clientId` (OAuth Client ID), `$deviceCode` (mã thiết bị nhận được ở bước `requestDeviceCode`).
-     *   - Đầu ra: Một trong 3 trạng thái: `['status' => 'authorized', 'token' => string]`, `['status' => 'pending']`, hoặc `['status' => 'slow_down', 'interval' => ?int]`.
-     * Gọi đến đâu: `($this->transport)` tới `POST https://github.com/login/oauth/access_token`, `$this->decodeJson()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Gửi `POST` kèm `client_id`, `device_code` và `grant_type` chuẩn Device Flow lên `DEVICE_TOKEN_URL`.
-     *   - Bước 2: Nếu HTTP ngoài 2xx thì báo lỗi 502; nếu đã có `access_token` thì trả ngay trạng thái `authorized`.
-     *   - Bước 3: Phân loại mã lỗi OAuth từ GitHub: `authorization_pending` (vẫn đang chờ), `slow_down` (hỏi quá nhanh, cần tăng chu kỳ), `expired_token` (410), `access_denied` (403), hoặc lỗi khác (400).
+     * Làm gì: Hỏi GitHub xem người dùng đã xác nhận mã đăng nhập chưa.
+     * Cách làm:
+     * 1. Gửi mã đang chờ đến GitHub.
+     * 2. Phân biệt đã được chấp nhận, vẫn đang chờ, cần chờ lâu hơn hoặc đã bị từ chối.
+     * 3. Chỉ lấy mã truy cập khi việc xác nhận đã hoàn tất.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @return array{status: 'authorized', token: string}|array{status: 'pending'}|array{status: 'slow_down', interval: ?int}
      */
@@ -182,15 +143,13 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Xác thực token và lấy hồ sơ tài khoản GitHub hiện tại qua `GET /user` (và tự thử lấy email chính nếu email công khai bị ẩn).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$token` (OAuth token hoặc Personal Access Token).
-     *   - Đầu ra: Mảng hồ sơ gồm `login`, `name`, `email` (có thể `null`), `avatarUrl`, `profileUrl`.
-     * Gọi đến đâu: `($this->transport)` tới `GET /user`, `$this->decodeJson()`, `$this->tryFetchPrimaryEmail()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Gửi `GET https://api.github.com/user` với header `Authorization: Bearer <token>`.
-     *   - Bước 2: Kiểm tra mã phản hồi: 401 (token sai/hết hạn), 403 (thiếu quyền/rate limit), hoặc ngoài 2xx (502).
-     *   - Bước 3: Kiểm tra phải có `login`; nếu `name` trống thì dùng `login`; nếu `email` công khai trống thì gọi `tryFetchPrimaryEmail()` để tìm email chính từ `/user/emails`.
+     * Làm gì: Kiểm tra mã truy cập và đọc tài khoản GitHub tương ứng.
+     * Cách làm:
+     * 1. Gửi yêu cầu đọc tài khoản bằng mã truy cập được cung cấp.
+     * 2. Kiểm tra kết quả và lấy các thông tin hồ sơ cần hiển thị.
+     * 3. Nếu email công khai không có thì thử tìm email chính đã xác nhận.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @return array{login: string, name: string, email: ?string, avatarUrl: string, profileUrl: string}
      */
@@ -241,15 +200,13 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Lấy danh sách repository của tài khoản và repository được cấp quyền cộng tác/tổ chức, sắp xếp theo thời gian cập nhật mới nhất.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$token` (token xác thực), `$perPage` (số repo tối đa, tự kẹp trong khoảng 1–100).
-     *   - Đầu ra: Danh sách các mảng dữ liệu repo thô từ GitHub API.
-     * Gọi đến đâu: `($this->transport)` tới `GET /user/repos`, `$this->decodeJson()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Kẹp `$perPage` về `[1, 100]` và gửi yêu cầu `GET /user/repos?affiliation=owner,collaborator,organization_member&sort=updated&direction=desc`.
-     *   - Bước 2: Chuyển các lỗi 401/403/khác sang `GitHubException`.
-     *   - Bước 3: Giải mã JSON, xác nhận là danh sách (`array_is_list`) và lọc giữ các phần tử là mảng.
+     * Làm gì: Đọc các kho mà tài khoản có thể truy cập trên GitHub.
+     * Cách làm:
+     * 1. Giới hạn số kho cần đọc trong phạm vi cho phép.
+     * 2. Nhờ GitHub liệt kê kho của tài khoản, kho cộng tác và kho của tổ chức.
+     * 3. Kiểm tra kết quả trước khi chuyển cho phần hiển thị.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @return list<array<string, mixed>>
      */
@@ -289,15 +246,13 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Gọi một endpoint GET bất kỳ trên GitHub REST API và trả về mảng JSON đã giải mã.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$token` (token xác thực), `$endpoint` (đường dẫn sau `https://api.github.com/`, ví dụ `'repos/a/b'`), `$version` (header phiên bản GitHub API).
-     *   - Đầu ra: Mảng dữ liệu JSON trả về từ GitHub.
-     * Gọi đến đâu: `($this->transport)` tới `GET https://api.github.com/<endpoint>`, `json_decode()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Cắt dấu `/` thừa ở đầu `$endpoint`, gắn header xác thực và phiên bản API `$version`, rồi gọi GET.
-     *   - Bước 2: Phân loại rõ các mã lỗi 401, 403, 410 (tính năng bị tắt như Issues), 404 và lỗi khác sang thông báo tiếng Việt.
-     *   - Bước 3: Kiểm tra JSON giải mã thành mảng hợp lệ trước khi trả về.
+     * Làm gì: Đọc dữ liệu ở một địa chỉ do GitHub cung cấp.
+     * Cách làm:
+     * 1. Ghép địa chỉ cùng thông tin đăng nhập cần thiết.
+     * 2. Gửi yêu cầu và đọc phản hồi.
+     * 3. Phân biệt thiếu quyền, không tìm thấy và lỗi kết nối trước khi dùng dữ liệu.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @return array<mixed>
      */
@@ -338,15 +293,13 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Gửi yêu cầu `POST /user/repos` tạo một repository mới trên tài khoản GitHub hiện tại.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$token` (token xác thực), `$payload` (mảng cấu hình repo: tên, mô tả, private, auto_init, template...).
-     *   - Đầu ra: Dữ liệu repository từ GitHub, giữ cả metadata và URL để luồng publish dùng chung.
-     * Gọi đến đâu: `($this->transport)` tới `POST /user/repos`, `$this->decodeJson()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Mã hóa `$payload` thành JSON và gửi `POST /user/repos` với phiên bản API `2026-03-10`.
-     *   - Bước 2: Nếu mã trả về khác `201 Created`, gom chi tiết lỗi từ `message` và mảng `errors` rồi ném `GitHubException` (giữ nguyên mã 4xx quen thuộc hoặc trả 502).
-     *   - Bước 3: Kiểm tra phản hồi có đủ `name` và `owner.login` trước khi trả về.
+     * Làm gì: Nhờ GitHub tạo kho mới cho tài khoản đang.
+     * Cách làm:
+     * 1. Gửi tên kho cùng các lựa chọn được cung cấp.
+     * 2. Kiểm tra GitHub đã tạo xong và phản hồi có đủ tên cùng chủ kho.
+     * 3. Giữ dữ liệu kho để phần tạo hoặc xuất bản kho dùng tiếp.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      */
     public function createRepository(string $token, array $payload): array
     {
@@ -376,16 +329,13 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Gửi yêu cầu thay đổi dữ liệu (`POST`, `PATCH`, `PUT`, `DELETE`) tới các endpoint thuộc phạm vi `repos/...` trên GitHub.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$token`, `$endpoint` (bắt buộc bắt đầu bằng `'repos/'`), `$method` (`POST`/`PATCH`/`PUT`/`DELETE`), `$payload` (mảng JSON hoặc `null`), `$successStatuses` (danh sách mã HTTP coi là thành công, mặc định `[200, 201, 204]`).
-     *   - Đầu ra: Mảng `['status' => int, 'data' => array<mixed>]`.
-     * Gọi đến đâu: `($this->transport)` tới `https://api.github.com/<endpoint>`, `error_log()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Chặn sớm nếu `$method` không thuộc 4 phương thức thay đổi hoặc `$endpoint` không bắt đầu bằng `repos/` (bảo vệ phạm vi thao tác).
-     *   - Bước 2: Gửi yêu cầu HTTP; nếu trả về `204 No Content` (ví dụ xóa thành công) và 204 được chấp nhận thì trả ngay mảng rỗng.
-     *   - Bước 3: Nếu mã trạng thái không nằm trong `$successStatuses`, ghi log lỗi, ghép thông điệp chi tiết (có lời giải thích riêng cho lỗi xung đột 409 khi `/merges`) và ném `GitHubException`.
-     *   - Bước 4: Đảm bảo thân phản hồi là JSON mảng hợp lệ rồi trả về `['status', 'data']`.
+     * Làm gì: Gửi thao tác tạo, sửa hoặc xóa dữ liệu trong một kho GitHub.
+     * Cách làm:
+     * 1. Chỉ chấp nhận loại thao tác và phạm vi địa chỉ được phép.
+     * 2. Gửi nội dung cùng thông tin đăng nhập.
+     * 3. Kiểm tra kết quả, ghi nhận trạng thái và báo rõ khi GitHub từ chối.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      */
     public function mutateJson(string $token, string $endpoint, string $method, ?array $payload = null, array $successStatuses = [200, 201, 204]): array
     {
@@ -416,14 +366,12 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Chuyển đổi văn bản Markdown (chuẩn GitHub Flavored Markdown) thành HTML xem trước bằng API `/markdown` của GitHub.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$token`, `$text` (chuỗi Markdown thô), `$context` (ngữ cảnh `owner/repo` để GitHub tự gắn link `#issue`, `@user`).
-     *   - Đầu ra: Chuỗi HTML đã được GitHub kết xuất sẵn.
-     * Gọi đến đâu: `($this->transport)` tới `POST /markdown`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Gửi `POST /markdown` với chế độ `mode: 'gfm'` và `Accept: text/html`.
-     *   - Bước 2: Nếu khác HTTP 200 thì ném `GitHubException`; thành công thì trả thẳng phần HTML trong `body`.
+     * Làm gì: Nhờ GitHub dựng bản xem trước của bài viết.
+     * Cách làm:
+     * 1. Gửi nội dung bài viết cùng tên kho liên quan.
+     * 2. Chỉ nhận phần hiển thị khi GitHub xử lý thành công; nếu lỗi thì báo lại.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      */
     public function renderMarkdown(string $token, string $text, string $context): string
     {
@@ -439,14 +387,13 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Tải tệp nhị phân (ví dụ tệp nén ZIP mã nguồn nhánh) từ GitHub REST API, tự động đi theo chuyển hướng `302 -> codeload.github.com`.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$token`, `$endpoint` (ví dụ `repos/owner/repo/zipball/main`).
-     *   - Đầu ra: Chuỗi byte nhị phân của tệp ZIP.
-     * Gọi đến đâu: `($this->transport)` (nếu đang dùng mock transport) hoặc `$this->defaultTransport(..., true, 120)`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Dựng URL và header xác thực; khi chạy thật sẽ bật `followRedirects = true` và tăng timeout lên 120 giây để kịp tải kho lớn.
-     *   - Bước 2: Kiểm tra mã lỗi 401/403/404/khác và kiểm tra tệp tải về không bị rỗng rồi trả về dữ liệu nhị phân.
+     * Làm gì: Tải nguyên nội dung một tệp từ GitHub.
+     * Cách làm:
+     * 1. Ghép địa chỉ tệp cùng quyền truy cập.
+     * 2. Cho phép chuyển sang địa chỉ tải xuống mà GitHub chỉ dẫn.
+     * 3. Kiểm tra thành công rồi giữ nguyên nội dung tệp, không đọc như văn bản dữ liệu.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      */
     public function downloadBinary(string $token, string $endpoint): string
     {
@@ -485,14 +432,11 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Thử lấy địa chỉ email chính đã xác minh từ endpoint `GET /user/emails` (chế độ best-effort, lỗi thì bỏ qua nhẹ nhàng).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$headers` (bộ header xác thực đã tạo sẵn ở `fetchAuthenticatedUser`).
-     *   - Đầu ra: Địa chỉ email chính đã xác minh, hoặc email đã xác minh đầu tiên tìm thấy, hoặc `null` nếu không đọc được.
-     * Gọi đến đâu: `($this->transport)` tới `GET /user/emails`.
-     * Cách hoạt động:
-     *   - Bước 1: Gọi `GET /user/emails`; nếu lỗi mạng hoặc token thiếu quyền `user:email` (HTTP khác 2xx) thì trả `null` chứ không làm hỏng quá trình đăng nhập.
-     *   - Bước 2: Duyệt danh sách email: ưu tiên trả ngay mục có cả `primary` và `verified`; nếu không có thì giữ mục `verified` đầu tiên làm dự phòng.
+     * Làm gì: Thử đọc email chính đã được xác nhận của tài khoản.
+     * Cách làm:
+     * 1. Đọc danh sách email mà quyền truy cập hiện tại cho phép xem.
+     * 2. Chọn email vừa là email chính vừa đã xác nhận.
+     * 3. Nếu không có quyền hoặc không đọc được thì để trống phần thông tin phụ này.
      *
      * @param list<string> $headers
      */
@@ -529,15 +473,13 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Tầng gửi yêu cầu HTTPS mặc định ra Internet (ưu tiên dùng thư viện `cURL` nếu có, dự phòng dùng `file_get_contents` của PHP).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$url`, `$headers`, `$method` (`GET`/`POST`/`PATCH`/`PUT`/`DELETE`), `$body` (tùy chọn), `$followRedirects` (có đi theo chuyển hướng 302 không), `$timeout` (giây).
-     *   - Đầu ra: Mảng `['status' => int, 'body' => string]` chứa mã HTTP và nội dung thô.
-     * Gọi đến đâu: Các hàm cURL (`curl_init`, `curl_setopt_array`, `curl_exec`, `curl_getinfo`, `curl_close`) hoặc `stream_context_create`, `file_get_contents`, `http_get_last_response_headers`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1 (nhánh cURL): Cấu hình xác minh chứng chỉ SSL nghiêm ngặt (`VERIFYPEER`, `VERIFYHOST`), đặt timeout, đính body cho `POST`/`PATCH`/`PUT`, thực thi và lấy mã HTTP + body.
-     *   - Bước 2 (nhánh dự phòng PHP stream): Khi máy không bật extension cURL, tạo HTTP stream context (vẫn bật kiểm tra SSL và `ignore_errors = true` để đọc được thân phản hồi 4xx/5xx), đọc nội dung rồi tách mã HTTP 3 chữ số từ dòng header đầu tiên.
-     *   - Bước 3: Nếu kết nối thất bại hoặc không lấy được mã HTTP hợp lệ thì ném `GitHubException` mã 502.
+     * Làm gì: Gửi yêu cầu mạng đến GitHub qua kết nối được mã hóa.
+     * Cách làm:
+     * 1. Ưu tiên công cụ gửi yêu cầu mạng có kiểm tra chứng chỉ khi máy có hỗ trợ.
+     * 2. Nếu không có công cụ đó thì dùng cách đọc mạng sẵn có của PHP.
+     * 3. Áp dụng thời gian chờ và báo lỗi khi không kết nối hoặc không đọc được phản hồi.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
      *
      * @param list<string> $headers
      * @return array{status: int, body: string}
@@ -625,13 +567,7 @@ final class GitHubApiClient
     }
 
     /**
-     * Chức năng: Giải mã chuỗi JSON trả về từ HTTP sang mảng kết hợp một cách an toàn (không ném lỗi nếu thân rỗng hoặc không phải JSON).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$body` (chuỗi văn bản phản hồi).
-     *   - Đầu ra: Mảng đã giải mã, hoặc mảng rỗng `[]` nếu không giải mã được.
-     * Gọi đến đâu: `json_decode()`.
-     * Cách hoạt động:
-     *   - Gọi `json_decode($body, true)` và chỉ trả về nếu kết quả là mảng; ngược lại trả `[]`.
+     * Làm gì: Đọc văn bản dữ liệu từ phản hồi GitHub.
      *
      * @return array<string, mixed>
      */

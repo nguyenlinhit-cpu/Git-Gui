@@ -1,3 +1,9 @@
+/**
+ * Làm gì: Gắn thao tác tìm, lọc và tải lại danh sách kho GitHub.
+ * Dùng đến:
+ * - frontend/public/github/repositories/list-repositories.js: hiển thị các kho GitHub của tài khoản hoặc trang cá nhân đang xem.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 'use strict';
 
 $('github-find-repo').addEventListener('click', () => {

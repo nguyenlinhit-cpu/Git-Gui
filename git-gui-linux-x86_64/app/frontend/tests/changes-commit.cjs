@@ -145,8 +145,8 @@ async function testChangesCommitButtonAndFlow() {
         },
     };
     vm.createContext(sandbox);
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/repository/open-repository.js'), 'utf8'), sandbox);
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/changes/manage-changes.js'), 'utf8'), sandbox);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/git/repository/open-repository.js'), 'utf8'), sandbox);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/git/changes/manage-changes.js'), 'utf8'), sandbox);
 
     await sandbox.loadCommitState();
     assert.equal(elements.get('commit').textContent, 'Commit');

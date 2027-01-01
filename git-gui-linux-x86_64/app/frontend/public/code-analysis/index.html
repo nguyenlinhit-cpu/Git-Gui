@@ -1,31 +1,14 @@
-<!DOCTYPE html>
 <!--
-  ==============================================================================
-  CHỨC NĂNG CỦA FILE:
-  - Trang giao diện chính của công cụ "Codebase Constellation" (Bản đồ Chòm sao
-    Mã nguồn) — nơi vẽ sơ đồ trực quan các thư mục, file và mối liên kết gọi
-    nhau (import/use/require...) trong một dự án phần mềm.
-  - Có thể hình dung file này giống như "khung nhà" đặt sẵn các khu vực:
-    tấm bảng vẽ bản đồ ở giữa, thanh công cụ trên cùng, bảng thư mục bên trái,
-    bảng xem chi tiết code bên phải và bản đồ thu nhỏ (minimap) ở góc dưới.
-
-  LIÊN KẾT / GỌI ĐẾN ĐÂU:
-  - Thường được nhúng trong thẻ <iframe> của ứng dụng Git GUI chính (hoặc mở
-    trực tiếp trên trình duyệt kèm tham số URL `?dir=...` hoặc `?demo=1`).
-  - Nạp 4 file giao diện (CSS):
-    + `./base.css` (màu nền, chữ, thanh công cụ trên cùng, nút bấm)
-    + `./explorer.css` (bảng bên trái: thống kê, bộ lọc ngôn ngữ, cây thư mục)
-    + `./inspector.css` (bảng bên phải: xem nội dung code và danh sách liên kết)
-    + `./overlays.css` (minimap, màn phủ kéo-thả thư mục, thông báo toast)
-  - Nạp file điều phối chính `./main.js` (dạng ES module) ở cuối trang.
-
-  CÁCH HOẠT ĐỘNG TỔNG QUAN:
-  1. Trình duyệt dựng khung HTML gồm 5 lớp giao diện nổi chồng lên tấm `<canvas>`.
-  2. Các file CSS định hình bố cục không gian tối (dark-mode) và hiệu ứng ẩn/hiện.
-  3. Cuối cùng, `./main.js` chạy để gắn sự kiện bấm nút, nhận lệnh từ Git GUI,
-     gọi API backend phân tích mã nguồn và đổ dữ liệu vào các thẻ HTML/Canvas.
-  ==============================================================================
+Làm gì: Dựng màn hình sơ đồ mã nguồn với cây tệp, bảng chi tiết và vùng vẽ.
+Dùng đến:
+- frontend/public/code-analysis/ui/base.css: nạp phần xử lý hoặc kiểu dáng cho sơ đồ.
+- frontend/public/code-analysis/explorer/explorer.css: nạp phần xử lý hoặc kiểu dáng cho sơ đồ.
+- frontend/public/code-analysis/inspector/inspector.css: nạp phần xử lý hoặc kiểu dáng cho sơ đồ.
+- frontend/public/code-analysis/ui/overlays.css: nạp phần xử lý hoặc kiểu dáng cho sơ đồ.
+- frontend/public/code-analysis/workspace/main.js: nạp phần xử lý hoặc kiểu dáng cho sơ đồ.
 -->
+<!DOCTYPE html>
+
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />

@@ -1,5 +1,19 @@
+/**
+ * Làm gì: Vẽ đường dẫn, danh sách tệp và các thông tin ngắn trong trang xem kho GitHub.
+ * Dùng đến:
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/github/repository/read-file.js: đọc và hiển thị nội dung một tệp ở đúng nhánh hoặc bản lưu GitHub được chọn.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 'use strict';
 
+/**
+ * Làm gì: Đổi kích thước tệp thành đơn vị ngắn gọn dễ đọc.
+ * Cách làm:
+ * 1. Chọn đơn vị phù hợp với số byte.
+ * 2. Làm tròn vừa đủ để hiển thị kích thước trong danh sách.
+ */
 function formatBytes(size) {
     if (!Number.isFinite(size) || size <= 0) return '';
     if (size < 1024) return `${size} B`;
@@ -8,6 +22,15 @@ function formatBytes(size) {
 }
 
 
+/**
+ * Làm gì: Vẽ đường dẫn để người dùng quay về từng thư mục trong kho.
+ * Cách làm:
+ * 1. Chia đường dẫn thành tên kho và các cấp thư mục.
+ * 2. Tạo từng nút dẫn về đúng nhánh, đúng vị trí đã chọn.
+ * Dùng đến:
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function renderGitHubBreadcrumb(owner, repo, branch, currentPath) {
     const nav = $('gh-detail-breadcrumb');
     if (!currentPath) {
@@ -49,6 +72,18 @@ function renderGitHubBreadcrumb(owner, repo, branch, currentPath) {
 }
 
 
+/**
+ * Làm gì: Hiển thị các tệp và thư mục của kho GitHub.
+ * Cách làm:
+ * 1. Lọc danh sách theo chữ đang tìm và thêm đường quay lên nếu cần.
+ * 2. Tạo từng dòng tên, biểu tượng và kích thước bằng nội dung an toàn.
+ * 3. Gắn thao tác mở thư mục hoặc đọc tệp tương ứng.
+ * Dùng đến:
+ * - frontend/public/git/files/browse-files.js: hiển thị cây tệp của kho Git và đánh dấu các tệp đang thay đổi.
+ * - frontend/public/github/repository/open-repository.js: đọc và hiển thị kho GitHub cùng thư mục, nhánh và quyền thao tác đang có.
+ * - frontend/public/github/repository/read-file.js: đọc và hiển thị nội dung một tệp ở đúng nhánh hoặc bản lưu GitHub được chọn.
+ * - frontend/public/shared/app.js: cung cấp cách gửi yêu cầu, hiện thông báo và đổi giao diện sáng tối cho các màn hình.
+ */
 function renderGitHubEntries() {
     const ul = $('gh-detail-entries');
     ul.replaceChildren();
@@ -107,6 +142,12 @@ function renderGitHubEntries() {
 }
 
 
+/**
+ * Làm gì: Tạo tên thư mục gồm tên kho và nhánh hợp lệ trên máy.
+ * Cách làm:
+ * 1. Bỏ hoặc thay các ký tự không được dùng trong tên thư mục.
+ * 2. Ghép tên kho với phần tên nhánh đã làm sạch.
+ */
 function buildGitHubBranchLabel(repo, branch) {
     const clean = String(branch || '')
         .trim()

@@ -1,45 +1,18 @@
 <?php
+/**
+ * Làm gì: Quản lý đăng nhập, đăng xuất và thông tin tài khoản GitHub đang dùng.
+ * Dùng đến:
+ * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+ * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+ * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+ * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+ * - backend/src/Git/Identity/ConfigureGitIdentity.php: đọc và lưu tên, email dùng để ghi người tạo bản lưu Git.
+ */
+
 
 declare(strict_types=1);
 
-/*
- * ============================================================================
- * TỔNG QUAN FILE: AuthenticateGitHub.php
- * ============================================================================
- *
- * 1. CHỨC NĂNG CỦA FILE:
- *    - Đóng vai trò "quầy lễ tân đăng nhập GitHub" cho toàn bộ ứng dụng Git GUI.
- *    - Hỗ trợ 3 cách đăng nhập:
- *      (a) Đăng nhập bằng trình duyệt qua GitHub CLI (`gh auth login --web`) —
- *          chỉ cần bấm 1 nút là ra mã 8 ký tự (XXXX-XXXX), không cần cấu hình phức tạp.
- *      (b) Đăng nhập bằng trình duyệt qua OAuth Device Flow (dùng Client ID).
- *      (c) Đăng nhập dự phòng bằng Personal Access Token (PAT) do người dùng dán vào.
- *    - Ngoài ra còn kiểm tra trạng thái đã đăng nhập chưa, hủy phiên đang chờ xác nhận,
- *      đồng bộ tên/email sang cấu hình Git toàn máy, và đăng xuất an toàn.
- *
- * 2. LIÊN KẾT / GỌI ĐẾN ĐÂU:
- *    - Được gọi từ `App\Http\ApiController` thông qua các API:
- *      `GET /api/github/status`, `POST /api/github/login`, `POST /api/github/logout`,
- *      `POST /api/github/device/start`, `POST /api/github/device/poll`,
- *      `POST /api/github/device/cancel`.
- *    - Gọi tới:
- *      + `GitHubApiClient`: gọi API GitHub (xin mã Device Flow, hỏi token, lấy hồ sơ user).
- *      + `GitHubCliClient`: điều khiển lệnh `gh` chạy nền để đăng nhập/đăng xuất.
- *      + `GitHubSessionStore`: lưu và đọc phiên đăng nhập, trạng thái mã đang chờ, Client ID.
- *      + `App\Git\Identity\ConfigureGitIdentity`: lưu tên và email vào `git config --global`.
- *      + `GitHubException`: ném lỗi có mã HTTP chuẩn khi có sự cố.
- *
- * 3. CÁCH HOẠT ĐỘNG TỔNG QUAN:
- *    - Bước 1: Frontend hỏi `status()` để biết người dùng đã đăng nhập hay đang chờ nhập mã.
- *    - Bước 2: Khi người dùng bấm đăng nhập trình duyệt, `startDeviceLogin()` ưu tiên dùng
- *      `gh` nếu máy có sẵn và không bị ép dùng Client ID riêng; nếu không thì gọi OAuth Device Flow
- *      và lưu trạng thái chờ vào `GitHubSessionStore`.
- *    - Bước 3: Frontend gọi lặp `pollDeviceLogin()` vài giây một lần để kiểm tra người dùng
- *      đã bấm Authorize trên trình duyệt chưa. Khi thành công, lưu phiên và (nếu chọn) đồng bộ Git identity.
- *    - Bước 4: Người dùng cũng có thể gọi `login()` bằng PAT trực tiếp, `cancelDeviceLogin()` để hủy,
- *      hoặc `logout()` để xóa sạch phiên đăng nhập.
- * ============================================================================
- */
+
 
 namespace App\GitHub\Auth;
 
@@ -50,9 +23,7 @@ use App\GitHub\Api\GitHubCliClient;
 
 use App\Git\Identity\ConfigureGitIdentity;
 
-/**
- * Nghiệp vụ đăng nhập trình duyệt (ưu tiên GitHub CLI `gh auth login --web`, dự phòng OAuth Device Flow / PAT) và đăng xuất GitHub.
- */
+
 final class AuthenticateGitHub
 {
     private readonly GitHubApiClient $client;
@@ -61,15 +32,14 @@ final class AuthenticateGitHub
     private readonly ?string $defaultClientId;
 
     /**
-     * Chức năng: Khởi tạo dịch vụ xác thực GitHub với các thành phần phụ thuộc (API client, bộ lưu phiên, CLI client, Client ID mặc định).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$client` (tùy chọn), `$store` (tùy chọn), `$defaultClientId` (Client ID cấu hình từ môi trường, tùy chọn), `$cli` (tùy chọn).
-     *   - Đầu ra: Không trả về giá trị (khởi tạo đối tượng `AuthenticateGitHub`).
-     * Gọi đến đâu: Khởi tạo mặc định `GitHubApiClient`, `GitHubSessionStore`, `GitHubCliClient` và gọi `$this->store->path()`.
-     * Cách hoạt động:
-     *   - Bước 1: Nếu không truyền `$client` hoặc `$store` từ ngoài (ví dụ khi chạy thật, không phải test) thì tự tạo mới.
-     *   - Bước 2: Cắt khoảng trắng của `$defaultClientId`; nếu rỗng thì gán `null`.
-     *   - Bước 3: Tạo `GitHubCliClient` đặt thư mục cấu hình cùng thư mục cha với tệp phiên của `$store`.
+     * Làm gì: Chuẩn bị các phần hỗ trợ để quản lý đăng nhập, đăng xuất và thông tin tài khoản GitHub đang.
+     * Cách làm:
+     * 1. Nhận và giữ những thông tin hoặc phần hỗ trợ được nơi gọi cung cấp.
+     * 2. Chuẩn bị trạng thái ban đầu để các lần xử lý sau dùng chung.
+     * Dùng đến:
+     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
      */
     public function __construct(
         ?GitHubApiClient $client = null,
@@ -85,16 +55,14 @@ final class AuthenticateGitHub
     }
 
     /**
-     * Chức năng: Lấy bức tranh toàn cảnh về trạng thái đăng nhập GitHub hiện tại để hiển thị lên giao diện.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Mảng thông tin gồm `authenticated` (đã đăng nhập chưa), `user` (thông tin công khai không gồm token),
-     *     `loggedInAt`, `cliAvailable`, `deviceFlowReady`, `hasEnvClientId`, và `pendingDevice` (nếu đang chờ nhập mã).
-     * Gọi đến đâu: `$this->store->loadPublic()`, `$this->activePendingDevice()`, `$this->resolveClientId()`, `$this->cli->isAvailable()`.
-     * Cách hoạt động:
-     *   - Bước 1: Đọc phiên đã lưu an toàn (không chứa token), đọc phiên chờ xác nhận còn hạn, tìm Client ID và kiểm tra máy có `gh` không.
-     *   - Bước 2: Chuẩn bị khối dữ liệu chung `$base` (khả năng đăng nhập trình duyệt và thông tin mã đang chờ nếu có).
-     *   - Bước 3: Nếu chưa có phiên đăng nhập thì trả về `authenticated => false`; ngược lại trả về `authenticated => true` kèm thông tin user.
+     * Làm gì: Đọc trạng thái đăng nhập GitHub để hiển thị.
+     * Cách làm:
+     * 1. Đọc tài khoản đã lưu và lần xác nhận đang chờ nếu còn hạn.
+     * 2. Kiểm tra cách đăng nhập và các lựa chọn có thể.
+     * 3. Gom thông tin công khai, không đưa mã truy cập bí mật ra giao diện.
+     * Dùng đến:
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
      *
      * @return array<string, mixed>
      */
@@ -133,18 +101,16 @@ final class AuthenticateGitHub
     }
 
     /**
-     * Chức năng: Bắt đầu quy trình đăng nhập GitHub bằng trình duyệt (lấy mã 1 lần dạng XXXX-XXXX và đường dẫn xác nhận).
-     *   Ưu tiên GitHub CLI (`gh auth login --web`) nếu máy có sẵn `gh`, không thì dùng OAuth Device Flow qua `GITHUB_CLIENT_ID` / Client ID người dùng nhập.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$rawClientId` (Client ID người dùng nhập tay, tùy chọn), `$syncIdentity` (có tự đồng bộ tên/email sang Git sau khi đăng nhập không).
-     *   - Đầu ra: Mảng gồm `userCode`, `verificationUri`, `expiresIn`, `expiresAt` (ISO-8601), `interval` (số giây giữa mỗi lần hỏi lại).
-     * Gọi đến đâu: `$this->cli->isAvailable()`, `$this->cli->startWebLogin()`, `$this->resolveClientId()`,
-     *   `$this->client->requestDeviceCode()`, `$this->store->savePendingDevice()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Kiểm tra `$rawClientId` nếu người dùng có nhập — chặn khoảng trắng và ký tự điều khiển để tránh lỗi bảo mật/HTTP.
-     *   - Bước 2: Nếu không ép Client ID riêng, không có Client ID môi trường, và máy đã cài `gh`: gọi `startWebLogin()`, lưu trạng thái chờ với `mode = 'cli'` và trả mã về giao diện.
-     *   - Bước 3: Nếu không dùng `gh`: tìm Client ID theo thứ tự ưu tiên; không có thì báo lỗi 400 hướng dẫn cài `gh` hoặc nhập Client ID.
-     *   - Bước 4: Gọi GitHub OAuth `requestDeviceCode()` với các quyền cần thiết (`repo`, `workflow`, `read:org`, `read:user`, `user:email`), lưu trạng thái chờ (`mode = 'oauth'`) rồi trả thông tin mã cho giao diện.
+     * Làm gì: Bắt đầu đăng nhập GitHub bằng mã xác nhận trên trình duyệt.
+     * Cách làm:
+     * 1. Kiểm tra lựa chọn ứng dụng và dọn lần đăng nhập trước.
+     * 2. Ưu tiên gh nếu có; nếu không thì xin mã xác nhận trực tiếp từ GitHub.
+     * 3. Ghi nhớ lần đăng nhập đang chờ cùng thời hạn để giao diện kiểm tra tiếp.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
      *
      * @return array{userCode: string, verificationUri: string, expiresIn: int, expiresAt: string, interval: int}
      */
@@ -213,18 +179,16 @@ final class AuthenticateGitHub
     }
 
     /**
-     * Chức năng: Hỏi thăm xem người dùng đã hoàn tất bấm "Authorize" trên trình duyệt hay chưa.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$identity` (dịch vụ `ConfigureGitIdentity` dùng để đồng bộ tên/email nếu người dùng đã tích chọn, tùy chọn).
-     *   - Đầu ra: Mảng có `status => 'pending'` (kèm `interval`, `expiresAt`) nếu vẫn đang chờ, hoặc `status => 'authorized'` (kèm thông tin `github`) nếu đã đăng nhập xong.
-     * Gọi đến đâu: `$this->activePendingDevice()`, `$this->cli->pollWebLogin()`, `$this->client->pollDeviceToken()`,
-     *   `$this->saveAuthenticatedProfile()`, `$this->completeLogin()`, `$this->store->savePendingDevice()`, `$this->store->clearPendingDevice()`.
-     * Cách hoạt động:
-     *   - Bước 1: Kiểm tra phiên chờ còn hạn không; nếu hết hạn hoặc không có thì ném lỗi 410 để giao diện báo đăng nhập lại.
-     *   - Bước 2: Nếu đang chạy theo chế độ `cli`: hỏi `pollWebLogin()`. Có lỗi thì xóa phiên chờ và ném lỗi ra; nếu xong thì lưu phiên với dấu token `'gh-cli'` và xóa phiên chờ.
-     *   - Bước 3: Nếu đang chạy theo chế độ `oauth`: hỏi `pollDeviceToken()`. Nếu GitHub báo hết hạn (410) hoặc bị từ chối (403) thì dọn phiên chờ rồi ném lỗi.
-     *   - Bước 4: Nếu GitHub báo `pending` thì tiếp tục chờ; nếu báo `slow_down` (hỏi quá nhanh) thì tăng khoảng nghỉ `interval` và lưu lại.
-     *   - Bước 5: Khi đã nhận được token thật, gọi `completeLogin()` để lấy thông tin user, lưu phiên và xóa trạng thái chờ.
+     * Làm gì: Kiểm tra người dùng đã chấp nhận đăng nhập GitHub chưa.
+     * Cách làm:
+     * 1. Đọc lần đăng nhập đang chờ và kiểm tra còn hạn.
+     * 2. Hỏi gh hoặc GitHub theo cách đã bắt đầu.
+     * 3. Nếu đã được chấp nhận thì lưu tài khoản; nếu chưa thì cập nhật thời gian chờ.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Api/GitHubApiClient.php: gửi yêu cầu đến GitHub, kiểm tra phản hồi và báo lỗi kết nối hoặc thiếu quyền.
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
      *
      * @return array<string, mixed>
      */
@@ -303,15 +267,14 @@ final class AuthenticateGitHub
     }
 
     /**
-     * Chức năng: Hủy bỏ phiên đăng nhập trình duyệt đang chờ xác nhận.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Mảng `['cancelled' => true]`.
-     * Gọi đến đâu: `$this->cli->cancelPending()`, `$this->store->clearPendingDevice()`.
-     * Cách hoạt động:
-     *   - Bước 1: Dừng tiến trình `gh` đang chạy nền (nếu có) và dọn tệp tạm.
-     *   - Bước 2: Xóa trạng thái phiên chờ khỏi tệp `github-device.json` (vẫn giữ lại Client ID đã nhớ nếu có).
-     *   - Bước 3: Trả về xác nhận đã hủy.
+     * Làm gì: Hủy bỏ phiên đăng nhập trình duyệt đang chờ xác nhận.
+     * Cách làm:
+     * 1. Dừng tiến trình gh đang chạy nền (nếu có) và dọn tệp tạm.
+     * 2. Xóa trạng thái phiên chờ khỏi tệp github-device.json (vẫn giữ lại Client ID đã nhớ nếu có).
+     * 3. Đưa ra kết quả xác nhận đã hủy.
+     * Dùng đến:
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
      *
      * @return array{cancelled: true}
      */
@@ -324,15 +287,15 @@ final class AuthenticateGitHub
     }
 
     /**
-     * Chức năng: Đăng nhập GitHub trực tiếp bằng Personal Access Token (tùy chọn dự phòng khi không dùng trình duyệt).
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$rawToken` (chuỗi token người dùng nhập), `$syncIdentity` (có đồng bộ sang Git config không), `$identity` (tùy chọn).
-     *   - Đầu ra: Mảng trạng thái đăng nhập thành công (gồm thông tin user và kết quả đồng bộ identity).
-     * Gọi đến đâu: `$this->cli->cancelPending()`, `$this->store->clearPendingDevice()`, `$this->completeLogin()`, `GitHubException`.
-     * Cách hoạt động:
-     *   - Bước 1: Cắt khoảng trắng hai đầu; nếu rỗng hoặc chứa khoảng trắng/ký tự điều khiển bên trong thì báo lỗi 400.
-     *   - Bước 2: Hủy mọi phiên đăng nhập trình duyệt còn dang dở trước đó.
-     *   - Bước 3: Gọi `completeLogin()` để kiểm tra token với GitHub và lưu phiên đăng nhập.
+     * Làm gì: Đăng nhập bằng mã truy cập GitHub do người dùng nhập.
+     * Cách làm:
+     * 1. Bỏ khoảng trắng và từ chối mã rỗng hoặc không đúng dạng.
+     * 2. Nhờ GitHub xác nhận tài khoản của mã truy cập.
+     * 3. Lưu thông tin đăng nhập và đồng bộ tên, email Git nếu người dùng chọn.
+     * Dùng đến:
+     * - backend/src/GitHub/GitHubException.php: giữ thông báo lỗi khi làm việc với GitHub và mã kết quả cần báo cho giao diện.
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
      *
      * @return array<string, mixed>
      */
@@ -354,15 +317,14 @@ final class AuthenticateGitHub
     }
 
     /**
-     * Chức năng: Đăng xuất khỏi GitHub và dọn sạch mọi dữ liệu phiên đã lưu trên máy.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Trạng thái sau khi đăng xuất (từ `$this->status()`, lúc này `authenticated => false`).
-     * Gọi đến đâu: `$this->cli->logout()`, `$this->store->clear()`, `$this->store->clearPendingDevice()`, `$this->status()`.
-     * Cách hoạt động:
-     *   - Bước 1: Đăng xuất khỏi GitHub CLI (nếu có) và xóa tệp `hosts.yml` riêng của ứng dụng.
-     *   - Bước 2: Xóa tệp lưu phiên chính và xóa trạng thái chờ xác nhận.
-     *   - Bước 3: Trả về trạng thái mới nhất để giao diện cập nhật lại nút đăng nhập.
+     * Làm gì: Đăng xuất khỏi GitHub và dọn sạch mọi dữ liệu phiên đã lưu trên máy.
+     * Cách làm:
+     * 1. Đăng xuất khỏi GitHub CLI (nếu có) và xóa tệp hosts.yml riêng của ứng dụng.
+     * 2. Xóa tệp lưu phiên chính và xóa trạng thái chờ xác nhận.
+     * 3. Đưa ra kết quả trạng thái mới nhất để giao diện cập nhật lại nút đăng nhập.
+     * Dùng đến:
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
      *
      * @return array<string, mixed>
      */
@@ -376,14 +338,7 @@ final class AuthenticateGitHub
     }
 
     /**
-     * Chức năng: Hoàn tất bước cuối khi có token thật: gọi GitHub lấy hồ sơ tài khoản rồi lưu xuống đĩa.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$token` (access token/PAT), `$syncIdentity` (cờ đồng bộ Git config), `$identity` (`ConfigureGitIdentity|null`).
-     *   - Đầu ra: Mảng thông tin phiên đã đăng nhập thành công.
-     * Gọi đến đâu: `$this->client->fetchAuthenticatedUser()`, `$this->saveAuthenticatedProfile()`.
-     * Cách hoạt động:
-     *   - Bước 1: Gọi GitHub REST API `GET /user` bằng `$token` để xác thực token và lấy tên, email, avatar.
-     *   - Bước 2: Chuyển kết quả cho `saveAuthenticatedProfile()` để lưu trữ và đồng bộ danh tính Git nếu được yêu cầu.
+     * Làm gì: Hoàn tất bước cuối khi có mã truy cập thật: gọi GitHub lấy hồ sơ tài khoản rồi lưu xuống đĩa.
      *
      * @return array<string, mixed>
      */
@@ -395,15 +350,15 @@ final class AuthenticateGitHub
     }
 
     /**
-     * Chức năng: Lưu phiên đăng nhập vào đĩa, đồng bộ tên/email sang cấu hình Git toàn cục (nếu bật), và đóng gói phản hồi trả về frontend.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$tokenMarker` (token thật hoặc chuỗi đánh dấu `'gh-cli'`), `$user` (hồ sơ tài khoản), `$syncIdentity`, `$identity`.
-     *   - Đầu ra: Mảng trạng thái đăng nhập đầy đủ (kèm `identitySynced` và `identityHint` nếu không lấy được email).
-     * Gọi đến đâu: `$this->store->save()`, `$identity->setGlobal()`, `$this->cli->isAvailable()`, `$this->resolveClientId()`.
-     * Cách hoạt động:
-     *   - Bước 1: Ghi nhận mốc thời gian đăng nhập hiện tại theo chuẩn UTC (`gmdate('c')`) và lưu phiên vào `GitHubSessionStore`.
-     *   - Bước 2: Nếu bật `$syncIdentity` và có `$identity`: nếu tài khoản có email thì ghi vào `git config --global`; ngược lại trả về lời nhắc giải thích email đang ẩn riêng tư.
-     *   - Bước 3: Trả về mảng thông tin an toàn (tuyệt đối không trả token ra ngoài).
+     * Làm gì: Lưu tài khoản vừa đăng nhập và chuẩn bị thông tin hiển thị.
+     * Cách làm:
+     * 1. Lưu mã truy cập, hồ sơ và thời điểm đăng nhập vào nơi riêng trên máy.
+     * 2. Nếu được yêu cầu thì cập nhật tên và email cho Git.
+     * 3. Gom trạng thái đăng nhập công khai cùng cảnh báo nếu phần đồng bộ chưa xong.
+     * Dùng đến:
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
+     * - backend/src/Git/Identity/ConfigureGitIdentity.php: đọc và lưu tên, email dùng để ghi người tạo bản lưu Git.
      *
      * @param array{login: string, name: string, email: ?string, avatarUrl: string, profileUrl: string} $user
      * @return array<string, mixed>
@@ -438,15 +393,12 @@ final class AuthenticateGitHub
     }
 
     /**
-     * Chức năng: Tìm OAuth Client ID hợp lệ theo thứ tự ưu tiên: người dùng truyền trực tiếp -> biến môi trường -> đã lưu trước đó.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: `$explicit` (Client ID truyền trực tiếp hoặc `null`).
-     *   - Đầu ra: Chuỗi Client ID tìm được, hoặc `null` nếu không có nguồn nào.
-     * Gọi đến đâu: `$this->store->loadSavedClientId()`.
-     * Cách hoạt động:
-     *   - Bước 1: Nếu có `$explicit` khác rỗng thì dùng ngay.
-     *   - Bước 2: Nếu không, kiểm tra `$this->defaultClientId` (từ môi trường).
-     *   - Bước 3: Cuối cùng đọc Client ID đã nhớ từ tệp cấu hình của `GitHubSessionStore`.
+     * Làm gì: Chọn mã ứng dụng dùng cho lần đăng nhập bằng trình duyệt.
+     * Cách làm:
+     * 1. Ưu tiên mã người dùng vừa nhập.
+     * 2. Nếu chưa có thì thử cài đặt của máy, sau đó đến mã đã lưu từ lần trước.
+     * Dùng đến:
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
      */
     private function resolveClientId(?string $explicit): ?string
     {
@@ -461,15 +413,13 @@ final class AuthenticateGitHub
     }
 
     /**
-     * Chức năng: Lấy thông tin phiên đăng nhập trình duyệt đang chờ nếu nó vẫn còn hạn; nếu đã hết hạn thì tự động dọn dẹp.
-     * Đầu vào / Đầu ra:
-     *   - Đầu vào: Không có.
-     *   - Đầu ra: Mảng thông tin phiên chờ còn hiệu lực, hoặc `null` nếu không có / đã hết hạn.
-     * Gọi đến đâu: `$this->store->loadPendingDevice()`, `$this->cli->cancelPending()`, `$this->store->clearPendingDevice()`.
-     * Cách hoạt động:
-     *   - Bước 1: Đọc phiên chờ từ `GitHubSessionStore`; nếu không có thì trả `null`.
-     *   - Bước 2: So sánh `expiresAt` với thời điểm hiện tại (`time()`). Nếu đã quá hạn thì dừng tiến trình `gh` nền, xóa trạng thái chờ và trả `null`.
-     *   - Bước 3: Nếu vẫn còn hạn thì trả về mảng thông tin phiên chờ.
+     * Làm gì: Đọc lần đăng nhập đang chờ nếu vẫn còn thời gian xác nhận.
+     * Cách làm:
+     * 1. Tìm thông tin lần đăng nhập đã lưu.
+     * 2. Nếu đã hết hạn thì dọn trạng thái cũ, nếu chưa thì giữ để kiểm tra tiếp.
+     * Dùng đến:
+     * - backend/src/GitHub/Auth/GitHubSessionStore.php: lưu và đọc thông tin đăng nhập GitHub trên máy với quyền truy cập hạn chế.
+     * - backend/src/GitHub/Api/GitHubCliClient.php: dùng chương trình gh trên máy để đăng nhập và làm việc với GitHub.
      *
      * @return array{mode: string, clientId: string, deviceCode: string, userCode: string, verificationUri: string, expiresAt: int, interval: int, syncIdentity: bool}|null
      */
