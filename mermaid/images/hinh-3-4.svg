@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1177" viewBox="12.0 0.0 1536 1177">
+<defs>
+<marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+<path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="context-stroke" stroke-width="1.6"/>
+</marker>
+<marker id="arrow-open-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+<path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#b45309" stroke-width="1.6"/>
+</marker>
+<marker id="arrow-open-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+<path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#0f766e" stroke-width="1.6"/>
+</marker>
+<marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+<path d="M 1 1 L 11 6 L 1 11 Z" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+</marker>
+</defs>
+<rect x="12.0" y="0.0" width="1536" height="1177" fill="#ffffff"/>
+<rect x="260.0" y="90.0" width="990.0" height="990.0" rx="2" ry="2" fill="#f8fafc" stroke="#1d4ed8" stroke-width="2"/>
+<text x="274.0" y="112.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14.0" font-weight="bold" fill="#1e3a8a">Phân hệ GitHub — Issues, Labels &amp; Collaborators</text>
+<rect x="285.0" y="130.0" width="940.0" height="420.0" rx="10" ry="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="297.0" y="148.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#1d4ed8">1. Quản lý Issue &amp; Thảo luận</text>
+<rect x="285.0" y="566.0" width="940.0" height="225.0" rx="10" ry="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="297.0" y="584.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#1d4ed8">2. Quản lý Nhãn (Labels)</text>
+<rect x="285.0" y="808.0" width="940.0" height="245.0" rx="10" ry="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="297.0" y="826.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#1d4ed8">3. Quản lý Cộng tác viên (Manage → Collaborators)</text>
+<rect x="1340.0" y="540.0" width="180.0" height="60.0" rx="2" ry="2" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+<text x="1352.0" y="560.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">«system»</text>
+<text x="1352.0" y="575.6" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">GitHub API / CLI (gh)</text>
+<rect x="40.0" y="1105.0" width="1480.0" height="44.0" rx="10" ry="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+<text x="52.0" y="1124.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="11.0" font-weight="normal" fill="#334155">Quy tắc sản phẩm: Sidebar Issue (Assignees/Labels/Type/Participants) và menu trạng thái planning/Close as chỉ dành cho Owner của repository. Tác giả Issue vẫn được sửa/đóng Issue của mình theo quyền GitHub.</text>
+<path d="M 100.0 570.0 L 100.0 331.0" fill="none" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrow-inherit)"/>
+<path d="M 100.0 880.0 L 100.0 681.0" fill="none" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrow-inherit)"/>
+<path d="M 120.0 253.8 L 377.3 206.8" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 257.0 L 317.4 252.1" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 260.2 L 358.2 291.8" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 263.3 L 406.2 346.5" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 276.9 L 455.5 602.3" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 598.4 L 429.9 456.9" fill="none" stroke="#1d4ed8" stroke-width="1.3"/>
+<path d="M 120.0 611.6 L 385.0 666.4" fill="none" stroke="#1d4ed8" stroke-width="1.3"/>
+<path d="M 120.0 614.8 L 418.8 723.7" fill="none" stroke="#1d4ed8" stroke-width="1.3"/>
+<path d="M 120.0 895.6 L 457.4 525.8" fill="none" stroke="#1e40af" stroke-width="1.4"/>
+<path d="M 120.0 915.0 L 354.9 885.6" fill="none" stroke="#1e40af" stroke-width="1.4"/>
+<path d="M 120.0 918.4 L 321.9 927.1" fill="none" stroke="#1e40af" stroke-width="1.4"/>
+<path d="M 120.0 921.8 L 388.2 980.1" fill="none" stroke="#1e40af" stroke-width="1.4"/>
+<path d="M 868.3 292.4 L 609.7 262.8" fill="none" stroke="#b45309" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-amber)"/>
+<path d="M 868.3 323.6 L 609.7 353.2" fill="none" stroke="#b45309" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-amber)"/>
+<path d="M 825.0 434.0 L 645.0 434.0" fill="none" stroke="#b45309" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-amber)"/>
+<path d="M 645.0 746.0 L 825.0 746.0" fill="none" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-teal)"/>
+<path d="M 631.5 943.5 L 839.0 956.6" fill="none" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-teal)"/>
+<path d="M 631.5 990.5 L 839.0 977.4" fill="none" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-teal)"/>
+<path d="M 1043.1 331.5 L 1381.3 540.0" fill="none" stroke="#64748b" stroke-width="1.2"/>
+<path d="M 1079.1 457.7 L 1340.0 541.2" fill="none" stroke="#64748b" stroke-width="1.2"/>
+<path d="M 1060.2 723.2 L 1357.6 600.0" fill="none" stroke="#64748b" stroke-width="1.2"/>
+<path d="M 1033.5 940.3 L 1397.9 600.0" fill="none" stroke="#64748b" stroke-width="1.2"/>
+<text x="40.0" y="43.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="20.0" font-weight="bold" fill="#0f172a">SƠ ĐỒ USE CASE — GITHUB: ISSUES, LABELS &amp; COLLABORATORS</text>
+<text x="40.0" y="68.2" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="normal" fill="#475569">Gồm IssuesController, DiscussionController, LabelsController và CollaboratorsController — kiểm tra quyền thật tại backend</text>
+<circle cx="100.0" cy="233.2" r="11.2" fill="#dae8fc" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="100.0" y1="244.4" x2="100.0" y2="269.5" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="83.0" y1="253.2" x2="117.0" y2="253.2" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="100.0" y1="269.5" x2="84.0" y2="293.0" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="100.0" y1="269.5" x2="116.0" y2="293.0" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="100.0" y="310.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">Người dùng</text>
+<text x="100.0" y="326.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">GitHub</text>
+<circle cx="100.0" cy="583.2" r="11.2" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="100.0" y1="594.4" x2="100.0" y2="619.5" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="83.0" y1="603.2" x2="117.0" y2="603.2" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="100.0" y1="619.5" x2="84.0" y2="643.0" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="100.0" y1="619.5" x2="116.0" y2="643.0" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="100.0" y="660.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">Cộng tác viên</text>
+<text x="100.0" y="676.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">(Write)</text>
+<circle cx="100.0" cy="893.2" r="11.2" fill="#bfdbfe" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="100.0" y1="904.4" x2="100.0" y2="929.5" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="83.0" y1="913.2" x2="117.0" y2="913.2" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="100.0" y1="929.5" x2="84.0" y2="953.0" stroke="#1e40af" stroke-width="1.8"/>
+<line x1="100.0" y1="929.5" x2="116.0" y2="953.0" stroke="#1e40af" stroke-width="1.8"/>
+<text x="100.0" y="970.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">Chủ sở hữu Repo</text>
+<text x="100.0" y="986.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">(Owner / Admin)</text>
+<ellipse cx="480.0" cy="188.0" rx="165.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="480.0" y="192.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Xem, tìm kiếm &amp; lọc danh sách Issue</text>
+<ellipse cx="480.0" cy="248.0" rx="165.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="480.0" y="252.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Tạo Issue mới (chọn trạng thái &amp; metadata)</text>
+<ellipse cx="480.0" cy="308.0" rx="165.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="480.0" y="312.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Xem chi tiết Issue &amp; dòng thời gian hoạt động</text>
+<ellipse cx="480.0" cy="368.0" rx="165.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="480.0" y="372.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Thêm bình luận Markdown (Ctrl+Enter)</text>
+<ellipse cx="480.0" cy="434.0" rx="165.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="480.0" y="438.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Sửa nội dung &amp; đóng / mở lại Issue</text>
+<ellipse cx="480.0" cy="501.0" rx="165.0" ry="25.0" fill="#dbeafe" stroke="#1e40af" stroke-width="1.5"/>
+<text x="480.0" y="505.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Chỉnh Sidebar chủ repo: Assignees, Labels, Type</text>
+<ellipse cx="1005.0" cy="308.0" rx="180.0" ry="24.0" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="1005.0" y="311.9" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.0" fill="#0f172a">Xem trước Markdown GFM trong iframe cách ly</text>
+<ellipse cx="1005.0" cy="434.0" rx="180.0" ry="26.0" fill="#dbeafe" stroke="#1e40af" stroke-width="1.5"/>
+<text x="1005.0" y="431.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.0" fill="#0f172a">Đổi trạng thái planning &amp; đóng Done / Not planned /</text>
+<text x="1005.0" y="444.7" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.0" fill="#0f172a">Duplicate</text>
+<ellipse cx="480.0" cy="626.0" rx="165.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="480.0" y="630.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Xem, tìm kiếm &amp; lọc Labels (Active / Archived)</text>
+<ellipse cx="480.0" cy="686.0" rx="165.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="480.0" y="690.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Tạo &amp; sửa tên, mô tả, màu Label</text>
+<ellipse cx="480.0" cy="746.0" rx="165.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="480.0" y="750.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Archive / Unarchive hoặc Xóa Label</text>
+<ellipse cx="1005.0" cy="746.0" rx="180.0" ry="24.0" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="1005.0" y="749.9" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.0" fill="#0f172a">Xác nhận gỡ Label khỏi Issue / PR đang dùng</text>
+<ellipse cx="480.0" cy="870.0" rx="165.0" ry="24.0" fill="#dbeafe" stroke="#1e40af" stroke-width="1.5"/>
+<text x="480.0" y="874.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Xem danh sách thành viên &amp; lời mời đang chờ</text>
+<ellipse cx="480.0" cy="934.0" rx="165.0" ry="24.0" fill="#dbeafe" stroke="#1e40af" stroke-width="1.5"/>
+<text x="480.0" y="938.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Mời cộng tác viên theo username (quyền Write)</text>
+<ellipse cx="480.0" cy="1000.0" rx="165.0" ry="24.0" fill="#dbeafe" stroke="#1e40af" stroke-width="1.5"/>
+<text x="480.0" y="1004.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Gỡ quyền trực tiếp hoặc hủy lời mời chờ</text>
+<ellipse cx="1005.0" cy="967.0" rx="180.0" ry="27.0" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="1005.0" y="970.9" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.0" fill="#0f172a">Kiểm tra quyền Admin, trạng thái archived &amp; chặn gỡ Owner</text>
+<rect x="706.8" y="268.6" width="64.4" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="739.0" y="281.6" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#b45309">«extend»</text>
+<rect x="706.8" y="329.4" width="64.4" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="739.0" y="342.4" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#b45309">«extend»</text>
+<rect x="702.8" y="425.0" width="64.4" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="735.0" y="438.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#b45309">«extend»</text>
+<rect x="699.4" y="737.0" width="71.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="735.0" y="750.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#0f766e">«include»</text>
+<rect x="699.6" y="941.0" width="71.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="735.2" y="954.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#0f766e">«include»</text>
+<rect x="699.6" y="975.0" width="71.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="735.2" y="988.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#0f766e">«include»</text>
+</svg>

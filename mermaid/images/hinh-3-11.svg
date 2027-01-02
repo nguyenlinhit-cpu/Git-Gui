@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="790" viewBox="0 0 1160 790">
+<rect width="1160" height="790" fill="#ffffff"/>
+<text x="580" y="34" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="bold" fill="#0f172a">SƠ ĐỒ BỐ CỤC GIAO DIỆN (WIREFRAME) THỰC TẾ CỦA ỨNG DỤNG GIT GUI</text>
+<rect x="45" y="54" width="1070" height="538" rx="10" fill="#0b0f17" stroke="#1e293b" stroke-width="2.2"/>
+<rect x="45" y="54" width="1070" height="46" rx="10" fill="#0a0e16"/>
+<rect x="45" y="88" width="1070" height="12" fill="#0a0e16"/>
+<line x1="45" y1="100" x2="1115" y2="100" stroke="#1e293b" stroke-width="1.2"/>
+<text x="64" y="82" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="bold" fill="#e2e8f0">↗ Git GUI</text>
+<rect x="148" y="63" width="548" height="28" rx="5" fill="#0f1622" stroke="#1e293b" stroke-width="1.2"/>
+<text x="160" y="81" font-family="DejaVu Sans, sans-serif" font-size="11.5" fill="#e2e8f0">/home/linh/Git-Gui-UX-UI-tr-2</text>
+<rect x="706" y="63" width="102" height="28" rx="5" fill="#131c2b" stroke="#1e293b"/>
+<text x="757" y="81" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#e2e8f0">Chọn thư mục…</text>
+<rect x="816" y="63" width="76" height="28" rx="5" fill="#3b82f6"/>
+<text x="854" y="81" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="bold" fill="#ffffff">Kiểm tra</text>
+<rect x="900" y="63" width="106" height="28" rx="5" fill="#131c2b" stroke="#1e293b"/>
+<text x="953" y="81" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.5" fill="#e2e8f0">⚙ Cấu hình Repo</text>
+<rect x="1014" y="63" width="64" height="28" rx="5" fill="#131c2b" stroke="#1e293b"/>
+<text x="1046" y="81" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.5" fill="#facc15">☀ Light</text>
+<circle cx="1096" cy="77" r="11" fill="#3b82f6"/>
+<text x="1096" y="81" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="bold" fill="#ffffff">1</text>
+<rect x="45" y="100" width="54" height="464" fill="#0a0e16"/>
+<line x1="99" y1="100" x2="99" y2="564" stroke="#1e293b" stroke-width="1.2"/>
+<rect x="45" y="112" width="3" height="36" fill="#3b82f6"/>
+<rect x="55" y="112" width="34" height="36" rx="7" fill="#172554" stroke="#3b82f6" stroke-width="1"/>
+<text x="72" y="134" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#93c5fd">📄</text>
+<rect x="55" y="160" width="34" height="36" rx="7" fill="#0f1622" stroke="#1e293b"/>
+<text x="72" y="182" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#94a3b8">⎇</text>
+<rect x="75" y="154" width="20" height="15" rx="7" fill="#f59e0b"/>
+<text x="85" y="165" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="9" font-weight="bold" fill="#0b0f17">13</text>
+<rect x="55" y="208" width="34" height="36" rx="7" fill="#0f1622" stroke="#1e293b"/>
+<text x="72" y="230" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#94a3b8">🕒</text>
+<rect x="55" y="256" width="34" height="36" rx="7" fill="#0f1622" stroke="#1e293b"/>
+<text x="72" y="278" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" fill="#38bdf8">◈</text>
+<rect x="55" y="304" width="34" height="36" rx="7" fill="#0f1622" stroke="#1e293b"/>
+<text x="72" y="325" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#cbd5e1">GH</text>
+<circle cx="72" cy="540" r="11" fill="#3b82f6"/>
+<text x="72" y="544" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="bold" fill="#ffffff">2</text>
+<rect x="99" y="100" width="236" height="464" fill="#0f1622"/>
+<line x1="335" y1="100" x2="335" y2="564" stroke="#1e293b" stroke-width="1.2"/>
+<text x="114" y="124" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="bold" fill="#94a3b8">EXPLORER</text>
+<text x="318" y="124" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="10.5" fill="#64748b">312 TỆP  ↻</text>
+<rect x="112" y="136" width="210" height="26" rx="5" fill="#0b0f17" stroke="#1e293b"/>
+<text x="122" y="153" font-family="DejaVu Sans, sans-serif" font-size="10.5" fill="#64748b">Lọc tệp...</text>
+<text x="116" y="182" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#cbd5e1">▸ 📁 .github</text>
+<text x="116" y="204" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#cbd5e1">▸ 📁 backend</text>
+<circle cx="316" cy="200" r="3.5" fill="#f59e0b"/>
+<text x="116" y="226" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#cbd5e1">▸ 📁 desktop</text>
+<text x="116" y="248" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#cbd5e1">▸ 📁 frontend</text>
+<circle cx="316" cy="244" r="3.5" fill="#f59e0b"/>
+<text x="116" y="270" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#cbd5e1">▸ 📁 src-tauri</text>
+<text x="116" y="294" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#93c5fd">   [Docker] compose.yaml</text>
+<text x="116" y="316" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#cbd5e1">   [JSON]   composer.json</text>
+<text x="116" y="338" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#38bdf8">   [Docker] Dockerfile</text>
+<text x="116" y="360" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#facc15">   [KEY]    LICENSE</text>
+<rect x="108" y="368" width="218" height="24" rx="4" fill="#172554"/>
+<text x="116" y="384" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="bold" fill="#e2e8f0">   [MD]     README.md</text>
+<rect x="112" y="418" width="210" height="96" rx="6" fill="#131c2b" stroke="#1e293b"/>
+<text x="122" y="438" font-family="DejaVu Sans, sans-serif" font-size="10.2" font-weight="bold" fill="#93c5fd">Bảng phụ đổi theo ngữ cảnh:</text>
+<text x="122" y="458" font-family="DejaVu Sans, sans-serif" font-size="10" fill="#94a3b8">• Changes: DS tệp &amp; form Commit</text>
+<text x="122" y="476" font-family="DejaVu Sans, sans-serif" font-size="10" fill="#94a3b8">• GitHub: Tài khoản, Push/Issue</text>
+<text x="122" y="494" font-family="DejaVu Sans, sans-serif" font-size="10" fill="#94a3b8">• Analysis: Quét, Thống kê &amp; Lọc</text>
+<circle cx="314" cy="540" r="11" fill="#3b82f6"/>
+<text x="314" y="544" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="bold" fill="#ffffff">3</text>
+<rect x="335" y="100" width="780" height="464" fill="#0b0f17"/>
+<rect x="335" y="100" width="780" height="38" fill="#0f1622"/>
+<line x1="335" y1="138" x2="1115" y2="138" stroke="#1e293b" stroke-width="1.2"/>
+<text x="392" y="123" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#e2e8f0">Code &amp; Blame</text>
+<line x1="348" y1="137" x2="436" y2="137" stroke="#3b82f6" stroke-width="2.5"/>
+<text x="480" y="123" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.5" fill="#94a3b8">So sánh</text>
+<text x="556" y="123" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.5" fill="#94a3b8">Khôi phục</text>
+<rect x="1028" y="106" width="74" height="25" rx="5" fill="#131c2b" stroke="#1e293b"/>
+<text x="1065" y="122" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.5" fill="#e2e8f0">Stage tệp</text>
+<rect x="352" y="150" width="746" height="44" rx="6" fill="#0f1622" stroke="#1e293b"/>
+<text x="368" y="177" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="bold" fill="#e2e8f0">README.md</text>
+<rect x="462" y="160" width="78" height="24" rx="4" fill="#131c2b" stroke="#1e293b"/>
+<text x="501" y="176" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.5" fill="#cbd5e1">Chỉnh sửa</text>
+<rect x="548" y="160" width="66" height="24" rx="4" fill="#131c2b" stroke="#1e293b"/>
+<text x="581" y="176" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.5" fill="#cbd5e1">Blame</text>
+<text x="1058" y="176" text-anchor="end" font-family="DejaVu Sans Mono, monospace" font-size="11" fill="#22c55e">+19</text>
+<text x="1084" y="176" text-anchor="end" font-family="DejaVu Sans Mono, monospace" font-size="11" fill="#ef4444">-1</text>
+<rect x="352" y="204" width="490" height="218" rx="6" fill="#0f1622" stroke="#1e293b"/>
+<rect x="352" y="204" width="490" height="26" rx="6" fill="#131c2b"/>
+<text x="366" y="221" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#94a3b8">Trước (Old)</text>
+<text x="610" y="221" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#94a3b8">Sau (New — Tô cú pháp / Diff 2 cột)</text>
+<line x1="596" y1="204" x2="596" y2="422" stroke="#1e293b" stroke-width="1"/>
+<text x="364" y="250" font-family="DejaVu Sans Mono, monospace" font-size="10" fill="#64748b">@@ -2,4 +2,6 @@</text>
+<text x="364" y="272" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#cbd5e1">2  # Git GUI (PHP)</text>
+<rect x="356" y="280" width="236" height="22" fill="#3b1822"/>
+<text x="364" y="295" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#fca5a5">3  old diff renderer</text>
+<text x="606" y="272" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#cbd5e1">2  # Git GUI (PHP)</text>
+<rect x="600" y="280" width="238" height="22" fill="#113325"/>
+<text x="606" y="295" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#86efac">3  paged diff (200 rows)</text>
+<rect x="600" y="304" width="238" height="22" fill="#113325"/>
+<text x="606" y="319" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#86efac">4  + safe restore &amp; edit</text>
+<text x="364" y="346" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#94a3b8">4  Context line</text>
+<text x="606" y="346" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#94a3b8">5  Context line</text>
+<rect x="366" y="384" width="462" height="26" rx="4" fill="#131c2b" stroke="#1e293b"/>
+<text x="597" y="401" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10" fill="#94a3b8">Thu gọn diff lớn &amp; phân trang 200 hàng/lượt · Hoặc hiển thị Push / Commits / Canvas 2D</text>
+<rect x="854" y="204" width="244" height="218" rx="6" fill="#0f1622" stroke="#1e293b"/>
+<text x="868" y="226" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="bold" fill="#38bdf8">INSPECTOR / PHỤ TRỢ</text>
+<line x1="866" y1="236" x2="1084" y2="236" stroke="#1e293b"/>
+<text x="868" y="256" font-family="DejaVu Sans, sans-serif" font-size="10.2" fill="#e2e8f0">• Code Analysis (Constellation):</text>
+<text x="876" y="274" font-family="DejaVu Sans, sans-serif" font-size="9.8" fill="#94a3b8">Loại / Gọi đi / Được gọi, xem mã,</text>
+<text x="876" y="290" font-family="DejaVu Sans, sans-serif" font-size="9.8" fill="#94a3b8">API gọi ra &amp; Minimap góc dưới phải.</text>
+<text x="868" y="316" font-family="DejaVu Sans, sans-serif" font-size="10.2" fill="#e2e8f0">• GitHub Issue (Chủ repo):</text>
+<text x="876" y="334" font-family="DejaVu Sans, sans-serif" font-size="9.8" fill="#94a3b8">Assignees, Labels, Type, Status.</text>
+<rect x="976" y="352" width="110" height="58" rx="5" fill="#0b0f17" stroke="#334155"/>
+<circle cx="1005" cy="382" r="5" fill="#34d399"/><circle cx="1028" cy="374" r="6" fill="#38bdf8"/><circle cx="1058" cy="386" r="4" fill="#fbbf24"/>
+<text x="1031" y="405" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="8.5" fill="#64748b">Minimap</text>
+<rect x="352" y="434" width="240" height="84" rx="6" fill="#0f1622" stroke="#1e293b"/>
+<text x="366" y="454" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#93c5fd">Chế độ Git cục bộ</text>
+<text x="366" y="474" font-family="DejaVu Sans, sans-serif" font-size="9.8" fill="#94a3b8">Explorer · Code &amp; Blame (sửa trực</text>
+<text x="366" y="490" font-family="DejaVu Sans, sans-serif" font-size="9.8" fill="#94a3b8">tiếp) · Changes · So sánh · Khôi phục</text>
+<rect x="604" y="434" width="240" height="84" rx="6" fill="#0f1622" stroke="#1e293b"/>
+<text x="618" y="454" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#22c55e">Chế độ GitHub</text>
+<text x="618" y="474" font-family="DejaVu Sans, sans-serif" font-size="9.8" fill="#94a3b8">Tìm repo · Commits/Checks · Diff</text>
+<text x="618" y="490" font-family="DejaVu Sans, sans-serif" font-size="9.8" fill="#94a3b8">Push chọn lọc · Branch · Issue · Fork</text>
+<rect x="856" y="434" width="242" height="84" rx="6" fill="#0f1622" stroke="#1e293b"/>
+<text x="870" y="454" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#38bdf8">Chế độ Code Analysis</text>
+<text x="870" y="474" font-family="DejaVu Sans, sans-serif" font-size="9.8" fill="#94a3b8">Constellation Canvas 2D · Tìm node</text>
+<text x="870" y="490" font-family="DejaVu Sans, sans-serif" font-size="9.8" fill="#94a3b8">Inspector · Minimap · Xuất HTML</text>
+<circle cx="1090" cy="540" r="11" fill="#3b82f6"/>
+<text x="1090" y="544" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="bold" fill="#ffffff">4</text>
+<rect x="45" y="564" width="1070" height="28" rx="0" fill="#0a0e16"/>
+<line x1="45" y1="564" x2="1115" y2="564" stroke="#1e293b" stroke-width="1.2"/>
+<circle cx="62" cy="578" r="4.5" fill="#22c55e"/>
+<text x="74" y="582" font-family="DejaVu Sans, sans-serif" font-size="10.5" fill="#94a3b8">Đã mở repo: /home/linh/Git-Gui-UX-UI-tr-2</text>
+<text x="1062" y="582" text-anchor="end" font-family="DejaVu Sans Mono, monospace" font-size="10" fill="#94a3b8">/home/linh/Git-Gui-UX-UI-tr-2   main   13 tệp thay đổi   0 đã stage</text>
+<circle cx="1096" cy="578" r="10.5" fill="#3b82f6"/>
+<text x="1096" y="582" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#ffffff">5</text>
+<rect x="45" y="608" width="1070" height="72" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3"/>
+<text x="62" y="632" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="bold" fill="#0f172a">(1) Thanh công cụ trên (Đường dẫn repo, Chọn thư mục, Kiểm tra, Cấu hình Repo, Dark/Light)   |   (2) Activity Bar (5 biểu tượng chuyển phân hệ)</text>
+<text x="62" y="658" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="bold" fill="#0f172a">(3) Sidebar ngữ cảnh (Explorer / Changes / GitHub / Analysis)   |   (4) Vùng làm việc chính (Code &amp; Blame, So sánh, Khôi phục, GitHub, Canvas 2D)   |   (5) Thanh trạng thái đáy</text>
+<text x="45" y="708" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#0f172a">Bảng màu giao diện thực tế (style.css — chế độ Tối mặc định, hỗ trợ chuyển chế độ Sáng ☀ Light):</text>
+<rect x="45" y="720" width="168" height="48" rx="7" fill="#0B0F17" stroke="#94a3b8" stroke-width="1"/>
+<text x="129" y="740" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="bold" fill="#e2e8f0">Nền chính (--bg)</text>
+<text x="129" y="758" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#e2e8f0">#0B0F17</text>
+<rect x="225" y="720" width="168" height="48" rx="7" fill="#0F1622" stroke="#94a3b8" stroke-width="1"/>
+<text x="309" y="740" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="bold" fill="#e2e8f0">Bảng phụ (--panel)</text>
+<text x="309" y="758" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#e2e8f0">#0F1622</text>
+<rect x="405" y="720" width="168" height="48" rx="7" fill="#3B82F6" stroke="#94a3b8" stroke-width="1"/>
+<text x="489" y="740" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="bold" fill="#ffffff">Nhấn chính (--accent)</text>
+<text x="489" y="758" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#ffffff">#3B82F6</text>
+<rect x="585" y="720" width="168" height="48" rx="7" fill="#22C55E" stroke="#94a3b8" stroke-width="1"/>
+<text x="669" y="740" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="bold" fill="#0b0f17">Thành công / Thêm</text>
+<text x="669" y="758" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#0b0f17">#22C55E</text>
+<rect x="765" y="720" width="168" height="48" rx="7" fill="#F59E0B" stroke="#94a3b8" stroke-width="1"/>
+<text x="849" y="740" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="bold" fill="#0b0f17">Badge thay đổi (--dot)</text>
+<text x="849" y="758" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#0b0f17">#F59E0B</text>
+<rect x="945" y="720" width="168" height="48" rx="7" fill="#EF4444" stroke="#94a3b8" stroke-width="1"/>
+<text x="1029" y="740" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="bold" fill="#ffffff">Xóa / Cảnh báo lỗi</text>
+<text x="1029" y="758" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="10.2" fill="#ffffff">#EF4444</text>
+</svg>

@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1546" height="1127" viewBox="12.0 0.0 1546 1127">
+<defs>
+<marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+<path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="context-stroke" stroke-width="1.6"/>
+</marker>
+<marker id="arrow-open-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+<path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#b45309" stroke-width="1.6"/>
+</marker>
+<marker id="arrow-open-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+<path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#0f766e" stroke-width="1.6"/>
+</marker>
+<marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+<path d="M 1 1 L 11 6 L 1 11 Z" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+</marker>
+</defs>
+<rect x="12.0" y="0.0" width="1546" height="1127" fill="#ffffff"/>
+<rect x="240.0" y="90.0" width="1020.0" height="940.0" rx="2" ry="2" fill="#f8fafc" stroke="#1d4ed8" stroke-width="2"/>
+<text x="254.0" y="112.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14.0" font-weight="bold" fill="#1e3a8a">Phân hệ Phân tích Mã nguồn (Codebase Constellation)</text>
+<rect x="265.0" y="130.0" width="970.0" height="210.0" rx="10" ry="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="277.0" y="148.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#1d4ed8">1. Nạp nguồn dữ liệu</text>
+<rect x="265.0" y="356.0" width="970.0" height="205.0" rx="10" ry="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="277.0" y="374.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#1d4ed8">2. Khám phá &amp; Điều hướng đồ thị</text>
+<rect x="265.0" y="577.0" width="970.0" height="215.0" rx="10" ry="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="277.0" y="595.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#1d4ed8">3. Thanh tra mã nguồn &amp; Chỉnh sửa mô phỏng</text>
+<rect x="265.0" y="808.0" width="970.0" height="200.0" rx="10" ry="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="277.0" y="826.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#1d4ed8">4. Xuất sơ đồ</text>
+<rect x="1350.0" y="480.0" width="180.0" height="68.0" rx="2" ry="2" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+<text x="1362.0" y="500.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">«system»</text>
+<text x="1362.0" y="515.6" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">Hệ điều hành</text>
+<text x="1362.0" y="531.2" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">(File System)</text>
+<rect x="40.0" y="1055.0" width="1490.0" height="44.0" rx="10" ry="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+<text x="52.0" y="1074.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="11.0" font-weight="normal" fill="#334155">An toàn dữ liệu: Chỉnh sửa code hoặc tạo/đổi tên/xóa tệp trong Codebase Constellation chỉ thao tác trên workspace mô phỏng trong bộ nhớ, không tự ghi đè repository thật trên đĩa.</text>
+<path d="M 120.0 499.7 L 443.4 211.7" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 502.8 L 437.8 269.6" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 505.9 L 431.3 325.4" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 511.9 L 400.0 433.9" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 514.9 L 348.5 485.4" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 517.9 L 297.2 521.4" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 523.9 L 405.5 614.9" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 527.1 L 426.7 673.9" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 530.2 L 439.5 733.5" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 536.0 L 450.4 842.2" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 539.0 L 453.8 898.2" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 120.0 541.9 L 456.3 952.1" fill="none" stroke="#475569" stroke-width="1.3"/>
+<path d="M 644.9 188.6 L 825.1 189.3" fill="none" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-teal)"/>
+<path d="M 587.3 205.8 L 884.3 250.9" fill="none" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-teal)"/>
+<path d="M 636.5 253.4 L 833.6 262.2" fill="none" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-teal)"/>
+<path d="M 628.7 293.3 L 840.3 280.4" fill="none" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-teal)"/>
+<path d="M 825.0 637.0 L 655.0 637.0" fill="none" stroke="#b45309" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-amber)"/>
+<path d="M 640.9 706.3 L 840.2 717.5" fill="none" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-teal)"/>
+<path d="M 640.7 747.0 L 839.3 736.3" fill="none" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#arrow-open-teal)"/>
+<path d="M 1041.4 213.7 L 1394.9 480.0" fill="none" stroke="#64748b" stroke-width="1.2"/>
+<path d="M 534.7 843.3 L 1350.0 546.7" fill="none" stroke="#64748b" stroke-width="1.2"/>
+<path d="M 527.2 899.0 L 1359.4 548.0" fill="none" stroke="#64748b" stroke-width="1.2"/>
+<path d="M 521.5 952.8 L 1368.8 548.0" fill="none" stroke="#64748b" stroke-width="1.2"/>
+<text x="40.0" y="43.0" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="20.0" font-weight="bold" fill="#0f172a">SƠ ĐỒ USE CASE — PHÂN TÍCH MÃ NGUỒN (CODEBASE CONSTELLATION)</text>
+<text x="40.0" y="68.2" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="normal" fill="#475569">Gồm AnalysisController (/api/analysis/demo, scan, analyze, export) và giao diện Canvas / Explorer / Inspector / Minimap</text>
+<circle cx="100.0" cy="493.2" r="11.2" fill="#dae8fc" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="100.0" y1="504.4" x2="100.0" y2="529.5" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="83.0" y1="513.2" x2="117.0" y2="513.2" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="100.0" y1="529.5" x2="84.0" y2="553.0" stroke="#1d4ed8" stroke-width="1.8"/>
+<line x1="100.0" y1="529.5" x2="116.0" y2="553.0" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="100.0" y="570.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" font-weight="bold" fill="#0f172a">Người dùng</text>
+<ellipse cx="470.0" cy="188.0" rx="175.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="470.0" y="192.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Quét thư mục repo đang mở hoặc nhập đường dẫn</text>
+<ellipse cx="470.0" cy="246.0" rx="175.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="470.0" y="250.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Kéo-thả thư mục dự án từ máy tính</text>
+<ellipse cx="470.0" cy="303.0" rx="175.0" ry="23.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="470.0" y="307.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Mở dự án mẫu (Demo)</text>
+<ellipse cx="1010.0" cy="190.0" rx="185.0" ry="24.0" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="1010.0" y="193.8" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.0" fill="#0f172a">Kiểm tra allowed_roots &amp; lọc binary / build output</text>
+<ellipse cx="1010.0" cy="270.0" rx="185.0" ry="26.0" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="1010.0" y="273.9" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.0" fill="#0f172a">Phân tích cây thư mục &amp; liên kết PHP / JS / HTML / SQL</text>
+<ellipse cx="475.0" cy="413.0" rx="180.0" ry="23.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="475.0" y="417.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Xem sơ đồ kiến trúc trên Canvas &amp; thống kê nhanh</text>
+<ellipse cx="475.0" cy="469.0" rx="180.0" ry="23.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="475.0" y="473.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Zoom, Pan, Vừa màn hình &amp; điều hướng Minimap</text>
+<ellipse cx="475.0" cy="525.0" rx="180.0" ry="23.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="475.0" y="529.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Tìm kiếm, lọc ngôn ngữ &amp; thu gọn nhánh thư mục</text>
+<ellipse cx="475.0" cy="637.0" rx="180.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="475.0" y="641.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Mở Inspector xem mã nguồn &amp; danh sách liên kết</text>
+<ellipse cx="475.0" cy="697.0" rx="180.0" ry="24.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="475.0" y="701.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Sửa mã nguồn mô phỏng trong Inspector (Ctrl+S)</text>
+<ellipse cx="475.0" cy="756.0" rx="180.0" ry="23.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="475.0" y="760.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Tạo / đổi tên / xóa tệp &amp; thư mục mô phỏng</text>
+<ellipse cx="1010.0" cy="637.0" rx="185.0" ry="24.0" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="1010.0" y="640.9" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.0" fill="#0f172a">Lần theo liên kết gọi đi / được gọi tới đúng dòng mã</text>
+<ellipse cx="1010.0" cy="727.0" rx="185.0" ry="24.0" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="1010.0" y="730.9" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11.0" fill="#0f172a">Phân tích lại workspace mô phỏng (không ghi đĩa)</text>
+<ellipse cx="475.0" cy="865.0" rx="180.0" ry="23.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="475.0" y="869.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Xuất 1 tệp HTML tự chạy offline</text>
+<ellipse cx="475.0" cy="921.0" rx="180.0" ry="23.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="475.0" y="925.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Xuất bộ index.html + styles.css + diagram.js</text>
+<ellipse cx="475.0" cy="975.0" rx="180.0" ry="23.0" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="475.0" y="979.2" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12.0" fill="#0f172a">Xuất ảnh PNG khung sơ đồ hiện tại</text>
+<rect x="699.4" y="180.0" width="71.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="735.0" y="193.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#0f766e">«include»</text>
+<rect x="700.2" y="219.4" width="71.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="735.8" y="232.4" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#0f766e">«include»</text>
+<rect x="699.4" y="248.8" width="71.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="735.0" y="261.8" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#0f766e">«include»</text>
+<rect x="698.9" y="277.8" width="71.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="734.5" y="290.8" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#0f766e">«include»</text>
+<rect x="707.8" y="628.0" width="64.4" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="740.0" y="641.0" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#b45309">«extend»</text>
+<rect x="705.0" y="702.9" width="71.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="740.6" y="715.9" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#0f766e">«include»</text>
+<rect x="704.4" y="732.6" width="71.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="740.0" y="745.6" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-style="italic" font-weight="bold" fill="#0f766e">«include»</text>
+</svg>
